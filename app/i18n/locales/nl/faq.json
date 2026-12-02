@@ -1,0 +1,21 @@
+{
+  "sectionLabel": "Veelgestelde vragen",
+  "title": "Veelgestelde vragen",
+  "subtitle": "Alles wat je moet weten over Video Player by bPlugins",
+  "q1": "Hoe voeg ik een videoplayer toe aan mijn Shopify-winkel?",
+  "a1": "Ga naar de thema-editor van Shopify, selecteer ‘Sectie toevoegen’ of ‘Blok toevoegen’, zoek naar ‘Video Player by bPlugins’ en voeg het toe aan de gewenste pagina. Je kunt een player ook overal plaatsen met de insluitcode die je kopieert uit je videolijst.",
+  "q2": "Welke videobronnen worden ondersteund?",
+  "a2": "Het Gratis abonnement ondersteunt insluitlinks van YouTube en Vimeo. Pro en Pro Plus ondersteunen daarnaast het direct uploaden van MP4-bestanden, zodat je je eigen video’s kunt hosten en streamen zonder afhankelijk te zijn van een extern platform.",
+  "q3": "Waarom wordt mijn videoplayer niet weergegeven in de webwinkel?",
+  "a3": "De meest voorkomende reden is dat de app-insluiting is uitgeschakeld. Zoek op Start de kaart ‘App-insluiting’ en selecteer ‘App-insluiting inschakelen’: de thema-editor wordt dan geopend met de schakelaar klaar. Vergeet daarna niet op Opslaan te klikken in de thema-editor.",
+  "q4": "Hoe pas ik het uiterlijk van de player aan?",
+  "a4": "Selecteer ‘Bewerken’ naast een video in je videolijst om het aanpassingspaneel te openen. Daar kun je kleuren, bedieningselementen, automatisch afspelen, herhalen, miniatuur, hoekradius en nog veel meer wijzigen.",
+  "q5": "Kan ik meerdere video’s in een raster of carrousel weergeven?",
+  "a5": "Ja. Pro en Pro Plus bevatten de functie Meerdere video’s/raster, waarmee je video’s kunt groeperen in een carrousel, slider of rasterindeling, allemaal aan te passen vanuit hetzelfde instellingenpaneel.",
+  "q6": "Hoe sluit ik een video in op een product- of blogpagina?",
+  "a6": "Selecteer in je videolijst ‘Insluiten’ naast een player om de insluitcode te kopiëren en plak dat snippet vervolgens in een Shopify-pagina, blogpost of aangepaste HTML-sectie.",
+  "q7": "Wat is het verschil tussen de abonnementen Gratis, Pro en Pro Plus?",
+  "a7": "Gratis ondersteunt maximaal 5 YouTube- of Vimeo-players. Pro voegt MP4-uploads, verwijdering van het watermerk, geavanceerde aanpassing en maximaal 50 players toe. Pro Plus bevat alles van Pro, plus een white-label player, statistieken en een vaste accountmanager.",
+  "q8": "Hoe krijg ik hulp als iets niet werkt?",
+  "a8": "Neem contact met ons op via het gedeelte Hulp en informatie hierboven, of mail naar <link>{email}</link>. Gebruikers van Pro Plus krijgen voorrang en meestal binnen enkele uren antwoord."
+}

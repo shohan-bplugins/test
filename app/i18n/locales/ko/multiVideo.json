@@ -1,0 +1,20 @@
+{
+  "item.badge": "동영상 {number}",
+  "item.duplicate": "항목 복제",
+  "item.remove": "항목 제거",
+  "item.videoUrl": "동영상 URL",
+  "item.posterUrl": "썸네일 URL",
+  "item.chooseVideo": "동영상 선택",
+  "item.choosePoster": "썸네일 이미지 선택",
+  "addItem": "동영상 추가",
+  "grid.viewMode": "보기 모드",
+  "grid.viewMode.grid": "그리드",
+  "grid.viewMode.carousel": "캐러셀",
+  "grid.viewMode.slider": "슬라이더",
+  "grid.videosPerRow": "행당 동영상 수",
+  "grid.previewing": "미리 보기 중",
+  "grid.gap": "항목 간 간격",
+  "grid.autoplay": "항목 자동 재생",
+  "grid.interval": "간격",
+  "grid.secondsSuffix": "초"
+}

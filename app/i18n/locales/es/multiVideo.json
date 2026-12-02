@@ -1,0 +1,20 @@
+{
+  "item.badge": "Video {number}",
+  "item.duplicate": "Duplicar elemento",
+  "item.remove": "Quitar elemento",
+  "item.videoUrl": "URL del video",
+  "item.posterUrl": "URL de la miniatura",
+  "item.chooseVideo": "Elegir un video",
+  "item.choosePoster": "Elegir una imagen en miniatura",
+  "addItem": "Agregar video",
+  "grid.viewMode": "Modo de vista",
+  "grid.viewMode.grid": "Cuadrícula",
+  "grid.viewMode.carousel": "Carrusel",
+  "grid.viewMode.slider": "Slider",
+  "grid.videosPerRow": "Videos por fila",
+  "grid.previewing": "En vista previa",
+  "grid.gap": "Espacio entre elementos",
+  "grid.autoplay": "Reproducir elementos automáticamente",
+  "grid.interval": "Intervalo",
+  "grid.secondsSuffix": "s"
+}

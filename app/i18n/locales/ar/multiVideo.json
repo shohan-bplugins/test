@@ -1,0 +1,20 @@
+{
+  "item.badge": "فيديو {number}",
+  "item.duplicate": "إنشاء نسخة مكررة من العنصر",
+  "item.remove": "إزالة العنصر",
+  "item.videoUrl": "عنوان URL للفيديو",
+  "item.posterUrl": "عنوان URL للصورة المصغّرة",
+  "item.chooseVideo": "اختيار فيديو",
+  "item.choosePoster": "اختيار صورة مصغّرة",
+  "addItem": "إضافة فيديو",
+  "grid.viewMode": "وضع العرض",
+  "grid.viewMode.grid": "شبكة",
+  "grid.viewMode.carousel": "عرض دوّار",
+  "grid.viewMode.slider": "شريط تمرير",
+  "grid.videosPerRow": "عدد مقاطع الفيديو في كل صف",
+  "grid.previewing": "قيد المعاينة",
+  "grid.gap": "المسافة بين العناصر",
+  "grid.autoplay": "تشغيل العناصر تلقائيًا",
+  "grid.interval": "الفاصل الزمني",
+  "grid.secondsSuffix": "ث"
+}

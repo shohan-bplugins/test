@@ -1,0 +1,20 @@
+{
+  "contactSupport": "Entrar em contato com o suporte",
+  "name": "Nome",
+  "namePlaceholder": "Ana Souza",
+  "email": "E-mail",
+  "emailPlaceholder": "voce@exemplo.com",
+  "emailDetails": "Responderemos para este endereço de e-mail.",
+  "subject": "Assunto",
+  "subjectPlaceholder": "Breve resumo do seu problema",
+  "message": "Mensagem",
+  "messagePlaceholder": "Descreva com o que você precisa de ajuda e o que já tentou…",
+  "messageDetails": "Inclua o URL da sua loja ou o nome de um player, se ajudar.",
+  "sending": "Enviando…",
+  "createTicket": "Criar ticket",
+  "ticketCreated": "Ticket nº {number} criado. Responderemos ao seu e-mail em breve.",
+  "errors.missingFields": "Preencha todos os campos.",
+  "errors.invalidEmail": "Insira um endereço de e-mail válido.",
+  "errors.createFailed": "Não foi possível criar o ticket. Tente novamente.",
+  "errors.unreachable": "Não foi possível acessar o sistema de suporte. Tente novamente."
+}

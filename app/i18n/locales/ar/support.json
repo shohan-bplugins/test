@@ -1,0 +1,20 @@
+{
+  "contactSupport": "التواصل مع الدعم",
+  "name": "الاسم",
+  "namePlaceholder": "أحمد محمد",
+  "email": "البريد الإلكتروني",
+  "emailPlaceholder": "you@example.com",
+  "emailDetails": "سنرد على عنوان البريد الإلكتروني هذا.",
+  "subject": "الموضوع",
+  "subjectPlaceholder": "ملخص قصير لمشكلتك",
+  "message": "الرسالة",
+  "messagePlaceholder": "صف ما تحتاج إلى المساعدة فيه، وما جرّبته بالفعل…",
+  "messageDetails": "أضف عنوان URL لمتجرك أو اسم المشغّل إن كان ذلك مفيدًا.",
+  "sending": "جارٍ الإرسال…",
+  "createTicket": "إنشاء تذكرة",
+  "ticketCreated": "تم إنشاء التذكرة #{number}. سنرد على بريدك الإلكتروني قريبًا.",
+  "errors.missingFields": "يُرجى ملء جميع الحقول.",
+  "errors.invalidEmail": "يُرجى إدخال عنوان بريد إلكتروني صالح.",
+  "errors.createFailed": "تعذّر إنشاء التذكرة. يُرجى المحاولة مرة أخرى.",
+  "errors.unreachable": "تعذّر الوصول إلى نظام الدعم. يُرجى المحاولة مرة أخرى."
+}

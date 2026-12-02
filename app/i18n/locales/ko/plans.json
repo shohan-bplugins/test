@@ -1,0 +1,11 @@
+{
+  "limit.unlimited": "무제한",
+  "limit.videos_one": "동영상 {count}개",
+  "limit.videos_other": "동영상 {count}개",
+  "usage.of": "{count} / {max}",
+  "usage.ofUnlimited": "{count} / 무제한",
+  "title.free": "무료",
+  "title.paid": "유료",
+  "title.pro": "Pro",
+  "title.proPlus": "Pro Plus"
+}

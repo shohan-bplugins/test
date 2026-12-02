@@ -1,0 +1,20 @@
+{
+  "item.badge": "動画{number}",
+  "item.duplicate": "アイテムを複製",
+  "item.remove": "アイテムを削除",
+  "item.videoUrl": "動画のURL",
+  "item.posterUrl": "サムネイルのURL",
+  "item.chooseVideo": "動画を選択",
+  "item.choosePoster": "サムネイル画像を選択",
+  "addItem": "動画を追加",
+  "grid.viewMode": "表示モード",
+  "grid.viewMode.grid": "グリッド",
+  "grid.viewMode.carousel": "カルーセル",
+  "grid.viewMode.slider": "スライダー",
+  "grid.videosPerRow": "1行あたりの動画数",
+  "grid.previewing": "プレビュー中",
+  "grid.gap": "アイテム間の間隔",
+  "grid.autoplay": "アイテムを自動再生",
+  "grid.interval": "間隔",
+  "grid.secondsSuffix": "秒"
+}

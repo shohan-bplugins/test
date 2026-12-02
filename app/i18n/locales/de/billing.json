@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "Upgrade erfolgreich 🎉",
+  "planActive": "Dein Tarif {plan} ist jetzt aktiv.",
+  "upgradeActive": "Dein Upgrade ist jetzt aktiv.",
+  "planPrice": "{plan} · {price}/Monat",
+  "goToPricingNow": "Jetzt zu „Preise“",
+  "goToDashboard": "Zur Startseite",
+  "redirectingIn": "Weiterleitung zu „Preise“ in <b>{seconds} s</b>",
+  "cancelAutoRedirect": "Automatische Weiterleitung abbrechen",
+  "autoRedirectCancelled": "Automatische Weiterleitung abgebrochen.",
+  "errors.userNotFound": "Wir konnten das Konto deines Shops nicht finden. Lade die App neu und versuche es erneut.",
+  "errors.cancelBeforeFree": "Kündige dein aktuelles Abo, um zum kostenlosen Tarif zu wechseln."
+}

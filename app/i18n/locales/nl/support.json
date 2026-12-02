@@ -1,0 +1,20 @@
+{
+  "contactSupport": "Contact opnemen met support",
+  "name": "Naam",
+  "namePlaceholder": "Sanne de Vries",
+  "email": "E-mail",
+  "emailPlaceholder": "jij@voorbeeld.nl",
+  "emailDetails": "We antwoorden naar dit e-mailadres.",
+  "subject": "Onderwerp",
+  "subjectPlaceholder": "Korte samenvatting van je probleem",
+  "message": "Bericht",
+  "messagePlaceholder": "Beschrijf waarmee je hulp nodig hebt en wat je al hebt geprobeerd…",
+  "messageDetails": "Vermeld zo nodig de URL van je winkel of de naam van een player.",
+  "sending": "Verzenden…",
+  "createTicket": "Ticket aanmaken",
+  "ticketCreated": "Ticket #{number} aangemaakt. We sturen je binnenkort een e-mail.",
+  "errors.missingFields": "Vul alle velden in.",
+  "errors.invalidEmail": "Voer een geldig e-mailadres in.",
+  "errors.createFailed": "Het ticket kon niet worden aangemaakt. Probeer het opnieuw.",
+  "errors.unreachable": "Het supportsysteem kon niet worden bereikt. Probeer het opnieuw."
+}

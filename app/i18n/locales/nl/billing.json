@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "Upgrade gelukt 🎉",
+  "planActive": "Je abonnement {plan} is nu actief.",
+  "upgradeActive": "Je upgrade is nu actief.",
+  "planPrice": "{plan} · {price}/maand",
+  "goToPricingNow": "Nu naar Prijzen",
+  "goToDashboard": "Naar Start",
+  "redirectingIn": "Doorsturen naar Prijzen over <b>{seconds} s</b>",
+  "cancelAutoRedirect": "Automatisch doorsturen annuleren",
+  "autoRedirectCancelled": "Automatisch doorsturen geannuleerd.",
+  "errors.userNotFound": "We konden het account van je winkel niet vinden. Laad de app opnieuw en probeer het nog eens.",
+  "errors.cancelBeforeFree": "Zeg je huidige abonnement op om over te stappen op het abonnement Gratis."
+}

@@ -1,0 +1,20 @@
+{
+  "contactSupport": "Contacter l’assistance",
+  "name": "Nom",
+  "namePlaceholder": "Marie Dupont",
+  "email": "E-mail",
+  "emailPlaceholder": "vous@exemple.com",
+  "emailDetails": "Nous vous répondrons à cette adresse e-mail.",
+  "subject": "Objet",
+  "subjectPlaceholder": "Bref résumé de votre problème",
+  "message": "Message",
+  "messagePlaceholder": "Décrivez ce pour quoi vous avez besoin d’aide et ce que vous avez déjà essayé…",
+  "messageDetails": "Indiquez l’URL de votre boutique ou le nom d’un lecteur si cela peut aider.",
+  "sending": "Envoi…",
+  "createTicket": "Créer un ticket",
+  "ticketCreated": "Ticket n° {number} créé. Nous vous répondrons bientôt par e-mail.",
+  "errors.missingFields": "Veuillez remplir tous les champs.",
+  "errors.invalidEmail": "Veuillez saisir une adresse e-mail valide.",
+  "errors.createFailed": "Impossible de créer le ticket. Veuillez réessayer.",
+  "errors.unreachable": "Impossible de joindre le système d’assistance. Veuillez réessayer."
+}

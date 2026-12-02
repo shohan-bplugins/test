@@ -1,0 +1,20 @@
+{
+  "item.badge": "视频 {number}",
+  "item.duplicate": "复制项目",
+  "item.remove": "移除项目",
+  "item.videoUrl": "视频 URL",
+  "item.posterUrl": "封面图 URL",
+  "item.chooseVideo": "选择视频",
+  "item.choosePoster": "选择封面图",
+  "addItem": "添加视频",
+  "grid.viewMode": "显示模式",
+  "grid.viewMode.grid": "网格",
+  "grid.viewMode.carousel": "轮播",
+  "grid.viewMode.slider": "滑块",
+  "grid.videosPerRow": "每行视频数",
+  "grid.previewing": "预览中",
+  "grid.gap": "项目间距",
+  "grid.autoplay": "自动切换项目",
+  "grid.interval": "间隔",
+  "grid.secondsSuffix": "秒"
+}

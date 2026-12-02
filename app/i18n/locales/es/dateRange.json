@@ -1,0 +1,19 @@
+{
+  "label": "Rango de fechas",
+  "today": "Hoy",
+  "yesterday": "Ayer",
+  "last7": "Últimos 7 días",
+  "last30": "Últimos 30 días",
+  "last90": "Últimos 90 días",
+  "last365": "Últimos 365 días",
+  "allTime": "Todo el tiempo",
+  "presetLimited": "{preset} (limitado)",
+  "presetPro": "{preset} (Pro)",
+  "custom": "Personalizado",
+  "starting": "Inicio",
+  "ending": "Fin",
+  "invalidDate": "Fecha no válida",
+  "apply": "Aplicar",
+  "localTime": "Local",
+  "timezone": "{city} (GMT{offset})"
+}

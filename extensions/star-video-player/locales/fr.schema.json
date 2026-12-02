@@ -1,0 +1,155 @@
+{
+  "svp_player": {
+    "single": {
+      "name": "Vidéo intégrée unique",
+      "header_player": "Lecteur vidéo",
+      "id": {
+        "label": "ID de la vidéo",
+        "info": "Vous obtenez l’ID de la vidéo en ajoutant une vidéo dans la liste des lecteurs ou sur son écran de modification."
+      },
+      "header_hero": "Section héros 🟢 NOUVEAU",
+      "enable_hero_section": {
+        "label": "Utiliser comme section héros"
+      },
+      "enable_hero_content": {
+        "label": "Afficher le contenu superposé"
+      },
+      "hero_title": {
+        "label": "Titre de la section héros"
+      },
+      "hero_body": {
+        "label": "Texte de la section héros"
+      },
+      "hero_button_text": {
+        "label": "Texte du bouton"
+      },
+      "hero_button_link": {
+        "label": "Lien du bouton"
+      },
+      "hero_height": {
+        "label": "Hauteur de la section"
+      },
+      "hero_text_align": {
+        "label": "Alignement du texte",
+        "options__left": "Gauche",
+        "options__center": "Centre",
+        "options__right": "Droite"
+      },
+      "hero_text_color": {
+        "label": "Couleur du texte"
+      },
+      "hero_button_bg": {
+        "label": "Fond du bouton"
+      },
+      "hero_button_text_color": {
+        "label": "Couleur du texte du bouton"
+      },
+      "hero_overlay_opacity": {
+        "label": "Opacité de la superposition"
+      },
+      "hero_title_size": {
+        "label": "Taille du titre"
+      },
+      "hero_body_size": {
+        "label": "Taille du texte"
+      }
+    },
+    "product_video": {
+      "name": "Vidéo produit (nouvelle)",
+      "max_width": {
+        "label": "Largeur maximale"
+      },
+      "max_width_unit": {
+        "label": "Unité de largeur"
+      },
+      "gap": {
+        "label": "Espace entre les vidéos"
+      }
+    },
+    "product_video_old": {
+      "name": "Vidéo produit (ancienne)",
+      "header_basic": "Paramètres de base",
+      "video": {
+        "label": "Vidéo"
+      },
+      "externals_video": {
+        "label": "URL de la vidéo (si aucune vidéo n’est importée)"
+      },
+      "poster": {
+        "label": "Miniature"
+      },
+      "repeat": {
+        "label": "Lecture en boucle"
+      },
+      "autoPlay": {
+        "label": "Lecture automatique",
+        "info": "La lecture automatique peut nécessiter de couper le son, selon le navigateur."
+      },
+      "muted": {
+        "label": "Son coupé"
+      },
+      "resetOnEnd": {
+        "label": "Revenir au début à la fin"
+      },
+      "autoHideControls": {
+        "label": "Masquer automatiquement les commandes"
+      },
+      "header_controls": "Toutes les commandes",
+      "playLarge": {
+        "label": "Grand bouton de lecture"
+      },
+      "restart": {
+        "label": "Recommencer"
+      },
+      "rewind": {
+        "label": "Reculer"
+      },
+      "play": {
+        "label": "Lecture"
+      },
+      "fastForward": {
+        "label": "Avance rapide"
+      },
+      "progress": {
+        "label": "Barre de progression"
+      },
+      "currentTime": {
+        "label": "Temps écoulé"
+      },
+      "duration": {
+        "label": "Durée"
+      },
+      "mute": {
+        "label": "Couper le son"
+      },
+      "volume": {
+        "label": "Volume"
+      },
+      "pip": {
+        "label": "Image dans l’image"
+      },
+      "airplay": {
+        "label": "AirPlay"
+      },
+      "plyr_settings": {
+        "label": "Paramètres"
+      },
+      "download": {
+        "label": "Télécharger"
+      },
+      "fullscreen": {
+        "label": "Plein écran"
+      },
+      "header_styles": "Styles",
+      "brandColor": {
+        "label": "Couleur de la marque"
+      },
+      "width": {
+        "label": "Largeur"
+      },
+      "border_radius": {
+        "label": "Rayon des bordures"
+      }
+    }
+  }
+}

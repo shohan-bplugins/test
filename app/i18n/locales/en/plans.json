@@ -1,0 +1,11 @@
+{
+  "limit.unlimited": "Unlimited",
+  "limit.videos_one": "{count} Video",
+  "limit.videos_other": "{count} Videos",
+  "usage.of": "{count} of {max}",
+  "usage.ofUnlimited": "{count} of Unlimited",
+  "title.free": "Free",
+  "title.paid": "Paid",
+  "title.pro": "Pro",
+  "title.proPlus": "Pro Plus"
+}

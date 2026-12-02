@@ -1,0 +1,20 @@
+{
+  "contactSupport": "サポートに問い合わせる",
+  "name": "名前",
+  "namePlaceholder": "山田 花子",
+  "email": "メールアドレス",
+  "emailPlaceholder": "you@example.com",
+  "emailDetails": "このメールアドレスに返信します。",
+  "subject": "件名",
+  "subjectPlaceholder": "問題の簡単な概要",
+  "message": "メッセージ",
+  "messagePlaceholder": "お困りの内容と、すでに試したことをご記入ください…",
+  "messageDetails": "必要に応じて、ストアのURLやプレーヤー名を含めてください。",
+  "sending": "送信中…",
+  "createTicket": "チケットを作成",
+  "ticketCreated": "チケット#{number}を作成しました。まもなくメールで返信します。",
+  "errors.missingFields": "すべての項目を入力してください。",
+  "errors.invalidEmail": "有効なメールアドレスを入力してください。",
+  "errors.createFailed": "チケットを作成できませんでした。もう一度お試しください。",
+  "errors.unreachable": "サポートシステムに接続できませんでした。もう一度お試しください。"
+}

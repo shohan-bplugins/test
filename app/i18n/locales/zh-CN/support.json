@@ -1,0 +1,20 @@
+{
+  "contactSupport": "联系支持团队",
+  "name": "姓名",
+  "namePlaceholder": "张伟",
+  "email": "邮箱",
+  "emailPlaceholder": "you@example.com",
+  "emailDetails": "我们将回复到此邮箱地址。",
+  "subject": "主题",
+  "subjectPlaceholder": "简要描述您的问题",
+  "message": "消息",
+  "messagePlaceholder": "描述您需要什么帮助，以及您已经尝试过哪些方法…",
+  "messageDetails": "如有帮助，请提供您的商店 URL 或播放器名称。",
+  "sending": "正在发送…",
+  "createTicket": "创建工单",
+  "ticketCreated": "工单 #{number} 已创建。我们会尽快回复您的邮件。",
+  "errors.missingFields": "请填写所有字段。",
+  "errors.invalidEmail": "请输入有效的邮箱地址。",
+  "errors.createFailed": "无法创建工单。请重试。",
+  "errors.unreachable": "无法连接支持系统。请重试。"
+}

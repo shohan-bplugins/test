@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "Mise à niveau réussie 🎉",
+  "planActive": "Votre forfait {plan} est maintenant actif.",
+  "upgradeActive": "Votre mise à niveau est maintenant active.",
+  "planPrice": "{plan} · {price}/mois",
+  "goToPricingNow": "Aller aux Tarifs maintenant",
+  "goToDashboard": "Aller à l’Accueil",
+  "redirectingIn": "Redirection vers Tarifs dans <b>{seconds} s</b>",
+  "cancelAutoRedirect": "Annuler la redirection automatique",
+  "autoRedirectCancelled": "Redirection automatique annulée.",
+  "errors.userNotFound": "Nous n’avons pas trouvé le compte de votre boutique. Rechargez l’application et réessayez.",
+  "errors.cancelBeforeFree": "Annulez votre abonnement actuel pour passer au forfait Gratuit."
+}

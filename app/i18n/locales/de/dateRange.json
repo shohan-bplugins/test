@@ -1,0 +1,19 @@
+{
+  "label": "Zeitraum",
+  "today": "Heute",
+  "yesterday": "Gestern",
+  "last7": "Letzte 7 Tage",
+  "last30": "Letzte 30 Tage",
+  "last90": "Letzte 90 Tage",
+  "last365": "Letzte 365 Tage",
+  "allTime": "Gesamter Zeitraum",
+  "presetLimited": "{preset} (eingeschränkt)",
+  "presetPro": "{preset} (Pro)",
+  "custom": "Benutzerdefiniert",
+  "starting": "Beginn",
+  "ending": "Ende",
+  "invalidDate": "Ungültiges Datum",
+  "apply": "Anwenden",
+  "localTime": "Lokal",
+  "timezone": "{city} (GMT{offset})"
+}

@@ -1,0 +1,20 @@
+{
+  "contactSupport": "Contact support",
+  "name": "Name",
+  "namePlaceholder": "Jane Doe",
+  "email": "Email",
+  "emailPlaceholder": "you@example.com",
+  "emailDetails": "We'll reply to this email address.",
+  "subject": "Subject",
+  "subjectPlaceholder": "Short summary of your issue",
+  "message": "Message",
+  "messagePlaceholder": "Describe what you need help with, and what you've already tried…",
+  "messageDetails": "Include your store URL or a player name if it helps.",
+  "sending": "Sending…",
+  "createTicket": "Create ticket",
+  "ticketCreated": "Ticket #{number} created. We'll reply to your email soon.",
+  "errors.missingFields": "Please fill in every field.",
+  "errors.invalidEmail": "Please enter a valid email address.",
+  "errors.createFailed": "Could not create the ticket. Please try again.",
+  "errors.unreachable": "Could not reach the support system. Please try again."
+}

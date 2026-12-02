@@ -1,0 +1,155 @@
+{
+  "svp_player": {
+    "single": {
+      "name": "Video Embed: Single Video",
+      "header_player": "Video Player",
+      "id": {
+        "label": "Video ID",
+        "info": "You can get the video ID by adding a video in the player list or on its edit screen."
+      },
+      "header_hero": "Hero section 🟢 NEW",
+      "enable_hero_section": {
+        "label": "Enable as hero section"
+      },
+      "enable_hero_content": {
+        "label": "Enable overlay content"
+      },
+      "hero_title": {
+        "label": "Hero title"
+      },
+      "hero_body": {
+        "label": "Hero body"
+      },
+      "hero_button_text": {
+        "label": "Button text"
+      },
+      "hero_button_link": {
+        "label": "Button link"
+      },
+      "hero_height": {
+        "label": "Section height"
+      },
+      "hero_text_align": {
+        "label": "Text alignment",
+        "options__left": "Left",
+        "options__center": "Center",
+        "options__right": "Right"
+      },
+      "hero_text_color": {
+        "label": "Text color"
+      },
+      "hero_button_bg": {
+        "label": "Button background"
+      },
+      "hero_button_text_color": {
+        "label": "Button text color"
+      },
+      "hero_overlay_opacity": {
+        "label": "Overlay opacity"
+      },
+      "hero_title_size": {
+        "label": "Title font size"
+      },
+      "hero_body_size": {
+        "label": "Body font size"
+      }
+    },
+    "product_video": {
+      "name": "Product Video New",
+      "max_width": {
+        "label": "Max width"
+      },
+      "max_width_unit": {
+        "label": "Width unit"
+      },
+      "gap": {
+        "label": "Gap between videos"
+      }
+    },
+    "product_video_old": {
+      "name": "Product Video Old",
+      "header_basic": "Basic settings",
+      "video": {
+        "label": "Video"
+      },
+      "externals_video": {
+        "label": "Video URL (if no video is uploaded)"
+      },
+      "poster": {
+        "label": "Poster"
+      },
+      "repeat": {
+        "label": "Repeat"
+      },
+      "autoPlay": {
+        "label": "Autoplay",
+        "info": "Autoplay might require muting, depending on the browser."
+      },
+      "muted": {
+        "label": "Muted"
+      },
+      "resetOnEnd": {
+        "label": "Reset on end"
+      },
+      "autoHideControls": {
+        "label": "Auto-hide controls"
+      },
+      "header_controls": "All controls",
+      "playLarge": {
+        "label": "Large play button"
+      },
+      "restart": {
+        "label": "Restart"
+      },
+      "rewind": {
+        "label": "Rewind"
+      },
+      "play": {
+        "label": "Play"
+      },
+      "fastForward": {
+        "label": "Fast forward"
+      },
+      "progress": {
+        "label": "Progress"
+      },
+      "currentTime": {
+        "label": "Current time"
+      },
+      "duration": {
+        "label": "Duration"
+      },
+      "mute": {
+        "label": "Mute"
+      },
+      "volume": {
+        "label": "Volume"
+      },
+      "pip": {
+        "label": "PIP"
+      },
+      "airplay": {
+        "label": "AirPlay"
+      },
+      "plyr_settings": {
+        "label": "Settings"
+      },
+      "download": {
+        "label": "Download"
+      },
+      "fullscreen": {
+        "label": "Fullscreen"
+      },
+      "header_styles": "Styles",
+      "brandColor": {
+        "label": "Brand color"
+      },
+      "width": {
+        "label": "Width"
+      },
+      "border_radius": {
+        "label": "Border radius"
+      }
+    }
+  }
+}

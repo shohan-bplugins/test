@@ -1,0 +1,20 @@
+{
+  "contactSupport": "Contactar al soporte",
+  "name": "Nombre",
+  "namePlaceholder": "María García",
+  "email": "Correo electrónico",
+  "emailPlaceholder": "tu@ejemplo.com",
+  "emailDetails": "Responderemos a esta dirección de correo electrónico.",
+  "subject": "Asunto",
+  "subjectPlaceholder": "Breve resumen de tu problema",
+  "message": "Mensaje",
+  "messagePlaceholder": "Describe en qué necesitas ayuda y qué has intentado hasta ahora…",
+  "messageDetails": "Incluye la URL de tu tienda o el nombre de un reproductor si es útil.",
+  "sending": "Enviando…",
+  "createTicket": "Crear ticket",
+  "ticketCreated": "Se creó el ticket n.º {number}. Pronto responderemos a tu correo electrónico.",
+  "errors.missingFields": "Completa todos los campos.",
+  "errors.invalidEmail": "Ingresa una dirección de correo electrónico válida.",
+  "errors.createFailed": "No se pudo crear el ticket. Inténtalo de nuevo.",
+  "errors.unreachable": "No se pudo conectar con el sistema de soporte. Inténtalo de nuevo."
+}

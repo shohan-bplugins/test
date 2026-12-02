@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "升级成功 🎉",
+  "planActive": "您的 {plan} 套餐现已生效。",
+  "upgradeActive": "您的升级现已生效。",
+  "planPrice": "{plan} · {price}/月",
+  "goToPricingNow": "立即前往定价",
+  "goToDashboard": "前往主页",
+  "redirectingIn": "将在 <b>{seconds} 秒</b>后跳转到定价",
+  "cancelAutoRedirect": "取消自动跳转",
+  "autoRedirectCancelled": "已取消自动跳转。",
+  "errors.userNotFound": "找不到您商店的账户。请重新加载应用后重试。",
+  "errors.cancelBeforeFree": "请先取消当前订阅，再切换到免费套餐。"
+}

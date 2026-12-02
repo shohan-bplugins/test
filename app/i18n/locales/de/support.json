@@ -1,0 +1,20 @@
+{
+  "contactSupport": "Support kontaktieren",
+  "name": "Name",
+  "namePlaceholder": "Max Mustermann",
+  "email": "E-Mail",
+  "emailPlaceholder": "du@beispiel.de",
+  "emailDetails": "Wir antworten an diese E-Mail-Adresse.",
+  "subject": "Betreff",
+  "subjectPlaceholder": "Kurze Zusammenfassung deines Problems",
+  "message": "Nachricht",
+  "messagePlaceholder": "Beschreibe, wobei du Hilfe brauchst und was du bereits versucht hast…",
+  "messageDetails": "Gib deine Shop-URL oder einen Player-Namen an, falls das hilft.",
+  "sending": "Wird gesendet…",
+  "createTicket": "Ticket erstellen",
+  "ticketCreated": "Ticket #{number} erstellt. Wir antworten dir bald per E-Mail.",
+  "errors.missingFields": "Bitte fülle alle Felder aus.",
+  "errors.invalidEmail": "Bitte gib eine gültige E-Mail-Adresse ein.",
+  "errors.createFailed": "Das Ticket konnte nicht erstellt werden. Bitte versuche es erneut.",
+  "errors.unreachable": "Das Support-System konnte nicht erreicht werden. Bitte versuche es erneut."
+}

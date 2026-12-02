@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "تمت الترقية بنجاح 🎉",
+  "planActive": "خطة {plan} الخاصة بك نشطة الآن.",
+  "upgradeActive": "الترقية الخاصة بك نشطة الآن.",
+  "planPrice": "{plan} · {price} شهريًا",
+  "goToPricingNow": "الانتقال إلى الأسعار الآن",
+  "goToDashboard": "الانتقال إلى الرئيسية",
+  "redirectingIn": "إعادة التوجيه إلى الأسعار خلال <b>{seconds} ث</b>",
+  "cancelAutoRedirect": "إلغاء إعادة التوجيه التلقائية",
+  "autoRedirectCancelled": "تم إلغاء إعادة التوجيه التلقائية.",
+  "errors.userNotFound": "تعذّر العثور على حساب متجرك. أعد تحميل التطبيق وحاول مرة أخرى.",
+  "errors.cancelBeforeFree": "ألغِ اشتراكك الحالي للتبديل إلى الخطة المجانية."
+}

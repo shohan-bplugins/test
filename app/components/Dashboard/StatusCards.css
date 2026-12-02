@@ -1,0 +1,43 @@
+/* The three dashboard status cards are Polaris React (Card, Badge, Banner,
+   ProgressBar…). The one thing Polaris has no prop for lives here: pinning
+   each card's action row to the bottom when the grid stretches the cards to
+   the same height. */
+
+/* Bottom-pinned card footers. The three status cards share one InlineGrid, so
+   grid stretches every card to the tallest one — but Polaris renders a Card as
+   ShadowBevel > Box, neither of which passes that height down to the content.
+   Without these rules the action row sits directly under the body and floats
+   mid-card on the two shorter cards. Each level below is a Polaris internal we
+   don't control, hence the structural `> *` selectors rather than classes. */
+.vp-status-card {
+  display: flex;
+  block-size: 100%;
+}
+
+/* ShadowBevel, then its Box. min-inline-size:0 on both so a long player title
+   inside can still shrink instead of stretching the card. */
+.vp-status-card > *,
+.vp-status-card > * > * {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.vp-status-card-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.vp-status-card-body {
+  flex: 1 1 auto;
+}
+
+/* `auto` does the pinning; the padding keeps the old 16px gap between the body
+   and the actions now that the footer is no longer a BlockStack child. */
+.vp-status-card-footer {
+  margin-block-start: auto;
+  padding-block-start: 16px;
+}

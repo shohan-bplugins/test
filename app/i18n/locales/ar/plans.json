@@ -1,0 +1,15 @@
+{
+  "limit.unlimited": "غير محدود",
+  "limit.videos_one": "{count} مقطع فيديو",
+  "limit.videos_other": "{count} مقطع فيديو",
+  "usage.of": "{count} من {max}",
+  "usage.ofUnlimited": "{count} من عدد غير محدود",
+  "title.free": "مجانية",
+  "title.paid": "مدفوعة",
+  "title.pro": "Pro",
+  "title.proPlus": "Pro Plus",
+  "limit.videos_zero": "لا توجد مقاطع فيديو",
+  "limit.videos_two": "مقطعا فيديو",
+  "limit.videos_few": "{count} مقاطع فيديو",
+  "limit.videos_many": "{count} مقطع فيديو"
+}

@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "Mejora completada 🎉",
+  "planActive": "Tu plan {plan} ya está activo.",
+  "upgradeActive": "Tu mejora ya está activa.",
+  "planPrice": "{plan} · {price}/mes",
+  "goToPricingNow": "Ir a Precios ahora",
+  "goToDashboard": "Ir a Inicio",
+  "redirectingIn": "Redirigiendo a Precios en <b>{seconds} s</b>",
+  "cancelAutoRedirect": "Cancelar redirección automática",
+  "autoRedirectCancelled": "Redirección automática cancelada.",
+  "errors.userNotFound": "No encontramos la cuenta de tu tienda. Vuelve a cargar la aplicación e inténtalo de nuevo.",
+  "errors.cancelBeforeFree": "Cancela tu suscripción actual para cambiar al plan Gratis."
+}

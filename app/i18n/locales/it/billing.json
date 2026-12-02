@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "Upgrade completato 🎉",
+  "planActive": "Il tuo piano {plan} è ora attivo.",
+  "upgradeActive": "Il tuo upgrade è ora attivo.",
+  "planPrice": "{plan} · {price}/mese",
+  "goToPricingNow": "Vai subito a Prezzi",
+  "goToDashboard": "Vai alla Home",
+  "redirectingIn": "Reindirizzamento a Prezzi tra <b>{seconds} s</b>",
+  "cancelAutoRedirect": "Annulla reindirizzamento automatico",
+  "autoRedirectCancelled": "Reindirizzamento automatico annullato.",
+  "errors.userNotFound": "Non abbiamo trovato l’account del tuo negozio. Ricarica l’app e riprova.",
+  "errors.cancelBeforeFree": "Annulla l’abbonamento attuale per passare al piano Gratuito."
+}

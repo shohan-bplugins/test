@@ -1,0 +1,13 @@
+{
+  "upgradeSuccessful": "アップグレードが完了しました 🎉",
+  "planActive": "{plan}プランが有効になりました。",
+  "upgradeActive": "アップグレードが有効になりました。",
+  "planPrice": "{plan} · {price}/月",
+  "goToPricingNow": "今すぐ料金プランへ",
+  "goToDashboard": "ホームへ",
+  "redirectingIn": "<b>{seconds}秒</b>後に料金プランへ移動します",
+  "cancelAutoRedirect": "自動移動をキャンセル",
+  "autoRedirectCancelled": "自動移動をキャンセルしました。",
+  "errors.userNotFound": "ストアのアカウントが見つかりませんでした。アプリを再読み込みして、もう一度お試しください。",
+  "errors.cancelBeforeFree": "無料プランに切り替えるには、現在のサブスクリプションをキャンセルしてください。"
+}

@@ -1,0 +1,20 @@
+{
+  "contactSupport": "Contatta l’assistenza",
+  "name": "Nome",
+  "namePlaceholder": "Mario Rossi",
+  "email": "Email",
+  "emailPlaceholder": "tu@esempio.it",
+  "emailDetails": "Ti risponderemo a questo indirizzo email.",
+  "subject": "Oggetto",
+  "subjectPlaceholder": "Breve riepilogo del problema",
+  "message": "Messaggio",
+  "messagePlaceholder": "Descrivi di cosa hai bisogno e cosa hai già provato…",
+  "messageDetails": "Se utile, includi l’URL del tuo negozio o il nome di un player.",
+  "sending": "Invio in corso…",
+  "createTicket": "Crea ticket",
+  "ticketCreated": "Ticket n. {number} creato. Ti risponderemo presto via email.",
+  "errors.missingFields": "Compila tutti i campi.",
+  "errors.invalidEmail": "Inserisci un indirizzo email valido.",
+  "errors.createFailed": "Impossibile creare il ticket. Riprova.",
+  "errors.unreachable": "Impossibile raggiungere il sistema di assistenza. Riprova."
+}
