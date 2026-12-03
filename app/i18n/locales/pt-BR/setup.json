@@ -34,6 +34,7 @@
   "embed.step2": "Cole o código abaixo onde o vídeo deve aparecer.",
   "embed.where": "<b>Onde você pode colar:</b> em uma seção <b>Liquid personalizado</b>, <b>HTML personalizado</b> ou <b>Conteúdo personalizado</b> no editor de temas; na descrição de um produto (use a visualização HTML <code>{htmlView}</code>); em uma página ou post de blog; ou no código do seu tema.",
   "embed.vintage": "Também funciona em <b>temas antigos (vintage)</b> — eles não aceitam blocos do tema, mas este método e o iFrame funcionam.",
+  "embed.productNote": "<b>Vídeos de produto</b> não precisam de código — players atribuídos a um produto aparecem automaticamente abaixo de Adicionar ao carrinho. Para colocá-los em outro lugar, use o snippet Liquid em <link>Nas páginas de produto</link>.",
   "block.intro": "Adicione um vídeo visualmente no editor de temas — sem nenhum código. Disponível apenas em temas mais recentes que aceitam blocos de app.",
   "block.step1": "<b>Loja virtual → Temas → Personalizar</b>",
   "block.step2": "Escolha a página (por exemplo, uma página de produto) e depois <b>Adicionar seção</b> ou <b>Adicionar bloco</b>",

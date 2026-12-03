@@ -59,13 +59,22 @@ export const loader = async ({ request }) => {
     isGrid: v?.data?.playerType === "multiple",
   }));
 
+  // ?tab=embed etc. opens that method directly — the dashboard's
+  // "theme doesn't support app blocks" notice links straight to it.
+  const requested = new URL(request.url).searchParams.get("tab");
+  const initialTab = TAB_IDS.includes(requested) ? requested : "iframe";
+
   return json({
     shop,
     origin,
+    apiKey: process.env.SHOPIFY_API_KEY,
+    initialTab,
     videos,
     sampleId: videos[0]?.id || "YOUR_PLAYER_ID",
   });
 };
+
+const TAB_IDS = ["iframe", "embed", "block", "product", "headless", "id"];
 
 // Walkthrough videos, one per setup method. Keyed by tab id so a tab either
 // has one or it doesn't — the two developer-facing tabs have none.
@@ -175,9 +184,12 @@ function Snippet({ code, label }) {
 }
 
 export default function Setup() {
-  const { shop, origin, videos, sampleId } = useLoaderData();
+  const { shop, origin, apiKey, initialTab, videos, sampleId } =
+    useLoaderData();
 
-  const [tab, setTab] = useState("iframe");
+  const [tab, setTab] = useState(initialTab);
+  // Follow ?tab= when it changes while this page is already mounted.
+  useEffect(() => setTab(initialTab), [initialTab]);
   // Which tutorial is playing, as a tab id. null = modal closed.
   const [playing, setPlaying] = useState(null);
   const [videoId, setVideoId] = useState(sampleId);
@@ -186,6 +198,16 @@ export default function Setup() {
   const tNav = useT("nav");
   const tc = useT("common");
   const tShared = useT("shared");
+  const tHome = useT("home");
+
+  // Opens the theme editor on the live theme with the app embed staged, the
+  // same deep link the dashboard's App embed card uses ("current" = the
+  // published theme, so this page doesn't need the theme lookup).
+  const openAppEmbed = () =>
+    window.open(
+      `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${apiKey}/video_player_by_bplugins_script`,
+      "_blank",
+    );
   // Renderers for the <b>, <code> tags in rich messages.
   const b = (c) => (
     <Text fontWeight="bold" as="span">
@@ -381,7 +403,16 @@ export default function VideoPlayer({ playerId }) {
                   <Text as="p">{t("embed.intro")}</Text>
                   <List type="number">
                     <List.Item>
-                      {t.rich("embed.step1", { b }, { home: tNav("home") })}
+                      <BlockStack gap="200">
+                        <span>
+                          {t.rich("embed.step1", { b }, { home: tNav("home") })}
+                        </span>
+                        <InlineStack>
+                          <Button variant="primary" onClick={openAppEmbed}>
+                            {tHome("appEmbed.enable")}
+                          </Button>
+                        </InlineStack>
+                      </BlockStack>
                     </List.Item>
                     <List.Item>{t("embed.step2")}</List.Item>
                   </List>
@@ -391,6 +422,14 @@ export default function VideoPlayer({ playerId }) {
                       {t.rich("embed.where", { b, code }, { htmlView: "</>" })}
                     </List.Item>
                     <List.Item>{t.rich("embed.vintage", { b })}</List.Item>
+                    <List.Item>
+                      {t.rich("embed.productNote", {
+                        b,
+                        link: (c) => (
+                          <Link onClick={() => setTab("product")}>{c}</Link>
+                        ),
+                      })}
+                    </List.Item>
                   </List>
                 </BlockStack>
               )}

@@ -3,7 +3,7 @@ import "./StatusCards.css";
 import SupportTicketModal from "../SupportTicketModal/SupportTicketModal";
 import { useState } from "react";
 import { flag, useGo } from "../../utils/polarisWebComponents";
-import { useT } from "../../i18n";
+import { useLocale, useT } from "../../i18n";
 import {
   Card,
   BlockStack,
@@ -40,6 +40,8 @@ import {
   StarIcon,
   ChatIcon,
   PlayCircleIcon,
+  ThemeIcon,
+  LockIcon,
 } from "@shopify/polaris-icons";
 
 // Icon names mapped to Polaris-React components
@@ -64,6 +66,9 @@ export const ICONS = {
   review: StarIcon,
   feature: ChatIcon,
   tutorials: PlayCircleIcon,
+  player: PlayCircleIcon,
+  theme: ThemeIcon,
+  locked: LockIcon,
 };
 
 export { flag, useGo };
@@ -77,20 +82,19 @@ const CardShell = ({ label, title, badge, children, footer }) => (
     <Card roundedAbove="sm">
       <div className="vp-status-card-inner">
         <div className="vp-status-card-body">
-          <BlockStack gap="400">
-            <InlineStack align="space-between" blockAlign="center" gap="400">
-              <Text as="h2" variant="headingMd" fontWeight="bold">
+          <BlockStack gap="300">
+            <InlineStack align="space-between" blockAlign="center" gap="200">
+              <Text as="h2" variant="headingSm">
                 {title}
               </Text>
               {badge}
             </InlineStack>
-
-            <Box paddingBlockStart="200">{children}</Box>
+            {children}
           </BlockStack>
         </div>
 
         <div className="vp-status-card-footer">
-          <InlineStack gap="300" blockAlign="center">
+          <InlineStack gap="200" blockAlign="center">
             {footer}
           </InlineStack>
         </div>
@@ -120,8 +124,60 @@ export function useThemeRecheck() {
   return { recheck, checking };
 }
 
+// Status tone -> Polaris tokens for the icon tile and title.
+const STATUS_TONE = {
+  enabled: "success",
+  disabled: "critical",
+  unknown: "caution",
+};
+
+// Icon tile + title + one line of explanation. Lighter than a filled Banner:
+// the badge in the card header already carries the colour, so the body only
+// needs to say what it means and what to do.
+// Tinted with Polaris' own surface tokens (bg-surface-success / -critical /
+// -caution), so it matches Banner colours in light and dark admin themes.
+const StatusPanel = ({ tone, icon, title, body, meta }) => (
+  <Box
+    background={`bg-surface-${tone}`}
+    borderColor={`border-${tone}`}
+    borderWidth="025"
+    borderRadius="200"
+    padding="300"
+  >
+    <InlineStack gap="200" blockAlign="start" wrap={false}>
+      <Box
+        background={`bg-fill-${tone}-secondary`}
+        padding="100"
+        borderRadius="150"
+      >
+        <Icon source={icon} tone={tone} />
+      </Box>
+      <BlockStack gap="050">
+        <Text as="p" fontWeight="semibold" tone={tone}>
+          {title}
+        </Text>
+        <Text as="p" variant="bodySm" tone="subdued">
+          {body}
+        </Text>
+        {meta && (
+          <Text as="p" variant="bodySm" tone="subdued" truncate>
+            {meta}
+          </Text>
+        )}
+      </BlockStack>
+    </InlineStack>
+  </Box>
+);
+
 // ── Card 1 · App embed ──────────────────────────────────────────────────────
-const AppEmbedCard = ({ appEmbed, shop, themeId, apiKey, pending = false }) => {
+const AppEmbedCard = ({
+  appEmbed,
+  shop,
+  themeId,
+  themeName,
+  apiKey,
+  pending = false,
+}) => {
   const t = useT("home");
   const tc = useT("common");
   const { recheck, checking } = useThemeRecheck();
@@ -184,6 +240,7 @@ const AppEmbedCard = ({ appEmbed, shop, themeId, apiKey, pending = false }) => {
           <>
             <Button
               variant={status === "disabled" ? "primary" : "secondary"}
+              size="slim"
               icon={ICONS.external}
               onClick={openThemeEditor}
             >
@@ -193,6 +250,7 @@ const AppEmbedCard = ({ appEmbed, shop, themeId, apiKey, pending = false }) => {
             </Button>
             <Button
               variant="tertiary"
+              size="slim"
               icon={ICONS.refresh}
               loading={flag(checking || pending)}
               onClick={recheck}
@@ -202,21 +260,32 @@ const AppEmbedCard = ({ appEmbed, shop, themeId, apiKey, pending = false }) => {
           </>
         }
       >
-        {status === "pending" && <SkeletonBodyText lines={3} />}
-        {status === "enabled" && (
-          <Banner tone="success" title={t("appEmbed.enabledTitle")}>
-            <Text as="p">{t("appEmbed.enabledBody")}</Text>
-          </Banner>
-        )}
-        {status === "disabled" && (
-          <Banner tone="critical" title={t("appEmbed.actionRequired")}>
-            <Text as="p">{t("appEmbed.disabledBody")}</Text>
-          </Banner>
-        )}
-        {status === "unknown" && (
-          <Banner tone="warning" title={t("appEmbed.unknownTitle")}>
-            <BlockStack gap="300">
-              <Text as="p">{t("appEmbed.unknownBody")}</Text>
+        {status === "pending" ? (
+          <SkeletonBodyText lines={3} />
+        ) : (
+          <BlockStack gap="200">
+            <StatusPanel
+              tone={STATUS_TONE[status]}
+              icon={ICONS[status]}
+              title={
+                {
+                  enabled: t("appEmbed.enabledTitle"),
+                  disabled: t("appEmbed.actionRequired"),
+                  unknown: t("appEmbed.unknownTitle"),
+                }[status]
+              }
+              body={
+                {
+                  enabled: t("appEmbed.enabledBody"),
+                  disabled: t("appEmbed.disabledBody"),
+                  unknown: t("appEmbed.unknownBody"),
+                }[status]
+              }
+              meta={
+                themeName ? t("appEmbed.theme", { theme: themeName }) : null
+              }
+            />
+            {status === "unknown" && (
               <InlineStack>
                 <Button
                   icon={ICONS.support}
@@ -226,8 +295,8 @@ const AppEmbedCard = ({ appEmbed, shop, themeId, apiKey, pending = false }) => {
                   {t("help.contactSupport")}
                 </Button>
               </InlineStack>
-            </BlockStack>
-          </Banner>
+            )}
+          </BlockStack>
         )}
       </CardShell>
       <SupportTicketModal
@@ -243,6 +312,33 @@ const AppEmbedCard = ({ appEmbed, shop, themeId, apiKey, pending = false }) => {
   );
 };
 
+// "3 days ago" in the dashboard's language, straight from Intl so it needs
+// no message keys. Returns "" for a missing or unparseable date.
+const RELATIVE_STEPS = [
+  ["year", 365 * 24 * 3600],
+  ["month", 30 * 24 * 3600],
+  ["week", 7 * 24 * 3600],
+  ["day", 24 * 3600],
+  ["hour", 3600],
+  ["minute", 60],
+];
+function relativeTime(date, locale) {
+  const then = date ? new Date(date).getTime() : NaN;
+  if (Number.isNaN(then)) return "";
+  const seconds = Math.round((then - Date.now()) / 1000);
+  try {
+    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    for (const [unit, size] of RELATIVE_STEPS) {
+      if (Math.abs(seconds) >= size) {
+        return rtf.format(Math.round(seconds / size), unit);
+      }
+    }
+    return rtf.format(0, "minute");
+  } catch {
+    return "";
+  }
+}
+
 // ── Card 2 · Recent players ─────────────────────────────────────────────────
 const RecentPlayersCard = ({
   videos = [],
@@ -252,6 +348,7 @@ const RecentPlayersCard = ({
   onCopyId,
 }) => {
   const t = useT("home");
+  const locale = useLocale();
   const go = useGo();
   const recent = videos.slice(0, 3);
 
@@ -260,14 +357,13 @@ const RecentPlayersCard = ({
       label={t("recent.label")}
       title={t("recent.title")}
       badge={
-        <Badge tone="info">
-          {t("recent.count", { count: videos.length })}
-        </Badge>
+        <Badge tone="info">{t("recent.count", { count: videos.length })}</Badge>
       }
       footer={
         <>
           <Button
             variant="secondary"
+            size="slim"
             icon={ICONS.list}
             url="/app/videos"
             onClick={go("/app/videos")}
@@ -276,6 +372,7 @@ const RecentPlayersCard = ({
           </Button>
           <Button
             variant="primary"
+            size="slim"
             icon={ICONS.add}
             url="/app/videos?action=new"
             onClick={go("/app/videos?action=new")}
@@ -300,34 +397,32 @@ const RecentPlayersCard = ({
           </BlockStack>
         </Box>
       ) : (
-        <BlockStack gap="200">
+        <BlockStack gap="100">
           {recent.map((video) => {
-            const title =
-              video?.title?.length > 16
-                ? `${video.title.slice(0, 13)}...`
-                : video?.title || t("recent.untitled");
+            const title = video?.title || t("recent.untitled");
             const to = `/app/customize/${video.id}`;
+            const added = relativeTime(video?.createdAt, locale);
             return (
-              <Box
-                key={video.id}
-                padding="200"
-                borderRadius="200"
-                background="bg-surface-secondary"
-              >
+              <div key={video.id} className="vp-player-row">
                 <InlineStack
                   align="space-between"
                   blockAlign="center"
                   gap="200"
                   wrap={false}
                 >
-                  <Box>
+                  <div className="vp-player-row-text">
                     <PolarisLink url={to} onClick={go(to)} removeUnderline>
-                      <Text fontWeight="bold" as="span">
+                      <Text fontWeight="semibold" as="span" truncate>
                         {title}
                       </Text>
                     </PolarisLink>
-                  </Box>
-                  <InlineStack gap="200" wrap={false}>
+                    {added && (
+                      <Text as="span" variant="bodySm" tone="subdued" truncate>
+                        {added}
+                      </Text>
+                    )}
+                  </div>
+                  <InlineStack gap="050" wrap={false}>
                     <Button
                       variant="tertiary"
                       size="micro"
@@ -354,7 +449,7 @@ const RecentPlayersCard = ({
                     </Button>
                   </InlineStack>
                 </InlineStack>
-              </Box>
+              </div>
             );
           })}
         </BlockStack>
@@ -363,20 +458,36 @@ const RecentPlayersCard = ({
   );
 };
 
-// Bold run inside a translated sentence (t.rich's <b>…</b>).
-const bold = (c) => (
-  <Text fontWeight="bold" as="span">
-    {c}
-  </Text>
-);
+// The number inside plan.usage ("<b>3</b> of 10 players used"), shown large.
+const stat = (c) => <span className="vp-plan-stat">{c}</span>;
 
 // ── Card 3 · Plan ───────────────────────────────────────────────────────────
-const PlanCard = ({ planName, used = 0, max = 0, unlimited = false }) => {
+const PlanCard = ({
+  planName,
+  used = 0,
+  max = 0,
+  unlimited = false,
+  price = 0,
+  perks = [],
+}) => {
   const t = useT("home");
+  const locale = useLocale();
   const go = useGo();
   const over = !unlimited && max > 0 && used > max;
   const percent =
     unlimited || !max ? 0 : Math.min(100, Math.round((used / max) * 100));
+  const left = Math.max(0, max - used);
+  // Any premium feature missing means there is something to upgrade for.
+  const canUpgrade = over || perks.some((p) => !p.included);
+  const allIncluded = perks.length > 0 && perks.every((p) => p.included);
+
+  // Catalogue prices are USD; whole amounts print without cents ("$10").
+  const formatPrice = (value) =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    }).format(value);
 
   return (
     <CardShell
@@ -385,41 +496,104 @@ const PlanCard = ({ planName, used = 0, max = 0, unlimited = false }) => {
       badge={<Badge tone="info">{planName}</Badge>}
       footer={
         <Button
-          variant={over ? "primary" : "secondary"}
-          icon={over ? ICONS.upgrade : ICONS.plan}
+          variant={canUpgrade ? "primary" : "secondary"}
+          size="slim"
+          icon={canUpgrade ? ICONS.upgrade : ICONS.plan}
           url="/app/pricing"
           onClick={go("/app/pricing")}
         >
-          {over ? t("plan.upgrade") : t("plan.manage")}
+          {canUpgrade ? t("plan.upgrade") : t("plan.manage")}
         </Button>
       }
     >
       <BlockStack gap="300">
-        <Text as="p">
-          {unlimited
-            ? t.rich("plan.usageUnlimited", { b: bold }, { used })
-            : t.rich("plan.usage", { b: bold }, { used, count: max })}
-        </Text>
+        <BlockStack gap="150">
+          <InlineStack
+            align="space-between"
+            blockAlign="baseline"
+            gap="200"
+            wrap={false}
+          >
+            {/* The used count is the headline; the rest of the sentence
+                reads as its caption. */}
+            <p className="vp-plan-usage">
+              {unlimited
+                ? t.rich("plan.usageUnlimited", { b: stat }, { used })
+                : t.rich("plan.usage", { b: stat }, { used, count: max })}
+            </p>
+            {price > 0 && (
+              <Text as="span" variant="bodySm" tone="subdued">
+                {t.rich(
+                  "plans.perMonth",
+                  {
+                    b: (c) => (
+                      <Text as="span" fontWeight="semibold" tone="base">
+                        {c}
+                      </Text>
+                    ),
+                  },
+                  { price: formatPrice(price) },
+                )}
+              </Text>
+            )}
+          </InlineStack>
 
-        {!unlimited && max > 0 && (
-          <BlockStack gap="100">
-            <Text as="span" visuallyHidden id="vp-plan-meter-label">
-              {t("plan.meterLabel")}:{" "}
-              {t("plan.meterValue", { used, count: max })}
-            </Text>
-            <ProgressBar
-              progress={percent}
-              size="small"
-              tone={over ? "critical" : "success"}
-              ariaLabelledBy="vp-plan-meter-label"
-            />
-          </BlockStack>
-        )}
+          {!unlimited && max > 0 && (
+            <BlockStack gap="100">
+              <Text as="span" visuallyHidden id="vp-plan-meter-label">
+                {t("plan.meterLabel")}:{" "}
+                {t("plan.meterValue", { used, count: max })}
+              </Text>
+              <ProgressBar
+                progress={percent}
+                size="small"
+                tone={over ? "critical" : "success"}
+                ariaLabelledBy="vp-plan-meter-label"
+              />
+              {!over && (
+                <Text as="span" variant="bodySm" tone="subdued">
+                  {t("plan.left", { count: left })}
+                </Text>
+              )}
+            </BlockStack>
+          )}
+        </BlockStack>
 
         {over && (
           <Banner tone="warning" title={t("plan.overTitle")}>
             <Text as="p">{t("plan.overBody", { used, max })}</Text>
           </Banner>
+        )}
+
+        {/* What the plan gives you — or, on Free, what an upgrade unlocks. */}
+        {perks.length > 0 && (
+          <BlockStack gap="100">
+            <Text as="p" variant="bodySm" tone="subdued" fontWeight="medium">
+              {allIncluded ? t("plan.included") : t("plan.unlock")}
+            </Text>
+            {perks.map((perk) => (
+              <InlineStack
+                key={perk.key}
+                gap="150"
+                blockAlign="center"
+                wrap={false}
+              >
+                <Box>
+                  <Icon
+                    source={perk.included ? ICONS.copied : ICONS.locked}
+                    tone={perk.included ? "success" : "subdued"}
+                  />
+                </Box>
+                <Text
+                  as="span"
+                  variant="bodySm"
+                  tone={perk.included ? "base" : "subdued"}
+                >
+                  {perk.label}
+                </Text>
+              </InlineStack>
+            ))}
+          </BlockStack>
         )}
       </BlockStack>
     </CardShell>
@@ -449,7 +623,11 @@ const BLOCKS = [
   },
 ];
 
-export const AppBlocksCard = ({ appBlockUsage, onAddBlock, pending = false }) => {
+export const AppBlocksCard = ({
+  appBlockUsage,
+  onAddBlock,
+  pending = false,
+}) => {
   const t = useT("home");
   return (
     <Box as="section" aria-label={t("blocks.title")}>
@@ -533,6 +711,8 @@ const StatusCards = ({
   usedCredits,
   maxCredits,
   unlimited,
+  planPrice = 0,
+  planPerks = [],
   themePending = false,
 }) => (
   <InlineGrid columns={{ xs: 1, lg: 3 }} gap="400">
@@ -540,6 +720,7 @@ const StatusCards = ({
       appEmbed={loaderData?.appEmbed}
       shop={loaderData?.shop}
       themeId={loaderData?.themeId}
+      themeName={loaderData?.themeName}
       apiKey={apiKey}
       pending={themePending}
     />
@@ -555,6 +736,8 @@ const StatusCards = ({
       used={usedCredits}
       max={maxCredits}
       unlimited={unlimited}
+      price={planPrice}
+      perks={planPerks}
     />
   </InlineGrid>
 );

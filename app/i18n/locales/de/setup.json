@@ -34,6 +34,7 @@
   "embed.step2": "Füge den Code unten dort ein, wo das Video erscheinen soll.",
   "embed.where": "<b>Wo du ihn einfügen kannst:</b> in einem Abschnitt <b>Benutzerdefiniertes Liquid</b>, <b>Benutzerdefiniertes HTML</b> oder <b>Benutzerdefinierter Inhalt</b> im Theme-Editor; in einer Produktbeschreibung (nutze die HTML-Ansicht <code>{htmlView}</code>); auf einer Seite oder in einem Blogbeitrag; oder im Code deines Themes.",
   "embed.vintage": "Funktioniert auch mit <b>alten (Vintage-)Themes</b> – sie können keine Theme-Blöcke nutzen, aber diese Methode und der iFrame funktionieren beide.",
+  "embed.productNote": "<b>Produktvideos</b> brauchen keinen Code – einem Produkt zugewiesene Player erscheinen automatisch unter „In den Warenkorb“. Um sie woanders zu platzieren, nutze das Liquid-Snippet unter <link>Auf Produktseiten</link>.",
   "block.intro": "Füge ein Video visuell im Theme-Editor hinzu – ganz ohne Code. Nur in neueren Themes verfügbar, die App-Blöcke unterstützen.",
   "block.step1": "<b>Onlineshop → Themes → Anpassen</b>",
   "block.step2": "Wähle die Seite (zum Beispiel eine Produktseite) und dann <b>Abschnitt hinzufügen</b> oder <b>Block hinzufügen</b>",

@@ -34,6 +34,7 @@
   "embed.step2": "Paste the code below where the video should appear.",
   "embed.where": "<b>Where you can paste it:</b> a <b>Custom Liquid</b>, <b>Custom HTML</b> or <b>Custom content</b> section in the theme editor; a product description (use the <code>{htmlView}</code> HTML view); a page or blog post; or your theme's code.",
   "embed.vintage": "Works on <b>old (vintage) themes</b> too — they can't use theme blocks, but this and the iFrame both work.",
+  "embed.productNote": "<b>Product videos</b> need no code — players assigned to a product show automatically below Add to cart. To place them elsewhere, use the Liquid snippet under <link>On Product Pages</link>.",
   "block.intro": "Add a video visually in the theme editor — no code at all. Only available on newer themes that support app blocks.",
   "block.step1": "<b>Online Store → Themes → Customize</b>",
   "block.step2": "Pick the page (for example a product page), then <b>Add section</b> or <b>Add block</b>",

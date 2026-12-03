@@ -3,30 +3,6 @@
   max-width: 1200px !important;
 }
 
-/* ── Embed-code blocks (vintage-theme guide) ──────────────────────────────
-   The surrounding guide is Polaris React (Banner, List, Box); only the code
-   block itself lives here. `white-space: pre` and horizontal scroll are the
-   reason: no Polaris component preserves snippet formatting, and a wrapped
-   embed snippet is one a merchant can paste wrong. The dark surface is
-   deliberate and fixed in both themes — it reads as "code", and the snippet is
-   copied far more often than it is read. */
-.vp-vintage-code {
-  display: block;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--p-color-bg-surface-inverse);
-  color: var(--p-color-text-inverse);
-  font-size: 11.5px;
-  line-height: 1.55;
-  overflow-x: auto;
-  white-space: pre;
-}
-
-/* The one-line embed snippet must not wrap mid-attribute. */
-.vp-vintage-code--inline {
-  white-space: nowrap;
-}
-
 /* ── Video modal frame ────────────────────────────────────────────────────
    16:9 responsive iframe box. Polaris has no video/embed component, so this
    stays hand-rolled — but as a class rather than the inline styles the two

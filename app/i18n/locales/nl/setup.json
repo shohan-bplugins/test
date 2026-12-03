@@ -34,6 +34,7 @@
   "embed.step2": "Plak de code hieronder op de plek waar de video moet verschijnen.",
   "embed.where": "<b>Waar je hem kunt plakken:</b> in een sectie <b>Aangepaste Liquid</b>, <b>Aangepaste HTML</b> of <b>Aangepaste content</b> in de thema-editor; in een productbeschrijving (gebruik de HTML-weergave <code>{htmlView}</code>); op een pagina of in een blogpost; of in de code van je thema.",
   "embed.vintage": "Werkt ook met <b>oude (vintage) thema’s</b> – die ondersteunen geen themablokken, maar deze methode en de iFrame werken allebei.",
+  "embed.productNote": "<b>Productvideo’s</b> hebben geen code nodig – players die aan een product zijn toegewezen verschijnen automatisch onder Toevoegen aan winkelwagen. Wil je ze ergens anders plaatsen, gebruik dan het Liquid-fragment onder <link>Op productpagina’s</link>.",
   "block.intro": "Voeg een video visueel toe in de thema-editor – helemaal zonder code. Alleen beschikbaar in nieuwere thema’s die app-blokken ondersteunen.",
   "block.step1": "<b>Webwinkel → Thema’s → Aanpassen</b>",
   "block.step2": "Kies de pagina (bijvoorbeeld een productpagina) en daarna <b>Sectie toevoegen</b> of <b>Blok toevoegen</b>",

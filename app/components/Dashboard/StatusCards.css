@@ -41,3 +41,63 @@
   margin-block-start: auto;
   padding-block-start: 16px;
 }
+
+/* A hairline above the action row ties it to its card and separates it from
+   the body, so the buttons read as the card's actions rather than more
+   content. Overrides the 16px top padding above to keep the cards compact. */
+.vp-status-card-body {
+  padding-block-end: var(--p-space-300);
+}
+
+.vp-status-card-footer {
+  padding-block-start: var(--p-space-300);
+  border-block-start: var(--p-border-width-025) solid var(--p-color-border-secondary);
+}
+
+/* Recent player rows: one line each — title, then when it was added, then the
+   copy actions. Hover tint is why this isn't a Polaris Box (Box has no hover
+   state). */
+.vp-player-row {
+  padding: var(--p-space-100) var(--p-space-100) var(--p-space-100) var(--p-space-300);
+  border-radius: var(--p-border-radius-200);
+  background: var(--p-color-bg-surface-secondary);
+  transition: background-color 120ms ease;
+}
+
+.vp-player-row:hover {
+  background: var(--p-color-bg-surface-secondary-hover);
+}
+
+/* min-inline-size:0 lets a long title truncate with an ellipsis instead of
+   pushing the action buttons out of the row; the date gives way first. */
+.vp-player-row-text {
+  display: flex;
+  align-items: baseline;
+  gap: var(--p-space-200);
+  min-inline-size: 0;
+}
+
+.vp-player-row-text > :first-child {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.vp-player-row-text > :nth-child(2) {
+  flex: 0 1000 auto;
+  min-inline-size: 0;
+}
+
+/* Plan usage: "3 of unlimited players used" on one line, the 3 larger. */
+.vp-plan-usage {
+  margin: 0;
+  color: var(--p-color-text-secondary);
+}
+
+.vp-plan-stat {
+  margin-inline-end: var(--p-space-100);
+  color: var(--p-color-text);
+  font-size: var(--p-font-size-600);
+  font-weight: var(--p-font-weight-bold);
+  line-height: 1;
+}

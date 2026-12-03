@@ -14,11 +14,9 @@ import {
   Button,
   InlineStack,
   Banner,
-  List,
-  Link,
 } from "@shopify/polaris";
 import { Modal, TitleBar } from "@shopify/app-bridge-react";
-import { Await, useNavigate } from "@remix-run/react";
+import { Await } from "@remix-run/react";
 import { ClientOnly } from "remix-utils/client-only";
 import SupportTicketModal from "../SupportTicketModal/SupportTicketModal";
 import StatusCards, {
@@ -150,7 +148,6 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
     [routeData, themeConfig],
   );
   const { recheck, checking } = useThemeRecheck();
-  const navigate = useNavigate();
   const go = useGo();
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [guideVideoOpen, setGuideVideoOpen] = useState(false);
@@ -177,7 +174,11 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
   // ── Master feature list (single source of truth, no duplicates) ────────────
   const ALL_FEATURES = [
     { key: "video_limit", labelKey: "feature.videoLimit", isCore: true },
-    { key: "multiple_videos", labelKey: "feature.multipleVideos", isCore: true },
+    {
+      key: "multiple_videos",
+      labelKey: "feature.multipleVideos",
+      isCore: true,
+    },
     { key: "embeds", labelKey: "feature.embeds", isCore: true },
     { key: "basic_custom", labelKey: "feature.basicCustom", isCore: true },
     { key: "std_support", labelKey: "feature.stdSupport", isCore: true },
@@ -264,10 +265,15 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
   const planName = planLabel(currentPlan?.title || "Free");
   const usedCredits = usage.used;
 
-  const handleEnableAppEmbed = () => {
-    const themeEditorUrl = `https://${loaderData?.shop}/admin/themes/${loaderData?.themeId}/editor?context=apps&activateAppId=${apiKey}/video_player_by_bplugins_script`;
-    window.open(themeEditorUrl, "_blank");
-  };
+  // The premium (non-core) features, each marked for the current plan, for the
+  // Plan card: a paid plan sees what it includes, Free sees what it unlocks.
+  const currentFeatures =
+    PLAN_FEATURES[currentPlan?.name] || PLAN_FEATURES.Free;
+  const planPerks = ALL_FEATURES.filter((f) => !f.isCore).map((f) => ({
+    key: f.key,
+    label: f.label,
+    included: currentFeatures.includes(f.key),
+  }));
 
   // Deep-link into the theme editor with a specific app block pre-staged for
   // insertion (Shopify's documented `addAppBlockId` param) — the merchant
@@ -293,24 +299,6 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
     );
   };
 
-  // Liquid snippet that renders the player(s) assigned on the Product Video
-  // page. It reads the same product metafield the product_video app block
-  // uses, so it works on themes without app-block support via a Custom
-  // Liquid section (or pasted into the product template's code).
-  const productVideoLiquid = [
-    "{%- assign pv = product.metafields.bplugins.product_video -%}",
-    "{%- if pv != blank -%}",
-    "  {%- if pv.type contains 'list' -%}",
-    "    {%- for vid in pv.value -%}",
-    '      <s-box class="video-plyr-by-bplugins" data-id="{{ vid }}"></s-box>',
-    "    {%- endfor -%}",
-    "  {%- else -%}",
-    '    <s-box class="video-plyr-by-bplugins" data-id="{{ pv.value | default: pv }}"></s-box>',
-    "  {%- endif -%}",
-    "{%- endif -%}",
-  ].join("\n");
-
-  const [copiedLiquid, setCopiedLiquid] = useState(false);
   // Only confirms once the browser has actually written the clipboard; a
   // refusal (permissions, insecure context) shows an error toast instead.
   const copyText = async (text, successMessage, onCopied) => {
@@ -322,12 +310,6 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
       shopify.toast.show(t("toast.copyFailed"), { isError: true });
     }
   };
-
-  const handleCopyProductVideoLiquid = () =>
-    copyText(productVideoLiquid, t("toast.liquidCopied"), () => {
-      setCopiedLiquid(true);
-      setTimeout(() => setCopiedLiquid(false), 2000);
-    });
 
   const handleCopyEmbed = (e, videoId) => {
     e.preventDefault();
@@ -375,155 +357,48 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
           </ClientOnly>
         )}
 
-        {/* Vintage-theme guide: the theme can't use app blocks, but players
-          still work everywhere via the app embed + pasted embed code. */}
+        {/* Vintage-theme notice. Kept short on purpose: the App embed card
+          below already handles step one, and the full walkthrough (embed
+          code, where to paste it, the product-page Liquid snippet) lives on
+          the Setup page instead of pushing the whole dashboard down. */}
         {loaderData?.themeSupportsAppBlocks === false && (
-          <Box as="section" aria-label={t("vintage.sectionLabel")}>
-            <BlockStack gap="500">
-              <Banner
-                tone="warning"
-                title={
-                  loaderData?.themeName
-                    ? t("vintage.bannerTitleNamed", {
-                        theme: loaderData.themeName,
-                      })
-                    : t("vintage.bannerTitle")
-                }
-              >
-                <BlockStack gap="300">
-                  <Text as="p">{t("vintage.intro")}</Text>
-                  <InlineStack gap="300">
-                    <Button
-                      icon={ICONS.tutorials}
-                      onClick={() => setGuideVideoOpen(true)}
-                    >
-                      {t("vintage.watchGuide")}
-                    </Button>
-                    <Button
-                      icon={ICONS.refresh}
-                      onClick={recheck}
-                      loading={flag(checking || themePending)}
-                    >
-                      {t("vintage.reloadStatus")}
-                    </Button>
-                  </InlineStack>
-                </BlockStack>
-              </Banner>
-
-              <List type="number">
-                <List.Item>
-                  <BlockStack gap="300">
-                    <Text fontWeight="bold" as="span">
-                      {t("vintage.step1Title")}
-                    </Text>
-                    <Text as="p">{t.rich("vintage.step1Body", { b: bold })}</Text>
-                    <InlineStack gap="300">
-                      <Button variant="primary" onClick={handleEnableAppEmbed}>
-                        {t("appEmbed.enable")}
-                      </Button>
-                    </InlineStack>
-                  </BlockStack>
-                </List.Item>
-
-                <List.Item>
-                  <BlockStack gap="300">
-                    <Text fontWeight="bold" as="span">
-                      {t("vintage.step2Title")}
-                    </Text>
-                    <Text as="p">
-                      {t.rich("vintage.step2Body", {
-                        b: bold,
-                        link: (c) => (
-                          <Link url="/app/videos" onClick={go("/app/videos")}>
-                            {c}
-                          </Link>
-                        ),
-                      })}
-                    </Text>
-                    <Box
-                      padding="200"
-                      borderRadius="200"
-                      background="bg-surface-secondary"
-                    >
-                      <code className="vp-vintage-code vp-vintage-code--inline">
-                        {`<s-box class="video-plyr-by-bplugins" data-id="${
-                          loaderData?.videos?.[0]?.id || "YOUR_PLAYER_ID"
-                        }"></s-box>`}
-                      </code>
-                    </Box>
-                    <InlineStack gap="300">
-                      <Button
-                        onClick={(e) =>
-                          loaderData?.videos?.[0]?.id
-                            ? handleCopyEmbed(e, loaderData.videos[0].id)
-                            : navigate("/app/videos")
-                        }
-                      >
-                        {loaderData?.videos?.[0]?.id
-                          ? copiedEmbed === loaderData.videos[0].id
-                            ? t("vintage.copied")
-                            : t("vintage.copyEmbed")
-                          : t("vintage.createPlayer")}
-                      </Button>
-                    </InlineStack>
-                  </BlockStack>
-                </List.Item>
-
-                <List.Item>
-                  <BlockStack gap="300">
-                    <Text fontWeight="bold" as="span">
-                      {t("vintage.step3Title")}
-                    </Text>
-                    <Text as="p">
-                      {t.rich("vintage.step3Body", {
-                        b: bold,
-                        code: (c) => <code>{c}</code>,
-                      })}
-                    </Text>
-                  </BlockStack>
-                </List.Item>
-              </List>
-
-              <Box
-                padding="400"
-                borderRadius="300"
-                background="bg-surface-secondary"
-              >
-                <BlockStack gap="300">
-                  <InlineStack
-                    gap="300"
-                    align="space-between"
-                    blockAlign="center"
-                  >
-                    <Text fontWeight="bold" as="span">
-                      {t("vintage.productVideoTitle")}
-                    </Text>
-                    <InlineStack gap="300">
-                      <Button onClick={handleCopyProductVideoLiquid}>
-                        {copiedLiquid
-                          ? t("vintage.copied")
-                          : t("vintage.copyLiquid")}
-                      </Button>
-                    </InlineStack>
-                  </InlineStack>
-                  <Text as="p">
-                    {t.rich("vintage.productVideoBody", {
-                      b: bold,
-                      link: (c) => (
-                        <Link
-                          url="/app/product-video"
-                          onClick={go("/app/product-video")}
-                        >
-                          {c}
-                        </Link>
-                      ),
-                    })}
-                  </Text>
-                  <code className="vp-vintage-code">{productVideoLiquid}</code>
-                </BlockStack>
-              </Box>
+          <Banner
+            tone="warning"
+            title={
+              loaderData?.themeName
+                ? t("vintage.bannerTitleNamed", {
+                    theme: loaderData.themeName,
+                  })
+                : t("vintage.bannerTitle")
+            }
+          >
+            <BlockStack gap="300">
+              <Text as="p">{t.rich("vintage.summary", { b: bold })}</Text>
+              <InlineStack gap="200">
+                <Button
+                  variant="primary"
+                  url="/app/setup?tab=embed"
+                  onClick={go("/app/setup?tab=embed")}
+                >
+                  {t("vintage.openGuide")}
+                </Button>
+                <Button
+                  icon={ICONS.tutorials}
+                  onClick={() => setGuideVideoOpen(true)}
+                >
+                  {t("vintage.watchGuide")}
+                </Button>
+                <Button
+                  variant="tertiary"
+                  icon={ICONS.refresh}
+                  onClick={recheck}
+                  loading={flag(checking || themePending)}
+                >
+                  {t("vintage.reloadStatus")}
+                </Button>
+              </InlineStack>
             </BlockStack>
-          </Box>
+          </Banner>
         )}
 
         <StatusCards
@@ -538,6 +413,8 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
           usedCredits={usedCredits}
           maxCredits={maxCredits}
           unlimited={isUnlimitedPlan}
+          planPrice={Number(currentPlan?.price) || 0}
+          planPerks={planPerks}
         />
 
         {/* App blocks — full width below the three-up grid, so a long list never

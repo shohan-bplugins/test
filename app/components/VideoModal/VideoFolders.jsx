@@ -14,7 +14,9 @@ import { useT } from "../../i18n";
 const LIBRARY_URL = "/app/api/library";
 const CLOUD_URL = "/app/api/cloud";
 
-export const FOLDERS = ["shopify", "youtube", "vimeo", "gdrive", "dropbox"];
+// Google Drive / Dropbox tabs removed; full version kept in backup-cloud-storage/.
+// To restore, add "gdrive", "dropbox" back to this list.
+export const FOLDERS = ["shopify", "youtube", "vimeo"];
 const CLOUD = new Set(["gdrive", "dropbox"]);
 // Folders whose videos come from our own library (LibraryVideo rows) rather
 // than Shopify Files.

@@ -34,6 +34,7 @@
   "embed.step2": "Collez le code ci-dessous à l’endroit où la vidéo doit apparaître.",
   "embed.where": "<b>Où le coller :</b> une section <b>Liquid personnalisé</b>, <b>HTML personnalisé</b> ou <b>Contenu personnalisé</b> dans l’éditeur de thème ; une description de produit (utilisez la vue HTML <code>{htmlView}</code>) ; une page ou un article de blog ; ou le code de votre thème.",
   "embed.vintage": "Fonctionne aussi sur les <b>anciens thèmes (vintage)</b> — ils ne prennent pas en charge les blocs de thème, mais cette méthode et l’iFrame fonctionnent.",
+  "embed.productNote": "Les <b>vidéos produit</b> ne nécessitent aucun code : les lecteurs attribués à un produit s’affichent automatiquement sous Ajouter au panier. Pour les placer ailleurs, utilisez l’extrait Liquid de <link>Sur les pages produit</link>.",
   "block.intro": "Ajoutez une vidéo visuellement dans l’éditeur de thème — sans aucun code. Disponible uniquement sur les thèmes récents qui prennent en charge les blocs d’application.",
   "block.step1": "<b>Boutique en ligne → Thèmes → Personnaliser</b>",
   "block.step2": "Choisissez la page (par exemple une page produit), puis <b>Ajouter une section</b> ou <b>Ajouter un bloc</b>",
