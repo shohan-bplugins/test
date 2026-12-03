@@ -19,7 +19,8 @@ var __svpI18n = (function () {
     loading_video: "Loading video",
     video: "Video",
     playback_failed_title: "This video couldn’t be played",
-    playback_failed_detail: "Please try again later, or use a different browser.",
+    playback_failed_detail:
+      "Please try again later, or use a different browser.",
     unavailable_title: "Video unavailable",
     settings_failed_detail: "The player settings could not be loaded.",
     embed_bad_id_title: "That video ID doesn’t look right.",
@@ -27,18 +28,21 @@ var __svpI18n = (function () {
     embed_not_found_title: "This video isn’t available.",
     embed_not_found_detail: "It may have been deleted.",
     password_title: "This video is password protected",
-    password_subtitle: "This video is private. Please enter the password to view it.",
+    password_subtitle:
+      "This video is private. Please enter the password to view it.",
     password_placeholder: "Enter your password",
     password_toggle: "Toggle password visibility",
     password_button: "Unlock video",
     password_wrong: "Incorrect password. Please try again.",
-    password_too_many: "Too many attempts. Please try again in {minutes} minute(s).",
+    password_too_many:
+      "Too many attempts. Please try again in {minutes} minute(s).",
     processing: "Processing...",
     captions_fallback: "Captions",
     previous: "Previous",
     next: "Next",
     no_video_assigned: "No video is assigned to this product yet.",
-    assign_video_hint: "Open Video Player by bPlugins → Product Video and assign a video.",
+    assign_video_hint:
+      "Open Video Player by bPlugins → Product Video and assign a video.",
     pro_notice: "🚀 Unlock Pro Features! Upgrade now to access these features.",
     pro_upgrade: "Upgrade Now",
     plyr_restart: "Restart",
@@ -75,7 +79,7 @@ var __svpI18n = (function () {
     plyr_reset: "Reset",
     plyr_disabled: "Disabled",
     plyr_enabled: "Enabled",
-    plyr_advertisement: "Ad"
+    plyr_advertisement: "Ad",
   };
 
   var pageStrings = null;
@@ -107,7 +111,10 @@ var __svpI18n = (function () {
         }
       } catch (e) {
         try {
-          console.warn("[Video Player by bPlugins] invalid data-svp-i18n JSON:", e);
+          console.warn(
+            "[Video Player by bPlugins] invalid data-svp-i18n JSON:",
+            e,
+          );
         } catch (e2) {}
       }
     }
@@ -793,14 +800,34 @@ function svpNormalizeYouTubeUrl(url) {
 // rendered (svpEsc): anything that looks like code shows as plain text and
 // never runs. Mirrors app/utils/sanitize.js — keep the two in step.
 var SVP_URL_KEYS = {
-  url: 1, poster: 1, logo: 1, video: 1, src: 1, href: 1, link: 1, image: 1, thumbnail: 1,
+  url: 1,
+  poster: 1,
+  logo: 1,
+  video: 1,
+  src: 1,
+  href: 1,
+  link: 1,
+  image: 1,
+  thumbnail: 1,
 };
 var SVP_TEXT_KEYS = {
-  text: 1, title: 1, buttonText: 1, message: 1, label: 1, name: 1, description: 1, placeholder: 1, alt: 1,
+  text: 1,
+  title: 1,
+  buttonText: 1,
+  message: 1,
+  label: 1,
+  name: 1,
+  description: 1,
+  placeholder: 1,
+  alt: 1,
   // The merchant's per-language copy in data.translations[locale] (see
   // svpPlayerTranslation). Text, not CSS: a CSS clean would strip quotes and
   // apostrophes ("l'accès") and cut it at 200 characters.
-  passwordTitle: 1, passwordMessage: 1, passwordButton: 1, overlayText: 1, watermarkText: 1,
+  passwordTitle: 1,
+  passwordMessage: 1,
+  passwordButton: 1,
+  overlayText: 1,
+  watermarkText: 1,
 };
 // Caption VTT (only ever used through a Blob URL) and the password are kept.
 var SVP_RAW_KEYS = { content: 1, password: 1 };
@@ -872,7 +899,8 @@ function svpCleanJsonColumn(value) {
   if (typeof value === "string") {
     try {
       var parsed = JSON.parse(value);
-      if (parsed && typeof parsed === "object") return svpCleanSettings(parsed, "");
+      if (parsed && typeof parsed === "object")
+        return svpCleanSettings(parsed, "");
     } catch (e) {}
     return {};
   }
@@ -890,7 +918,8 @@ function svpCleanVideo(video) {
   if (typeof video.title === "string") out.title = video.title.slice(0, 500);
   if (typeof video.url === "string") out.url = svpSafeUrl(video.url);
   if (typeof video.poster === "string") out.poster = svpSafeUrl(video.poster);
-  if (typeof video.videoType === "string") out.videoType = svpCssValue(video.videoType);
+  if (typeof video.videoType === "string")
+    out.videoType = svpCssValue(video.videoType);
   if (typeof video.shop === "string") out.shop = svpCssValue(video.shop);
   ["controls", "styles", "options", "data"].forEach(function (k) {
     if (video[k] !== undefined) out[k] = svpCleanJsonColumn(video[k]);
@@ -964,7 +993,11 @@ function svpLocalizePlayerData(data, locale) {
     });
     out.overlay.text = tr.overlayText;
   }
-  if (data.watermark && typeof data.watermark === "object" && tr.watermarkText) {
+  if (
+    data.watermark &&
+    typeof data.watermark === "object" &&
+    tr.watermarkText
+  ) {
     out.watermark = {};
     Object.keys(data.watermark).forEach(function (k) {
       out.watermark[k] = data.watermark[k];
@@ -1010,7 +1043,10 @@ function svpPasswordText(passwordProtected, field) {
 // Player ids land in element ids, selectors and inline <style>; real ones are
 // 24-char hex ObjectIds.
 function svpSafeId(id) {
-  return String(id === null || id === undefined ? "" : id).replace(/[^A-Za-z0-9_-]/g, "");
+  return String(id === null || id === undefined ? "" : id).replace(
+    /[^A-Za-z0-9_-]/g,
+    "",
+  );
 }
 
 function htmlToElement(html) {
@@ -2827,7 +2863,9 @@ window.svpRefresh = function () {
                       .then((res) => res.json())
                       .then((data) => {
                         if (data?.data?.success) {
-                          data.data = svpLocalizeVideo(svpCleanVideo(data.data));
+                          data.data = svpLocalizeVideo(
+                            svpCleanVideo(data.data),
+                          );
                           // This response is fetched separately from the main one,
                           // so it needs the same Vimeo normalisation.
                           if (data?.data?.url) {
