@@ -35,5 +35,6 @@
   "discard": "Descartar",
   "unlimited": "Ilimitado",
   "pro": "Pro",
-  "new": "Novo"
+  "new": "Novo",
+  "playerNotReady": "Adicione um vídeo e um pôster e salve este player antes de copiar o ID, o código de incorporação ou o iframe."
 }

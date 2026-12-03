@@ -2,6 +2,7 @@ import prisma from "../../../db.server";
 import { authenticate } from "../../../shopify.server";
 import { json, redirect } from "@remix-run/node";
 import { verifyShopPlan } from "../../../utils/planSync.server";
+import { isPlayerReady } from "../../../utils/playerReady";
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -173,7 +174,16 @@ export const loader = async ({ request }) => {
           { $sort: { title: direction, _id: 1 } },
           { $skip: skip },
           { $limit: limit },
-          { $project: { title: 1, url: 1, shop: 1, videoType: 1 } },
+          {
+            $project: {
+              title: 1,
+              url: 1,
+              shop: 1,
+              videoType: 1,
+              poster: 1,
+              data: 1,
+            },
+          },
         ],
         options: { collation: { locale: "en", strength: 2 } },
       });
@@ -183,6 +193,7 @@ export const loader = async ({ request }) => {
         url: doc.url,
         shop: doc.shop,
         videoType: doc.videoType,
+        ready: isPlayerReady(doc),
       }));
     }
 
@@ -195,12 +206,21 @@ export const loader = async ({ request }) => {
           url: true,
           shop: true,
           videoType: true,
+          poster: true,
+          data: true,
         },
         // id tiebreak keeps pages stable when rows share the same createdAt
         orderBy: [{ createdAt: direction }, { id: direction }],
         take: limit,
         skip: skip,
-      });
+      })
+        // poster/data only feed `ready`; don't ship them to the list.
+        .then((rows) =>
+          rows.map(({ poster, data, ...rest }) => ({
+            ...rest,
+            ready: isPlayerReady({ url: rest.url, poster, data }),
+          })),
+        );
 
     const [video, totalVideos, totalAllVideos] = await Promise.all([
       sort === "title-asc"

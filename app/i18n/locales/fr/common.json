@@ -35,5 +35,6 @@
   "discard": "Ignorer",
   "unlimited": "Illimité",
   "pro": "Pro",
-  "new": "Nouveau"
+  "new": "Nouveau",
+  "playerNotReady": "Ajoutez une vidéo et une affiche, puis enregistrez ce lecteur avant de copier son ID, son code d'intégration ou son iframe."
 }

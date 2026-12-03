@@ -19,6 +19,7 @@ import "../styles/inlinePlayerCreator.css";
 import FileUploadModal from "./Mediaaa";
 import ImgUploadModal from "./MediaImg";
 import { useT } from "../i18n";
+import { showToast } from "../utils/toast";
 
 const MEDIA_ENDPOINT = "/app/api/media";
 const DEFAULT_BRAND_COLOR = "#1a8d5a";
@@ -169,7 +170,7 @@ export default function InlinePlayerCreatorModal({
         setIsUploading(false);
         setUploadProgress(0);
         try {
-          shopify.toast.show(t("uploadFailed"), {
+          showToast(t("uploadFailed"), {
             isError: true,
           });
         } catch (e) {

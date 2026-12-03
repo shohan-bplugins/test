@@ -33,6 +33,7 @@ import ModernDeleteModal from "../../../../components/deleteModal/ModernDeleteMo
 import { flag } from "../../../../utils/polarisWebComponents";
 import { useT, useLocale } from "../../../../i18n";
 import "./VideoList.css";
+import { showToast } from "../../../../utils/toast";
 
 export const VideoList = ({
   videos,
@@ -191,9 +192,15 @@ export const VideoList = ({
     useState(false);
   const [copiedData, setCopiedData] = useState({ id: null, type: null });
 
-  const handleCopy = (id, type, code) => {
+  const handleCopy = (video, type, code) => {
+    const id = video?.id;
+    // A player without its video/poster would show up empty on the storefront.
+    if (!video?.ready) {
+      showToast(tc("playerNotReady"), { isError: true });
+      return;
+    }
     navigator.clipboard.writeText(code);
-    shopify.toast.show(
+    showToast(
       type === "embed"
         ? t("toast.embedCopied")
         : type === "iframe"
@@ -307,7 +314,7 @@ export const VideoList = ({
                 disabled={flag(isLoading)}
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleCopy(video.id, action.type, action.value(video));
+                  handleCopy(video, action.type, action.value(video));
                 }}
               >
                 {isCopied ? tc("copied") : action.title}
@@ -550,7 +557,7 @@ export const VideoList = ({
               },
               { method: "POST" },
             );
-            shopify.toast.show(t("toast.bulkDeleted"));
+            showToast(t("toast.bulkDeleted"));
             setActiveMultipleDeleteModal(false);
             clearSelection();
           } else if (videoForDelete) {
@@ -558,7 +565,7 @@ export const VideoList = ({
               { data: videoForDelete.id, intent: "delete" },
               { method: "POST" },
             );
-            shopify.toast.show(t("toast.deleted"));
+            showToast(t("toast.deleted"));
             setVideoForDelete(null);
           }
         }}

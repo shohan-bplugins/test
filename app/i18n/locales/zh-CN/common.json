@@ -35,5 +35,6 @@
   "discard": "放弃",
   "unlimited": "无限制",
   "pro": "Pro",
-  "new": "新"
+  "new": "新",
+  "playerNotReady": "复制 ID、嵌入代码或 iframe 之前，请先添加视频和封面并保存此播放器。"
 }

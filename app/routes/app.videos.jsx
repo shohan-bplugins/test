@@ -4,7 +4,6 @@ import {
   Icon,
   Page,
   Thumbnail,
-  Toast,
   Box,
   Button,
   Text,
@@ -53,6 +52,7 @@ import { resolvePlan, planUsage } from "../utils/planLimits";
 import { appBridge } from "../utils/appBridge";
 import { useT, useLocale } from "../i18n";
 import { isInDateRange } from "../utils/dateRange";
+import { showToast } from "../utils/toast";
 
 export const loader = handleIndexLoader;
 
@@ -218,13 +218,13 @@ export default function Index() {
 
   const copyId = (id) => {
     navigator.clipboard.writeText(id);
-    shopify.toast.show(t("toast.idCopied"));
+    showToast(t("toast.idCopied"));
   };
   const copyEmbed = (id, title) => {
     const embedCode = `<s-box class="video-plyr-by-bplugins" data-id="${id}"></s-box>`;
 
     navigator.clipboard.writeText(embedCode);
-    shopify.toast.show(t("toast.embedCopied"));
+    showToast(t("toast.embedCopied"));
   };
 
   useEffect(() => {
@@ -449,13 +449,15 @@ export default function Index() {
     }
   }, [newUrl]);
 
-  const toastMarkup = toastActive ? (
-    <Toast
-      content={toastContent.content}
-      error={toastContent.error}
-      onDismiss={() => setToastActive(false)}
-    />
-  ) : null;
+  // Existing setToastContent/setToastActive calls now go to the app-wide top
+  // toast (utils/toast). toastMarkup stays as a prop for the media modals but
+  // renders nothing.
+  useEffect(() => {
+    if (!toastActive) return;
+    showToast(toastContent.content, { isError: Boolean(toastContent.error) });
+    setToastActive(false);
+  }, [toastActive, toastContent]);
+  const toastMarkup = null;
 
   const handleDropZoneDrop = useCallback(
     (_dropFiles, acceptedFiles, _rejectedFiles) => {

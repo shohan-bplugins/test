@@ -32,6 +32,8 @@ import { publicOrigin } from "../utils/publicOrigin";
 import PageHeader from "../components/PageHeader/PageHeader";
 import LanguagePicker from "../components/LanguagePicker/LanguagePicker";
 import { useT } from "../i18n";
+import { showToast } from "../utils/toast";
+import { isPlayerReady } from "../utils/playerReady";
 import "../components/PageHeader/PageHeader.css";
 import "../styles/styles.css";
 import "../styles/setup.css";
@@ -47,7 +49,7 @@ export const loader = async ({ request }) => {
 
   const rows = await prisma.video.findMany({
     where: { shop },
-    select: { id: true, title: true, data: true },
+    select: { id: true, title: true, data: true, url: true, poster: true },
     orderBy: { createdAt: "desc" },
     take: 200,
   });
@@ -57,6 +59,7 @@ export const loader = async ({ request }) => {
     id: v.id,
     title: v.title,
     isGrid: v?.data?.playerType === "multiple",
+    ready: isPlayerReady(v),
   }));
 
   // ?tab=embed etc. opens that method directly — the dashboard's
@@ -137,7 +140,9 @@ function TutorialButton({ tab, onOpen }) {
 }
 
 /** Code block with a copy button. */
-function Snippet({ code, label }) {
+// `notReady`: the snippet carries the ID of a player that has no video or
+// poster yet, so copying is refused with a toast instead.
+function Snippet({ code, label, notReady = false }) {
   const tc = useT("common");
   const [copied, setCopied] = useState(false);
   return (
@@ -150,6 +155,10 @@ function Snippet({ code, label }) {
           <Button
             icon={copied ? CheckIcon : ClipboardIcon}
             onClick={() => {
+              if (notReady) {
+                showToast(tc("playerNotReady"), { isError: true });
+                return;
+              }
               navigator.clipboard.writeText(code);
               setCopied(true);
               setTimeout(() => setCopied(false), 2000);
@@ -238,6 +247,9 @@ export default function Setup() {
 
   // ── snippets ────────────────────────────────────────────────────────────
   const chosenIsGrid = videos.some((v) => v.id === chosen && v.isGrid);
+  // Only a known player can be checked; the YOUR_PLAYER_ID placeholder or an
+  // ID typed by hand that isn't in the list is left alone.
+  const chosenNotReady = videos.some((v) => v.id === chosen && !v.ready);
   // Single video -> a 16:9 ratio box. Grid player -> a plain fixed height,
   // because a grid's height is driven by its rows, not by one video's shape.
   const iframeTag = chosenIsGrid
@@ -382,7 +394,11 @@ export default function VideoPlayer({ playerId }) {
               {tab === "iframe" && (
                 <BlockStack gap="400">
                   <Text as="p">{t.rich("iframe.intro", { b })}</Text>
-                  <Snippet label={t("iframe.snippetLabel")} code={iframeTag} />
+                  <Snippet
+                    label={t("iframe.snippetLabel")}
+                    code={iframeTag}
+                    notReady={chosenNotReady}
+                  />
                   <List type="bullet">
                     <List.Item>
                       {t.rich("iframe.perVideo", { b }, { videos: tNav("videos") })}
@@ -416,7 +432,11 @@ export default function VideoPlayer({ playerId }) {
                     </List.Item>
                     <List.Item>{t("embed.step2")}</List.Item>
                   </List>
-                  <Snippet label="HTML" code={embedTag} />
+                  <Snippet
+                    label="HTML"
+                    code={embedTag}
+                    notReady={chosenNotReady}
+                  />
                   <List type="bullet">
                     <List.Item>
                       {t.rich("embed.where", { b, code }, { htmlView: "</>" })}
@@ -523,7 +543,11 @@ export default function VideoPlayer({ playerId }) {
                     label={t("headless.snippet1", { headTag: "<head>" })}
                     code={loaderTag}
                   />
-                  <Snippet label={t("headless.snippet2")} code={embedTag} />
+                  <Snippet
+                    label={t("headless.snippet2")}
+                    code={embedTag}
+                    notReady={chosenNotReady}
+                  />
                   <Box paddingBlockStart="200">
                     <Text as="p">{t.rich("headless.refresh", { code })}</Text>
                   </Box>
@@ -572,7 +596,10 @@ export default function VideoPlayer({ playerId }) {
                       </Box>
                       <Snippet
                         label={t("id.snippetLabel")}
+                        notReady={!videos.some((v) => v.ready)}
+                        // Only players with their video and poster in place.
                         code={videos
+                          .filter((v) => v.ready)
                           .slice(0, 25)
                           .map(
                             (v) => `${v.id}   ${v.title || t("untitledPlayer")}`,

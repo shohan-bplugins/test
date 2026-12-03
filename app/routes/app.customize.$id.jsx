@@ -69,7 +69,6 @@ import {
   LegacyStack,
   Text,
   Thumbnail,
-  Toast,
 } from "@shopify/polaris";
 import stylesUrl from "../styles/styles.css?url";
 import plyrUrl from "../styles/plyr.css?url";
@@ -109,6 +108,8 @@ import {
 } from "../utils/captions";
 import { resolvePlan, isPaidCredits } from "../utils/planLimits";
 import { isInDateRange } from "../utils/dateRange";
+import { showToast } from "../utils/toast";
+import { isPlayerReady } from "../utils/playerReady";
 
 export const links = () => [
   ...plyrPreloadLinks,
@@ -304,6 +305,9 @@ export const action = async ({ request }) => {
 
   let updateUrl;
   let updateVideo;
+  // "saved" / "error" for the Save (settings PUT) path only, so the client
+  // can tell a finished save apart from uploads and file refreshes.
+  let saveStatus;
   let stagedUpload;
   let allFiles;
   let videoFiles;
@@ -1186,7 +1190,9 @@ export const action = async ({ request }) => {
             data: mergedData,
           },
         });
+        saveStatus = "saved";
       } catch (error) {
+        saveStatus = "error";
         console.error("Error updating video:", error);
         // throw new Error("Error",error);
       }
@@ -1254,6 +1260,8 @@ export const action = async ({ request }) => {
 
   return {
     updateUrl,
+    saveStatus,
+    saveId: saveStatus ? Date.now() : undefined,
     allFiles,
     videoFiles: videoFiles?.files,
     imageFiles: imageFiles?.files,
@@ -2580,13 +2588,15 @@ const Customize = () => {
     setToastActive(true);
   }, [newUrl]);
 
-  const toastMarkup = toastActive ? (
-    <Toast
-      content={toastContent.content}
-      error={toastContent.error}
-      onDismiss={() => setToastActive(false)}
-    />
-  ) : null;
+  // Existing setToastContent/setToastActive calls now go to the app-wide top
+  // toast (utils/toast). toastMarkup stays as a prop for the media modals but
+  // renders nothing.
+  useEffect(() => {
+    if (!toastActive) return;
+    showToast(toastContent.content, { isError: Boolean(toastContent.error) });
+    setToastActive(false);
+  }, [toastActive, toastContent]);
+  const toastMarkup = null;
 
   const handleDropZoneDrop = useCallback(
     (_dropFiles, acceptedFiles, _rejectedFiles) => {
@@ -3406,6 +3416,31 @@ const Customize = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player, captionTrackKey, isPremium, isEmbeddedProvider]);
 
+  // Whether the *saved* player has its video and poster (see isPlayerReady).
+  // Copying the ID / embed code is blocked until it does — the storefront
+  // renders what's stored, not the unsaved edits on this page.
+  const [savedReady, setSavedReady] = useState(() =>
+    isPlayerReady(loaderData?.video),
+  );
+  // Set when a save is submitted; Save only submits once every required
+  // field passes, so a successful save always leaves the player ready.
+  const pendingSaveReady = useRef(null);
+
+  useEffect(() => {
+    if (!actionData?.saveStatus) return;
+    if (actionData.saveStatus === "saved") {
+      if (pendingSaveReady.current !== null) {
+        setSavedReady(pendingSaveReady.current);
+      }
+      showToast(t("toast.saved"));
+    } else {
+      showToast(t("toast.saveFailed"), { isError: true });
+    }
+    pendingSaveReady.current = null;
+    // saveId changes on every save, so a repeat save re-fires this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actionData?.saveId]);
+
   const save = () => {
     const controls = {
       playLarge,
@@ -3440,38 +3475,46 @@ const Customize = () => {
       hideEmbedUi,
     };
 
-    // Video and poster are both required on a single-video player. A grid
-    // player has neither field — each of its items carries its own video — so
-    // it is exempt.
-    const missing = [];
-    if (!isMultiplePlayer) {
-      if (!url || !String(url).trim()) missing.push("video");
-      if (!poster || !String(poster).trim()) missing.push("poster");
+    const isBlank = (v) => !v || !String(v).trim();
+
+    // Every required input that isn't filled in, as the message to show for
+    // it alone. One problem gets its specific message; two or more get a
+    // single "fill in all required fields" toast instead of a wall of text.
+    const issues = [];
+
+    if (isBlank(title)) issues.push(t("toast.missingTitle"));
+
+    if (isMultiplePlayer) {
+      // A grid player needs at least one item, and every item needs a video —
+      // an item without one renders as an empty tile on the storefront.
+      const items = Array.isArray(multiItems) ? multiItems : [];
+      if (!items.length) issues.push(t("toast.noVideoItems"));
+      items.forEach((item, i) => {
+        if (isBlank(item?.video)) {
+          issues.push(t("toast.itemMissingVideo", { index: i + 1 }));
+        }
+      });
+    } else {
+      // Video and poster are both required on a single-video player.
+      if (isBlank(url)) issues.push(t("toast.missingVideo"));
+      if (isBlank(poster)) issues.push(t("toast.missingPoster"));
+
+      // Password protection is only valid with a 4-10 character alphanumeric
+      // password, so block the save rather than storing an unusable one.
+      if (passwordProtect?.enabled) {
+        const passwordIssue = getPasswordError(passwordProtect?.password);
+        if (passwordIssue) issues.push(passwordIssue);
+      }
     }
 
-    if (missing.length) {
+    if (issues.length) {
       setToastContent({
         content:
-          missing.length > 1
-            ? t("toast.missingVideoAndPoster")
-            : missing[0] === "video"
-              ? t("toast.missingVideo")
-              : t("toast.missingPoster"),
+          issues.length >= 2 ? t("toast.fillRequiredFields") : issues[0],
         error: true,
       });
       setToastActive(true);
       return;
-    }
-
-    // Password protection is only valid with a 4-10 character alphanumeric
-    // password, so block the save rather than storing an unusable one.
-    if (!isMultiplePlayer && passwordProtect?.enabled) {
-      const passwordIssue = getPasswordError(passwordProtect?.password);
-      if (passwordIssue) {
-        setToastContent({ content: passwordIssue, error: true });
-        setToastActive(true);
-        return;
-      }
     }
 
     const canSave = true;
@@ -3554,6 +3597,8 @@ const Customize = () => {
         });
       }
 
+      pendingSaveReady.current = true;
+      showToast(t("toast.saving"));
       return submit(saveData, { method: "PUT" });
     } else {
       return console.error("Please enter a valid Data", { url: url });
@@ -3711,11 +3756,17 @@ const Customize = () => {
             <Button
               icon={copying.embedCode ? CheckIcon : ClipboardIcon}
               onClick={() => {
+                if (!savedReady) {
+                  showToast(t("toast.addVideoBeforeCopy"), {
+                    isError: true,
+                  });
+                  return;
+                }
                 handleCopy("embedCode");
                 navigator.clipboard.writeText(
                   `<div class="video-plyr-by-bplugins" data-id="${loaderData?.id}"></div>`,
                 );
-                shopify.toast.show(t("toast.embedCodeCopied"));
+                showToast(t("toast.embedCodeCopied"));
               }}
             >
               {t("header.copyEmbedCode")}
@@ -3723,30 +3774,23 @@ const Customize = () => {
             <Button
               icon={copying.id ? CheckIcon : ClipboardIcon}
               onClick={() => {
+                if (!savedReady) {
+                  showToast(t("toast.addVideoBeforeCopy"), {
+                    isError: true,
+                  });
+                  return;
+                }
                 handleCopy("id");
                 navigator.clipboard.writeText(loaderData?.id);
-                shopify.toast.show(t("toast.idCopied"));
+                showToast(t("toast.idCopied"));
               }}
             >
               {t("header.copyId")}
             </Button>
             <Button
               variant="primary"
-              disabled={
-                Boolean(passwordError) ||
-                (isMultiplePlayer ? !title : !url || !title || !poster)
-              }
               loading={flag(loading)}
-              onClick={() => {
-                if (isMultiplePlayer || url) {
-                  save();
-                  shopify.toast.show(t("toast.saving"));
-                } else {
-                  shopify.toast.show(t("toast.provideValidUrl"), {
-                    isError: true,
-                  });
-                }
-              }}
+              onClick={save}
             >
               {tc("save")}
             </Button>
@@ -3795,6 +3839,7 @@ const Customize = () => {
                 <TextInput
                   type="text"
                   label={t("global.title")}
+                  requiredIndicator
                   position="top"
                   inputStyle={{ maxWidth: "100%", margin: "5px 0 15px 0" }}
                   style={{ display: "grid", padding: "0px" }}

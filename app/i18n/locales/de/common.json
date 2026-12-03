@@ -35,5 +35,6 @@
   "discard": "Verwerfen",
   "unlimited": "Unbegrenzt",
   "pro": "Pro",
-  "new": "Neu"
+  "new": "Neu",
+  "playerNotReady": "Füge ein Video und ein Vorschaubild hinzu und speichere diesen Player, bevor du ID, Einbettungscode oder iframe kopierst."
 }

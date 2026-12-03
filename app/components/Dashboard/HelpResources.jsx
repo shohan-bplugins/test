@@ -14,6 +14,7 @@ import {
 import { ChevronUpIcon, ChevronDownIcon } from "@shopify/polaris-icons";
 import { ICONS, useGo } from "./StatusCards";
 import { useT } from "../../i18n";
+import { showToast } from "../../utils/toast";
 
 const SUPPORT_EMAIL = "support@bplugins.com";
 const REVIEW_URL =
@@ -28,11 +29,11 @@ const HelpResources = ({ onOpenTicket, onOpenVideo }) => {
   const copyEmail = async () => {
     try {
       await navigator.clipboard.writeText(SUPPORT_EMAIL);
-      shopify.toast.show(t("help.emailCopied"));
+      showToast(t("help.emailCopied"));
       setEmailCopied(true);
       setTimeout(() => setEmailCopied(false), 2000);
     } catch {
-      shopify.toast.show(t("help.copyFailed", { email: SUPPORT_EMAIL }), {
+      showToast(t("help.copyFailed", { email: SUPPORT_EMAIL }), {
         isError: true,
       });
     }

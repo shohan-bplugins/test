@@ -35,5 +35,6 @@
   "discard": "Descartar",
   "unlimited": "Ilimitado",
   "pro": "Pro",
-  "new": "Nuevo"
+  "new": "Nuevo",
+  "playerNotReady": "Añade un vídeo y una miniatura y guarda este reproductor antes de copiar su ID, código de inserción o iframe."
 }

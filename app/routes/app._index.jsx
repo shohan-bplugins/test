@@ -10,6 +10,7 @@ import { verifyShopPlan } from "../utils/planSync.server";
 import { fetchAppSubscription } from "../utils/shopInfo.server";
 import LanguagePicker from "../components/LanguagePicker/LanguagePicker";
 import { useT } from "../i18n";
+import { isPlayerReady } from "../utils/playerReady";
 import { getServerT } from "../i18n/i18n.server";
 import {
   THEME_FILE_BODY_FIELDS,
@@ -69,11 +70,28 @@ export const loader = async ({ request }) => {
 
   // Run independent tasks perfectly in parallel
   const userPromise = prisma.users.findUnique({ where: { shop } });
-  const videosPromise = prisma.video.findMany({
-    where: { shop },
-    select: { id: true, title: true, videoType: true, createdAt: true },
-    orderBy: { createdAt: "desc" },
-  });
+  // url/poster/data are read only to work out `ready` (can this player's ID
+  // or embed code be copied yet?) and are not sent to the client.
+  const videosPromise = prisma.video
+    .findMany({
+      where: { shop },
+      select: {
+        id: true,
+        title: true,
+        videoType: true,
+        createdAt: true,
+        url: true,
+        poster: true,
+        data: true,
+      },
+      orderBy: { createdAt: "desc" },
+    })
+    .then((rows) =>
+      rows.map(({ url, poster, data, ...rest }) => ({
+        ...rest,
+        ready: isPlayerReady({ url, poster, data }),
+      })),
+    );
   const plansPromise = prisma.plans.findMany({ orderBy: { price: "asc" } });
 
   // Chained off userPromise (a single indexed lookup) rather than awaited after

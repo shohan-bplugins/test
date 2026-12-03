@@ -23,6 +23,7 @@ import { FREE_PLAN_NAME, FREE_PLAN_CREDITS } from "../utils/planLimits";
 import { hasChosenPlan, verifyShopPlan } from "../utils/planSync.server";
 import { useEffect } from "react";
 import PricingSkeleton from "../components/PricingSkeleton/PricingSkeleton";
+import TopToastHost from "../components/TopToast/TopToast";
 import { I18nProvider, usePolarisTranslations, useT } from "../i18n";
 import {
   catalogFor,
@@ -224,6 +225,7 @@ function AppLayout({ apiKey, shop, planChosen }) {
         </ui-nav-menu>
       )}
       {showPricingSkeleton ? <PricingSkeleton /> : <Outlet />}
+      <TopToastHost />
     </AppProvider>
   );
 }

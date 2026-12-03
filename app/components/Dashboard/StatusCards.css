@@ -75,6 +75,7 @@
   align-items: baseline;
   gap: var(--p-space-200);
   min-inline-size: 0;
+  white-space: nowrap;
 }
 
 .vp-player-row-text > :first-child {
@@ -86,6 +87,20 @@
 .vp-player-row-text > :nth-child(2) {
   flex: 0 1000 auto;
   min-inline-size: 0;
+}
+
+/* The copy buttons keep their full width and never break onto two lines
+   ("Copy" / "ID"); the title and date truncate instead. */
+.vp-player-row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-050);
+}
+
+.vp-player-row-actions .Polaris-Button,
+.vp-player-row-actions .Polaris-Button * {
+  white-space: nowrap;
 }
 
 /* Plan usage: "3 of unlimited players used" on one line, the 3 larger. */

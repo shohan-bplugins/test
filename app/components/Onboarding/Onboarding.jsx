@@ -36,6 +36,8 @@ import TextInput from "../TextInput/TextInput";
 import MultipleVideoItems from "../MultipleVideoItems/MultipleVideoItems";
 import LanguagePicker from "../LanguagePicker/LanguagePicker";
 import { useT } from "../../i18n";
+import { showToast } from "../../utils/toast";
+import { isPlayerReady } from "../../utils/playerReady";
 
 const STORAGE_KEY = "vp_onboarding_done";
 
@@ -157,9 +159,20 @@ export default function Onboarding({ loaderData, apiKey, onComplete }) {
   const [copiedField, setCopiedField] = useState(null);
 
   const handleCopyWithAnimation = (text, field) => {
+    // Same rule as everywhere else: no copying the ID / embed code of a
+    // player that has no video or poster — it would render empty.
+    const ready = isPlayerReady({
+      url: playerType === "single" ? singleUrl : "",
+      poster: playerType === "single" ? singlePoster : "",
+      data: { playerType, items: videoItems },
+    });
+    if (!text || !ready) {
+      showToast(tc("playerNotReady"), { isError: true });
+      return;
+    }
     navigator.clipboard.writeText(text);
     setCopiedField(field);
-    shopify.toast.show(t("copiedToClipboard"));
+    showToast(t("copiedToClipboard"));
     setTimeout(() => setCopiedField(null), 2000);
   };
 

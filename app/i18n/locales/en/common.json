@@ -35,5 +35,6 @@
   "discard": "Discard",
   "unlimited": "Unlimited",
   "pro": "Pro",
-  "new": "New"
+  "new": "New",
+  "playerNotReady": "Add a video and poster, then save this player before copying its ID, embed code or iframe."
 }

@@ -35,5 +35,6 @@
   "discard": "破棄",
   "unlimited": "無制限",
   "pro": "Pro",
-  "new": "新規"
+  "new": "新規",
+  "playerNotReady": "ID、埋め込みコード、iframe をコピーする前に、動画とポスターを追加してこのプレーヤーを保存してください。"
 }

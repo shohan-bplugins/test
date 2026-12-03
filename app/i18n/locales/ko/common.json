@@ -35,5 +35,6 @@
   "discard": "취소",
   "unlimited": "무제한",
   "pro": "Pro",
-  "new": "신규"
+  "new": "신규",
+  "playerNotReady": "ID, 임베드 코드 또는 iframe을 복사하기 전에 동영상과 포스터를 추가하고 이 플레이어를 저장하세요."
 }

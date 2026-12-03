@@ -4,6 +4,7 @@ import { Select } from "@shopify/polaris";
 
 import { useLanguageChoice, useT } from "../../i18n";
 import { localeLabel, SUPPORTED_LOCALES } from "../../i18n/config";
+import { showToast } from "../../utils/toast";
 
 /**
  * The language switch, on Home and on Setup. "Automatic" follows the Shopify
@@ -46,7 +47,7 @@ export default function LanguagePicker({ compact = false }) {
     });
     const before = previous.current;
     if (!before || before.choice === result.choice) return;
-    window.shopify?.toast.show(`🌐 ${localeLabel(result.locale)} ✓`, {
+    showToast(`🌐 ${localeLabel(result.locale)} ✓`, {
       duration: 10000,
       action: `↩ ${localeLabel(before.locale)}`,
       onAction: () => choose(before.choice),

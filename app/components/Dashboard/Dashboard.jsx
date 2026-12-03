@@ -37,6 +37,7 @@ import FaqSection from "./FaqSection";
 import { normalizePlans, resolvePlan, planUsage } from "../../utils/planLimits";
 import { useT } from "../../i18n";
 import "./Dashboard.css";
+import { showToast } from "../../utils/toast";
 // Lazy: Onboarding drags in the whole media-picker tree (MediaImg, Mediaaa,
 // MultipleVideoItems, GridSettings, ColorController, TextInput, ToggleControl)
 // plus styles.css and MultipleVideoItems.css — ~1,400 lines of CSS. None of it
@@ -139,6 +140,7 @@ function useThemeConfig(source) {
 
 const Dashboard = ({ loaderData: routeData, apiKey }) => {
   const t = useT("home");
+  const tc = useT("common");
   const themeConfig = useThemeConfig(routeData?.themeConfig);
   const themePending = themeConfig == null;
   // Theme fields merged back in, so everything below (and Onboarding) reads
@@ -304,16 +306,26 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
   const copyText = async (text, successMessage, onCopied) => {
     try {
       await navigator.clipboard.writeText(text);
-      shopify.toast.show(successMessage);
+      showToast(successMessage);
       onCopied();
     } catch {
-      shopify.toast.show(t("toast.copyFailed"), { isError: true });
+      showToast(t("toast.copyFailed"), { isError: true });
     }
+  };
+
+  // A player without its video/poster would show up empty on the storefront,
+  // so its ID / embed code can't be copied yet. `ready` comes from the loader.
+  const blockIfNotReady = (videoId) => {
+    const video = (loaderData?.videos || []).find((v) => v.id === videoId);
+    if (video?.ready) return false;
+    showToast(tc("playerNotReady"), { isError: true });
+    return true;
   };
 
   const handleCopyEmbed = (e, videoId) => {
     e.preventDefault();
     e.stopPropagation();
+    if (blockIfNotReady(videoId)) return;
     const embedCode = `<s-box class="video-plyr-by-bplugins" data-id="${videoId}"></s-box>`;
     copyText(embedCode, t("toast.embedCopied"), () => {
       setCopiedEmbed(videoId);
@@ -324,6 +336,7 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
   const handleCopyId = (e, videoId) => {
     e.preventDefault();
     e.stopPropagation();
+    if (blockIfNotReady(videoId)) return;
     copyText(videoId, t("toast.idCopied"), () => {
       setCopiedId(videoId);
       setTimeout(() => setCopiedId(null), 2000);

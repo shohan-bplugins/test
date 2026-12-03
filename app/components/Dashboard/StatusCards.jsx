@@ -422,7 +422,8 @@ const RecentPlayersCard = ({
                       </Text>
                     )}
                   </div>
-                  <InlineStack gap="050" wrap={false}>
+                  {/* Never shrinks or wraps — the title/date give way instead. */}
+                  <div className="vp-player-row-actions">
                     <Button
                       variant="tertiary"
                       size="micro"
@@ -447,7 +448,7 @@ const RecentPlayersCard = ({
                         ? t("recent.copied")
                         : t("recent.copyId")}
                     </Button>
-                  </InlineStack>
+                  </div>
                 </InlineStack>
               </div>
             );
