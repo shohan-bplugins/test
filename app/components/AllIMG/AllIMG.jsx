@@ -23,6 +23,7 @@ const AllIMG = ({
     onSelect={toggleImgSelection}
     previewIndex={previewImg}
     onPreview={setPreviewImg}
+    isImage
   />
 );
 

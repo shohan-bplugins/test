@@ -65,6 +65,9 @@ const MediaCard = ({
   previewIndex,
   onPreview,
   onRemove,
+  // The image picker passes this so its cards never get the video play
+  // badge, whatever fields the file node happens to carry.
+  isImage: isImageProp = false,
 }) => {
   const t = useT("media");
   const [broken, setBroken] = useState(false);
@@ -75,12 +78,16 @@ const MediaCard = ({
   const isSelected = Boolean(node?.id && node?.id === selected?.id);
   const isPreviewing = Number(previewIndex) - 1 === i;
 
+  // Shopify MediaImage nodes have mediaContentType "IMAGE" and no
+  // type/mimeType, so they used to be taken for videos (play badge).
   const isImage =
+    isImageProp ||
+    node?.mediaContentType === "IMAGE" ||
+    node?.__typename === "MediaImage" ||
     String(node?.type || "").startsWith("image") ||
     String(node?.mimeType || "").startsWith("image");
-  const src = isImage
-    ? node?.url
-    : node?.preview?.image?.url || node?.preview?.image?.src;
+  const previewSrc = node?.preview?.image?.url || node?.preview?.image?.src;
+  const src = isImage ? node?.url || previewSrc : previewSrc;
   const isReady = Boolean(
     node?.preview?.image?.url || node?.preview?.image?.src || node?.url,
   );
