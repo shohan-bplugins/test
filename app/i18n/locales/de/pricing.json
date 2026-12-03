@@ -20,5 +20,21 @@
   "included": "Inbegriffen",
   "errors.userNotFound": "Wir konnten das Konto deines Shops nicht finden. Lade die App neu und versuche es erneut.",
   "errors.planNotFound": "Tarif nicht gefunden",
-  "errors.operationFailed": "Vorgang fehlgeschlagen"
+  "errors.operationFailed": "Vorgang fehlgeschlagen",
+  "period.monthly": "Monatlich",
+  "period.yearly": "Jährlich",
+  "perYear": "/ Jahr",
+  "billedYearly": "Nur {price} / Monat, jährlich abgerechnet",
+  "period.switchToYearly": "Zu jährlich wechseln",
+  "period.switchToMonthly": "Zu monatlich wechseln",
+  "period.save_one": "{count} Monat gratis",
+  "period.save_other": "{count} Monate gratis",
+  "details.price": "Preis",
+  "details.free": "Kostenlos",
+  "details.players": "Genutzte Player",
+  "details.nextBilling": "Nächste Abrechnung",
+  "details.trialEnds": "Testphase endet",
+  "details.since": "Abonniert seit",
+  "details.trial": "Kostenlose Testphase",
+  "details.test": "Testbelastung"
 }

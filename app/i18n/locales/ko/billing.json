@@ -3,6 +3,7 @@
   "planActive": "{plan} 요금제가 활성화되었습니다.",
   "upgradeActive": "업그레이드가 활성화되었습니다.",
   "planPrice": "{plan} · {price}/월",
+  "planPriceYearly": "{plan} · {price}/년",
   "goToPricingNow": "지금 요금제로 이동",
   "goToDashboard": "홈으로 이동",
   "redirectingIn": "<b>{seconds}초</b> 후 요금제로 이동합니다",

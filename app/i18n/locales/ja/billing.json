@@ -3,6 +3,7 @@
   "planActive": "{plan}プランが有効になりました。",
   "upgradeActive": "アップグレードが有効になりました。",
   "planPrice": "{plan} · {price}/月",
+  "planPriceYearly": "{plan} · {price}/年",
   "goToPricingNow": "今すぐ料金プランへ",
   "goToDashboard": "ホームへ",
   "redirectingIn": "<b>{seconds}秒</b>後に料金プランへ移動します",

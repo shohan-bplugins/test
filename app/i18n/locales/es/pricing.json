@@ -20,5 +20,21 @@
   "included": "Incluido",
   "errors.userNotFound": "No encontramos la cuenta de tu tienda. Vuelve a cargar la aplicación e inténtalo de nuevo.",
   "errors.planNotFound": "No se encontró el plan",
-  "errors.operationFailed": "La operación falló"
+  "errors.operationFailed": "La operación falló",
+  "period.monthly": "Mensual",
+  "period.yearly": "Anual",
+  "perYear": "/ año",
+  "billedYearly": "Solo {price} / mes, facturado anualmente",
+  "period.switchToYearly": "Cambiar a anual",
+  "period.switchToMonthly": "Cambiar a mensual",
+  "period.save_one": "{count} mes gratis",
+  "period.save_other": "{count} meses gratis",
+  "details.price": "Precio",
+  "details.free": "Gratis",
+  "details.players": "Reproductores usados",
+  "details.nextBilling": "Próximo cobro",
+  "details.trialEnds": "La prueba termina",
+  "details.since": "Suscrito desde",
+  "details.trial": "Prueba gratuita",
+  "details.test": "Cargo de prueba"
 }

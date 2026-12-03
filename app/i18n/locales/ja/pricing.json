@@ -20,5 +20,21 @@
   "included": "含まれています",
   "errors.userNotFound": "ストアのアカウントが見つかりませんでした。アプリを再読み込みして、もう一度お試しください。",
   "errors.planNotFound": "プランが見つかりません",
-  "errors.operationFailed": "操作に失敗しました"
+  "errors.operationFailed": "操作に失敗しました",
+  "period.monthly": "月払い",
+  "period.yearly": "年払い",
+  "perYear": "/ 年",
+  "billedYearly": "月あたりわずか{price}（年払い）",
+  "period.switchToYearly": "年払いに切り替える",
+  "period.switchToMonthly": "月払いに切り替える",
+  "period.save_one": "{count}か月分無料",
+  "period.save_other": "{count}か月分無料",
+  "details.price": "料金",
+  "details.free": "無料",
+  "details.players": "使用中のプレーヤー",
+  "details.nextBilling": "次回請求日",
+  "details.trialEnds": "トライアル終了日",
+  "details.since": "登録日",
+  "details.trial": "無料トライアル",
+  "details.test": "テスト請求"
 }

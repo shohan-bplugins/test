@@ -20,5 +20,21 @@
   "included": "已包含",
   "errors.userNotFound": "找不到您商店的账户。请重新加载应用后重试。",
   "errors.planNotFound": "找不到套餐",
-  "errors.operationFailed": "操作失败"
+  "errors.operationFailed": "操作失败",
+  "period.monthly": "按月",
+  "period.yearly": "按年",
+  "perYear": "/ 年",
+  "billedYearly": "仅 {price} / 月，按年计费",
+  "period.switchToYearly": "切换为按年",
+  "period.switchToMonthly": "切换为按月",
+  "period.save_one": "免费 {count} 个月",
+  "period.save_other": "免费 {count} 个月",
+  "details.price": "价格",
+  "details.free": "免费",
+  "details.players": "已用播放器",
+  "details.nextBilling": "下次扣费",
+  "details.trialEnds": "试用结束",
+  "details.since": "订阅起始",
+  "details.trial": "免费试用",
+  "details.test": "测试扣费"
 }

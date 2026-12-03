@@ -9,7 +9,6 @@ import { planTitle } from "../utils/planLimits";
 import { useLocale, useT } from "../i18n";
 import "../styles/variables.css";
 
-
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
 
@@ -27,7 +26,9 @@ export const loader = async ({ request }) => {
       // recurring_application_charge shape the code below already reads.
       appCharge = await fetchAppSubscription(admin, charge_id);
       if (!appCharge) {
-        throw new Error(`Subscription ${charge_id} not found for ${session.shop}`);
+        throw new Error(
+          `Subscription ${charge_id} not found for ${session.shop}`,
+        );
       }
       // return { appCharge };
       const charge = await prisma.Charges.findMany({
@@ -155,9 +156,15 @@ const SuccessBilling = () => {
       >
         {/* Animated success badge — bespoke motion, no Polaris equivalent. */}
         <s-box class="sb-badge">
-          <s-text class="sb-ring" aria-hidden="true"  />
+          <s-text class="sb-ring" aria-hidden="true" />
           <s-box class="sb-disc">
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <svg
+              width="44"
+              height="44"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
               <path
                 className="sb-check"
                 d="M5 12.5 10 17l9-10"
@@ -181,7 +188,10 @@ const SuccessBilling = () => {
 
           {planName && planPrice ? (
             <s-text color="subdued">
-              {t("planPrice", { plan: planName, price: formattedPrice })}
+              {t(
+                charge?.interval === "ANNUAL" ? "planPriceYearly" : "planPrice",
+                { plan: planName, price: formattedPrice },
+              )}
             </s-text>
           ) : null}
 
@@ -211,7 +221,10 @@ const SuccessBilling = () => {
               {/* Plain divs: an inline style object is dropped on an s-*
                   element, and the fill width has to be inline. */}
               <s-box class="sb-track">
-                <CustomBox className="sb-fill" style={{ width: `${progress}%` }} />
+                <CustomBox
+                  className="sb-fill"
+                  style={{ width: `${progress}%` }}
+                />
               </s-box>
               <s-button
                 variant="tertiary"

@@ -3,6 +3,7 @@
   "planActive": "Dein Tarif {plan} ist jetzt aktiv.",
   "upgradeActive": "Dein Upgrade ist jetzt aktiv.",
   "planPrice": "{plan} · {price}/Monat",
+  "planPriceYearly": "{plan} · {price}/Jahr",
   "goToPricingNow": "Jetzt zu „Preise“",
   "goToDashboard": "Zur Startseite",
   "redirectingIn": "Weiterleitung zu „Preise“ in <b>{seconds} s</b>",

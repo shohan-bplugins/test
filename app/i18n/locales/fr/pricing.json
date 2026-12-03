@@ -20,5 +20,21 @@
   "included": "Inclus",
   "errors.userNotFound": "Nous n’avons pas trouvé le compte de votre boutique. Rechargez l’application et réessayez.",
   "errors.planNotFound": "Forfait introuvable",
-  "errors.operationFailed": "L’opération a échoué"
+  "errors.operationFailed": "L’opération a échoué",
+  "period.monthly": "Mensuel",
+  "period.yearly": "Annuel",
+  "perYear": "/ an",
+  "billedYearly": "Seulement {price} / mois, facturé annuellement",
+  "period.switchToYearly": "Passer à l’annuel",
+  "period.switchToMonthly": "Passer au mensuel",
+  "period.save_one": "{count} mois offert",
+  "period.save_other": "{count} mois offerts",
+  "details.price": "Prix",
+  "details.free": "Gratuit",
+  "details.players": "Lecteurs utilisés",
+  "details.nextBilling": "Prochaine facturation",
+  "details.trialEnds": "Fin de l’essai",
+  "details.since": "Abonné depuis",
+  "details.trial": "Essai gratuit",
+  "details.test": "Facturation test"
 }

@@ -20,5 +20,21 @@
   "included": "Incluído",
   "errors.userNotFound": "Não encontramos a conta da sua loja. Recarregue o app e tente novamente.",
   "errors.planNotFound": "Plano não encontrado",
-  "errors.operationFailed": "Falha na operação"
+  "errors.operationFailed": "Falha na operação",
+  "period.monthly": "Mensal",
+  "period.yearly": "Anual",
+  "perYear": "/ ano",
+  "billedYearly": "Apenas {price} / mês, cobrado anualmente",
+  "period.switchToYearly": "Mudar para anual",
+  "period.switchToMonthly": "Mudar para mensal",
+  "period.save_one": "{count} mês grátis",
+  "period.save_other": "{count} meses grátis",
+  "details.price": "Preço",
+  "details.free": "Grátis",
+  "details.players": "Players usados",
+  "details.nextBilling": "Próxima cobrança",
+  "details.trialEnds": "O teste termina",
+  "details.since": "Assinante desde",
+  "details.trial": "Teste grátis",
+  "details.test": "Cobrança de teste"
 }

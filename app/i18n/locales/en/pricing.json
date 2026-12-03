@@ -20,5 +20,21 @@
   "included": "Included",
   "errors.userNotFound": "We couldn't find your store's account. Reload the app and try again.",
   "errors.planNotFound": "Plan not found",
-  "errors.operationFailed": "Operation failed"
+  "errors.operationFailed": "Operation failed",
+  "period.monthly": "Monthly",
+  "period.yearly": "Yearly",
+  "perYear": "/ year",
+  "billedYearly": "Just {price} / month, billed yearly",
+  "period.switchToYearly": "Switch to yearly",
+  "period.switchToMonthly": "Switch to monthly",
+  "period.save_one": "{count} month free",
+  "period.save_other": "{count} months free",
+  "details.price": "Price",
+  "details.free": "Free",
+  "details.players": "Players used",
+  "details.nextBilling": "Next billing",
+  "details.trialEnds": "Trial ends",
+  "details.since": "Subscribed since",
+  "details.trial": "Free trial",
+  "details.test": "Test charge"
 }

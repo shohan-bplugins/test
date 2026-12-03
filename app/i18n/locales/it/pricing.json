@@ -20,5 +20,21 @@
   "included": "Incluso",
   "errors.userNotFound": "Non abbiamo trovato l’account del tuo negozio. Ricarica l’app e riprova.",
   "errors.planNotFound": "Piano non trovato",
-  "errors.operationFailed": "Operazione non riuscita"
+  "errors.operationFailed": "Operazione non riuscita",
+  "period.monthly": "Mensile",
+  "period.yearly": "Annuale",
+  "perYear": "/ anno",
+  "billedYearly": "Solo {price} / mese, fatturato annualmente",
+  "period.switchToYearly": "Passa all’annuale",
+  "period.switchToMonthly": "Passa al mensile",
+  "period.save_one": "{count} mese gratis",
+  "period.save_other": "{count} mesi gratis",
+  "details.price": "Prezzo",
+  "details.free": "Gratis",
+  "details.players": "Player utilizzati",
+  "details.nextBilling": "Prossimo addebito",
+  "details.trialEnds": "La prova termina",
+  "details.since": "Abbonato dal",
+  "details.trial": "Prova gratuita",
+  "details.test": "Addebito di prova"
 }

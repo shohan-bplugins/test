@@ -3,6 +3,7 @@
   "planActive": "خطة {plan} الخاصة بك نشطة الآن.",
   "upgradeActive": "الترقية الخاصة بك نشطة الآن.",
   "planPrice": "{plan} · {price} شهريًا",
+  "planPriceYearly": "{plan} · {price}/سنة",
   "goToPricingNow": "الانتقال إلى الأسعار الآن",
   "goToDashboard": "الانتقال إلى الرئيسية",
   "redirectingIn": "إعادة التوجيه إلى الأسعار خلال <b>{seconds} ث</b>",

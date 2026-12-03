@@ -242,3 +242,20 @@ export function planUsage(used, plan, t = englishPlans) {
       : t("usage.of", { count, max }),
   };
 }
+
+// ── Yearly billing ──────────────────────────────────────────────────────────
+// Yearly = 12 months for the price of 10 ("2 months free"). One definition
+// shared by the pricing page (what the merchant sees) and its action (what
+// Shopify is asked to charge), so the two can never disagree.
+export const YEARLY_FREE_MONTHS = 2;
+
+/** Shopify AppPricingInterval values the app bills on. */
+export const BILLING_INTERVALS = {
+  monthly: "EVERY_30_DAYS",
+  yearly: "ANNUAL",
+};
+
+/** A monthly catalogue price as a yearly charge, rounded to cents. */
+export const yearlyPrice = (monthlyPrice) =>
+  Math.round((Number(monthlyPrice) || 0) * (12 - YEARLY_FREE_MONTHS) * 100) /
+  100;

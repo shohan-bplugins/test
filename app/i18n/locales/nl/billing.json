@@ -3,6 +3,7 @@
   "planActive": "Je abonnement {plan} is nu actief.",
   "upgradeActive": "Je upgrade is nu actief.",
   "planPrice": "{plan} · {price}/maand",
+  "planPriceYearly": "{plan} · {price}/jaar",
   "goToPricingNow": "Nu naar Prijzen",
   "goToDashboard": "Naar Start",
   "redirectingIn": "Doorsturen naar Prijzen over <b>{seconds} s</b>",

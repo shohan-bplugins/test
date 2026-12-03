@@ -17,6 +17,9 @@ import {
   Divider,
   Icon,
   Banner,
+  ButtonGroup,
+  InlineGrid,
+  Box,
 } from "@shopify/polaris";
 import { ArrowLeftIcon, CheckIcon } from "@shopify/polaris-icons";
 import React, { useEffect, useState } from "react";
@@ -35,7 +38,15 @@ import {
   syncSubscriptionState,
   verifyShopPlan,
 } from "../utils/planSync.server";
-import { creditLabel, planTitle, resolvePlan } from "../utils/planLimits";
+import {
+  BILLING_INTERVALS,
+  YEARLY_FREE_MONTHS,
+  creditLabel,
+  planTitle,
+  planUsage,
+  resolvePlan,
+  yearlyPrice,
+} from "../utils/planLimits";
 import { useLocale, useT } from "../i18n";
 import { getServerT } from "../i18n/i18n.server";
 import "../styles/variables.css";
@@ -126,10 +137,16 @@ export const loader = async ({ request }) => {
       // Same REST-shaped object the page already reads
       // (plan.recurring_application_charge), now fetched over GraphQL.
       const liveCharge = await fetchAppSubscription(admin, user[0].chargeId);
-      if (liveCharge) subscription = { recurring_application_charge: liveCharge };
+      if (liveCharge)
+        subscription = { recurring_application_charge: liveCharge };
     }
 
-    return { allPlans, user, plan: subscription, charge };
+    // Players in use, for the current-plan summary.
+    const videoCount = await prisma.video.count({
+      where: { shop: session.shop },
+    });
+
+    return { allPlans, user, plan: subscription, charge, videoCount };
   } catch (error) {
     console.error("Error fetching plans:", error);
     throw error;
@@ -180,6 +197,11 @@ export const action = async ({ request }) => {
         return { error: t("errors.planNotFound") };
       }
 
+      // Billing period is the only other thing the form chooses; the yearly
+      // amount is computed here from the catalogue price, never posted.
+      const yearly = body.get("interval") === BILLING_INTERVALS.yearly;
+      const amount = yearly ? yearlyPrice(plan.price) : Number(plan.price);
+
       // planId is NOT written here. Recording the plan before the merchant
       // approves the charge let an abandoned checkout count as a paid plan;
       // it is written once Shopify reports the charge ACTIVE (SuccessBilling,
@@ -215,10 +237,12 @@ export const action = async ({ request }) => {
                 plan: {
                   appRecurringPricingDetails: {
                     price: {
-                      amount: Number(plan.price),
+                      amount,
                       currencyCode: plan.currencyCode,
                     },
-                    interval: "EVERY_30_DAYS",
+                    interval: yearly
+                      ? BILLING_INTERVALS.yearly
+                      : BILLING_INTERVALS.monthly,
                   },
                 },
               },
@@ -350,9 +374,13 @@ const SubscriptionBtn = () => {
   const plans = loaderData.allPlans;
   const pageLoading = nav.state == "loading";
 
-  const startSub = (plan) => {
-    return submit(plan, { replace: true, method: "POST" });
-  };
+  // Only the id and billing period are posted; the action prices the plan
+  // from the catalogue.
+  const startSub = (plan) =>
+    submit(
+      { id: plan.id, interval: BILLING_INTERVALS[period] },
+      { replace: true, method: "POST" },
+    );
 
   const cancelSubscription = () => {
     if (canCancel) {
@@ -385,12 +413,100 @@ const SubscriptionBtn = () => {
   const chooseFree = () =>
     submit({ intent: "choose-free" }, { replace: true, method: "POST" });
   const currentPlanName = planTitle(currentPlan, tPlans);
+
+  // ── Current-plan details ────────────────────────────────────────────────
+  const usage = planUsage(loaderData?.videoCount, currentPlan, tPlans);
+  const formatDate = (value) => {
+    const d = value ? new Date(value) : null;
+    if (!d || Number.isNaN(d.getTime())) return null;
+    return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(d);
+  };
+  const liveCharge = canCancel ? charge : null;
+  const chargeYearly = liveCharge?.interval === BILLING_INTERVALS.yearly;
+  // Trial end = subscription start + trial days; only shown while it's ahead.
+  const trialEnd =
+    liveCharge && Number(liveCharge.trial_days) > 0 && liveCharge.created_at
+      ? new Date(
+          new Date(liveCharge.created_at).getTime() +
+            Number(liveCharge.trial_days) * 86400000,
+        )
+      : null;
+  const inTrial = Boolean(trialEnd && trialEnd.getTime() > Date.now());
+  const planDetails = planChosen
+    ? [
+        {
+          label: t("details.price"),
+          value: liveCharge
+            ? `${formatPrice(liveCharge.price, liveCharge.currency)} ${
+                chargeYearly ? t("perYear") : t("perMonth")
+              }`
+            : t("details.free"),
+        },
+        { label: t("details.players"), value: usage.label },
+        // Billing dates only exist for a live paid charge; Free shows none
+        // rather than a row of dashes.
+        ...(liveCharge
+          ? [
+              inTrial
+                ? { label: t("details.trialEnds"), value: formatDate(trialEnd) }
+                : {
+                    label: t("details.nextBilling"),
+                    value: formatDate(liveCharge.billing_on) || "—",
+                  },
+              {
+                label: t("details.since"),
+                value: formatDate(liveCharge.created_at) || "—",
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  // ── Billing period ──────────────────────────────────────────────────────
+  // A merchant already on a yearly charge opens on Yearly.
+  const currentInterval =
+    canCancel && charge?.interval === BILLING_INTERVALS.yearly
+      ? "yearly"
+      : "monthly";
+  const [period, setPeriod] = useState(currentInterval);
+  const isYearly = period === "yearly";
+
+  // ── Which plans to show ─────────────────────────────────────────────────
+  // Every plan is always shown; only the order changes. Current plan first,
+  // then the one most worth moving to (Free -> Pro, Pro -> Pro Plus,
+  // Pro Plus -> Pro), then the rest. On first run nothing is current, so the
+  // catalogue order (cheapest first) is kept.
+  const NEXT_PLAN = { free: "pro", pro: "pro plus", "pro plus": "pro" };
+  const norm = (name) =>
+    String(name || "")
+      .trim()
+      .toLowerCase();
+  const currentItem = planChosen
+    ? plans?.find((p) => norm(p.name) === norm(currentPlan.name))
+    : null;
+  const nextName = NEXT_PLAN[norm(currentItem?.name)];
+  const nextItem =
+    plans?.find((p) => norm(p.name) === nextName) ||
+    // Unknown catalogue names: the next plan up in price, else the one below.
+    plans?.find((p) => Number(p.price) > Number(currentItem?.price)) ||
+    [...(plans || [])]
+      .reverse()
+      .find(
+        (p) =>
+          p !== currentItem && Number(p.price) < Number(currentItem?.price),
+      );
+  const orderedPlans = currentItem
+    ? [
+        currentItem,
+        ...(nextItem ? [nextItem] : []),
+        ...plans.filter((p) => p !== currentItem && p !== nextItem),
+      ]
+    : plans || [];
   const currentPlanNote = currentPlan.isPaid
     ? t("currentPlanNotePaid", {
         limit: creditLabel(currentPlan.credits, tPlans),
       })
     : t("currentPlanNoteFree");
-
 
   return (
     <Page>
@@ -425,13 +541,28 @@ const SubscriptionBtn = () => {
                       {t("yourCurrentPlan")}
                     </Text>
                     <InlineStack gap="200" blockAlign="center">
-                      <Text variant="bodyMd" fontWeight="bold">
+                      <Text variant="headingLg" as="h2">
                         {currentPlanName}
                       </Text>
-                      <Text variant="bodySm" tone="subdued">
-                        {currentPlanNote}
-                      </Text>
+                      {liveCharge && (
+                        <Badge tone={inTrial ? "info" : "success"}>
+                          {inTrial ? t("details.trial") : t("active")}
+                        </Badge>
+                      )}
+                      {liveCharge && (
+                        <Badge>
+                          {chargeYearly
+                            ? t("period.yearly")
+                            : t("period.monthly")}
+                        </Badge>
+                      )}
+                      {liveCharge?.test && (
+                        <Badge tone="attention">{t("details.test")}</Badge>
+                      )}
                     </InlineStack>
+                    <Text variant="bodySm" tone="subdued">
+                      {currentPlanNote}
+                    </Text>
                   </BlockStack>
                 ) : (
                   <BlockStack gap="100">
@@ -456,6 +587,25 @@ const SubscriptionBtn = () => {
                 </Button>
               )}
             </InlineStack>
+            {planDetails.length > 0 && (
+              <Box paddingBlockStart="400">
+                <BlockStack gap="400">
+                  <Divider />
+                  <InlineGrid columns={{ xs: 2, md: 4 }} gap="400">
+                    {planDetails.map((d) => (
+                      <BlockStack key={d.label} gap="100">
+                        <Text variant="bodySm" tone="subdued">
+                          {d.label}
+                        </Text>
+                        <Text variant="bodyMd" fontWeight="semibold">
+                          {d.value}
+                        </Text>
+                      </BlockStack>
+                    ))}
+                  </InlineGrid>
+                </BlockStack>
+              </Box>
+            )}
           </Card>
         </Layout.Section>
 
@@ -466,10 +616,33 @@ const SubscriptionBtn = () => {
         )}
 
         <Layout.Section>
+          <InlineStack align="center" blockAlign="center" gap="300">
+            <ButtonGroup variant="segmented">
+              <Button pressed={!isYearly} onClick={() => setPeriod("monthly")}>
+                {t("period.monthly")}
+              </Button>
+              <Button pressed={isYearly} onClick={() => setPeriod("yearly")}>
+                {t("period.yearly")}
+              </Button>
+            </ButtonGroup>
+            <Badge tone="success">
+              {t("period.save", { count: YEARLY_FREE_MONTHS })}
+            </Badge>
+          </InlineStack>
+        </Layout.Section>
+
+        <Layout.Section>
           <div className="vp-pricing-grid">
-            {plans?.map((plan_item, index) => {
-              const isActive =
+            {orderedPlans?.map((plan_item, index) => {
+              const isCurrentPlan =
                 planChosen && plan_item?.name === currentPlan.name;
+              const isPaidItem = Number(plan_item?.price) > 0;
+              // Same plan on the other billing period: offered as a switch,
+              // not shown as the active one.
+              const isActive =
+                isCurrentPlan &&
+                (!isPaidItem || !canCancel || period === currentInterval);
+              const isSwitch = isCurrentPlan && !isActive;
               const isPopular = plan_item?.name === "Pro";
               const showRibbon = isPopular && !isActive;
 
@@ -489,7 +662,7 @@ const SubscriptionBtn = () => {
                         <Text variant="headingMd">
                           {planTitle(plan_item, tPlans)}
                         </Text>
-                        {isActive ? (
+                        {isActive || isSwitch ? (
                           <Badge tone="success">{t("active")}</Badge>
                         ) : plan_item?.price > 0 ? (
                           <Badge tone="info">
@@ -502,17 +675,51 @@ const SubscriptionBtn = () => {
                         {plan_item?.description}
                       </Text>
 
-                      <InlineStack gap="100" blockAlign="baseline">
-                        <Text variant="headingLg">
-                          {formatPrice(
-                            plan_item?.price,
-                            plan_item?.currencyCode,
-                          )}
-                        </Text>
-                        <Text variant="bodyMd" tone="subdued">
-                          {t("perMonth")}
-                        </Text>
-                      </InlineStack>
+                      {isYearly && isPaidItem ? (
+                        <BlockStack gap="100">
+                          <InlineStack gap="200" blockAlign="baseline">
+                            <Text variant="headingLg">
+                              {formatPrice(
+                                yearlyPrice(plan_item.price),
+                                plan_item?.currencyCode,
+                              )}
+                            </Text>
+                            <Text variant="bodyMd" tone="subdued">
+                              {t("perYear")}
+                            </Text>
+                            <Text
+                              variant="bodySm"
+                              tone="subdued"
+                              textDecorationLine="line-through"
+                            >
+                              {formatPrice(
+                                Number(plan_item.price) * 12,
+                                plan_item?.currencyCode,
+                              )}
+                            </Text>
+                          </InlineStack>
+                          <Text variant="bodySm" tone="success">
+                            {t("billedYearly", {
+                              price: formatPrice(
+                                yearlyPrice(plan_item.price) / 12,
+                                plan_item?.currencyCode,
+                              ),
+                            })}
+                          </Text>
+                        </BlockStack>
+                      ) : (
+                        <InlineStack gap="100" blockAlign="baseline">
+                          <Text variant="headingLg">
+                            {formatPrice(
+                              plan_item?.price,
+                              plan_item?.currencyCode,
+                            )}
+                          </Text>
+                          <Text variant="bodyMd" tone="subdued">
+                            {t("perMonth")}
+                          </Text>
+                        </InlineStack>
+                      )}
 
                       <Divider />
 
@@ -551,17 +758,26 @@ const SubscriptionBtn = () => {
                         >
                           {/* First run: make the trial explicit, so a paid
                           plan can't be mistaken for the Free one. */}
-                          {planChosen
-                            ? tc("upgrade")
-                            : Number(plan_item?.trial_days) > 0
-                              ? t("startTrial", {
-                                  count: Number(plan_item.trial_days),
-                                })
-                              : plan_item?.title
-                                ? t("choosePlan", {
+                          {isSwitch
+                            ? isYearly
+                              ? t("period.switchToYearly")
+                              : t("period.switchToMonthly")
+                            : planChosen
+                              ? Number(plan_item.price) >
+                                Number(currentItem?.price ?? 0)
+                                ? tc("upgrade")
+                                : t("choosePlan", {
                                     plan: planTitle(plan_item, tPlans),
                                   })
-                                : t("choosePlanGeneric")}
+                              : Number(plan_item?.trial_days) > 0
+                                ? t("startTrial", {
+                                    count: Number(plan_item.trial_days),
+                                  })
+                                : plan_item?.title
+                                  ? t("choosePlan", {
+                                      plan: planTitle(plan_item, tPlans),
+                                    })
+                                  : t("choosePlanGeneric")}
                         </Button>
                       ) : !planChosen ? (
                         <Button

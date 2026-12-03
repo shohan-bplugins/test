@@ -20,5 +20,21 @@
   "included": "Inbegrepen",
   "errors.userNotFound": "We konden het account van je winkel niet vinden. Laad de app opnieuw en probeer het nog eens.",
   "errors.planNotFound": "Abonnement niet gevonden",
-  "errors.operationFailed": "Bewerking mislukt"
+  "errors.operationFailed": "Bewerking mislukt",
+  "period.monthly": "Maandelijks",
+  "period.yearly": "Jaarlijks",
+  "perYear": "/ jaar",
+  "billedYearly": "Slechts {price} / maand, jaarlijks gefactureerd",
+  "period.switchToYearly": "Overstappen op jaarlijks",
+  "period.switchToMonthly": "Overstappen op maandelijks",
+  "period.save_one": "{count} maand gratis",
+  "period.save_other": "{count} maanden gratis",
+  "details.price": "Prijs",
+  "details.free": "Gratis",
+  "details.players": "Gebruikte players",
+  "details.nextBilling": "Volgende facturering",
+  "details.trialEnds": "Proefperiode eindigt",
+  "details.since": "Geabonneerd sinds",
+  "details.trial": "Gratis proefperiode",
+  "details.test": "Testafschrijving"
 }

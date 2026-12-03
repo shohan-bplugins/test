@@ -20,5 +20,21 @@
   "included": "포함됨",
   "errors.userNotFound": "스토어 계정을 찾을 수 없습니다. 앱을 새로고침한 후 다시 시도해 주세요.",
   "errors.planNotFound": "요금제를 찾을 수 없습니다",
-  "errors.operationFailed": "작업에 실패했습니다"
+  "errors.operationFailed": "작업에 실패했습니다",
+  "period.monthly": "월간",
+  "period.yearly": "연간",
+  "perYear": "/ 년",
+  "billedYearly": "월 {price}에 불과, 연간 청구",
+  "period.switchToYearly": "연간으로 전환",
+  "period.switchToMonthly": "월간으로 전환",
+  "period.save_one": "{count}개월 무료",
+  "period.save_other": "{count}개월 무료",
+  "details.price": "가격",
+  "details.free": "무료",
+  "details.players": "사용 중인 플레이어",
+  "details.nextBilling": "다음 결제일",
+  "details.trialEnds": "체험 종료일",
+  "details.since": "구독 시작일",
+  "details.trial": "무료 체험",
+  "details.test": "테스트 결제"
 }
