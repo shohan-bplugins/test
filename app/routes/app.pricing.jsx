@@ -49,9 +49,12 @@ import {
 } from "../utils/planLimits";
 import { useLocale, useT } from "../i18n";
 import { getServerT } from "../i18n/i18n.server";
-import "../styles/variables.css";
-import "../styles/styles.css";
-import "../styles/pricing.css";
+import stylesUrl from "../styles/styles.css?url";
+
+// As <link>s rather than side-effect imports, so Remix loads them before the
+// page renders on navigation instead of injecting them afterwards (which
+// showed the page unstyled for a moment). pricing.css is linked by app.jsx.
+export const links = () => [{ rel: "stylesheet", href: stylesUrl }];
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);

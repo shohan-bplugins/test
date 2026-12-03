@@ -4,6 +4,7 @@ import {
   Outlet,
   useLoaderData,
   useRouteError,
+  useLocation,
   useNavigation,
 } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
@@ -11,11 +12,17 @@ import { AppProvider } from "@shopify/shopify-app-remix/react";
 import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 import variablesStyles from "../styles/variables.css?url";
 import themeOverrides from "../styles/theme-overrides.css?url";
+// Linked here, not imported from the Pricing route: a real <link> in the
+// document head is loaded before the page paints, so neither Pricing nor its
+// navigation skeleton (shown from this layout) flashes up unstyled. Every
+// selector in it is scoped to pricing-only class names.
+import pricingStyles from "../styles/pricing.css?url";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { FREE_PLAN_NAME, FREE_PLAN_CREDITS } from "../utils/planLimits";
 import { hasChosenPlan, verifyShopPlan } from "../utils/planSync.server";
 import { useEffect } from "react";
+import PricingSkeleton from "../components/PricingSkeleton/PricingSkeleton";
 import { I18nProvider, usePolarisTranslations, useT } from "../i18n";
 import {
   catalogFor,
@@ -32,6 +39,7 @@ export const links = () => [
   { rel: "stylesheet", href: variablesStyles },
   { rel: "stylesheet", href: polarisStyles },
   { rel: "stylesheet", href: themeOverrides },
+  { rel: "stylesheet", href: pricingStyles },
 ];
 
 export const loader = async ({ request }) => {
@@ -168,8 +176,17 @@ function AppLayout({ apiKey, shop, planChosen }) {
   }, [shop]);
 
   const navigation = useNavigation();
+  const location = useLocation();
   const loading =
     navigation.state === "loading" || navigation.state === "submitting";
+  // Arriving at Pricing from another page: its loader waits on Shopify
+  // billing calls, so show the page's skeleton instead of leaving the old
+  // page up. A reload of Pricing itself (after a plan action) keeps the real
+  // page so its buttons can show their own loading state.
+  const showPricingSkeleton =
+    navigation.state === "loading" &&
+    navigation.location?.pathname === "/app/pricing" &&
+    location.pathname !== "/app/pricing";
 
   // The admin's own loading bar (App Bridge), shown above the app frame
   // during navigations and form submits. Pages stay interactive meanwhile;
@@ -206,7 +223,7 @@ function AppLayout({ apiKey, shop, planChosen }) {
           </Link>
         </ui-nav-menu>
       )}
-      <Outlet />
+      {showPricingSkeleton ? <PricingSkeleton /> : <Outlet />}
     </AppProvider>
   );
 }
