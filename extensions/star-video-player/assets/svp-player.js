@@ -580,6 +580,36 @@ window.__svpKeepCaptionChoice = function (player) {
 //  - YouTube/Vimeo are iframes and can't use that, so they keep the fallback,
 //    and __svpFixFallbackFullscreen neutralises the trapping ancestors while
 //    it's active.
+// The merchant's video ratio for a device ("desktop" | "tablet" | "mobile").
+//
+// The old inline expression `values[0] + "/" + values[1] || "16/9"` never hit
+// its fallback: with no ratio saved it produced the string
+// "undefined/undefined", which is invalid CSS, so the aspect-ratio rule was
+// dropped and YouTube/Vimeo tiles fell back to whatever size Plyr guessed.
+// Missing tablet/mobile values fall back to desktop, then to 16:9.
+// sep "/" gives CSS (16/9); sep ":" gives Plyr's `ratio` option (16:9), which
+// needs whole numbers — Plyr reduces it with a gcd that never terminates
+// cleanly on decimals — so 2.35:1 becomes 235:100.
+function svpRatio(data, device, sep) {
+  var devices =
+    data && data.styles && data.styles.videoRatio
+      ? data.styles.videoRatio.devices
+      : null;
+  var vals = devices && devices[device] ? devices[device].values : null;
+  var w = vals ? parseFloat(vals[0]) : NaN;
+  var h = vals ? parseFloat(vals[1]) : NaN;
+  if (!(w > 0 && h > 0)) {
+    if (device !== "desktop") return svpRatio(data, "desktop", sep);
+    w = 16;
+    h = 9;
+  }
+  if (sep === ":" && (w % 1 || h % 1)) {
+    w = Math.round(w * 100);
+    h = Math.round(h * 100);
+  }
+  return w + (sep || "/") + h;
+}
+
 window.svpFullscreenConfig = function (isEmbed) {
   return { enabled: true, fallback: true, iosNative: !isEmbed };
 };
@@ -594,21 +624,64 @@ window.__svpFixFallbackFullscreen = function (player) {
       style.textContent =
         ".svp-fs-ancestor{transform:none!important;filter:none!important;" +
         "perspective:none!important;contain:none!important;" +
-        "will-change:auto!important;backdrop-filter:none!important;" +
+        "will-change:auto!important;backdrop-filter:none!important;container-type:normal!important;" +
         "-webkit-backdrop-filter:none!important;z-index:2147483647!important;" +
+        // iOS Safari clips a position:fixed element to any scrolling (or
+        // overflow-clipped) ancestor — the carousel/slider track is one, and so
+        // are many theme sliders — so the "fullscreen" player stayed trapped
+        // in its slide. Unclip every ancestor while it's open; their scroll
+        // positions are saved and put back on exit (see `marked`).
+        "overflow:visible!important;-webkit-overflow-scrolling:auto!important;" +
+        "scroll-snap-type:none!important;isolation:auto!important;opacity:1!important;" +
         "clip-path:none!important;mask:none!important;-webkit-mask:none!important}" +
         "html.svp-fs-lock,html.svp-fs-lock body{overflow:hidden!important}" +
-        ".plyr--fullscreen-fallback{z-index:2147483647!important;" +
-        "height:100vh!important;height:100dvh!important}";
+        ".plyr.plyr--fullscreen-fallback{position:fixed!important;inset:0!important;" +
+        "z-index:2147483647!important;width:100vw!important;max-width:none!important;" +
+        "height:100vh!important;height:100dvh!important;margin:0!important;" +
+        "transform:none!important;border-radius:0!important}" +
+        // YouTube/Vimeo: Plyr sizes the video box at the SOURCE ratio and crops
+        // the provider's bars with a 240%-tall inner frame that assumes a 16:9
+        // box. Stretched to a portrait phone screen that pushed the video to the
+        // top and cut it off. In fake fullscreen, let the iframe fill the screen
+        // instead — YouTube and Vimeo then centre and letterbox the video
+        // themselves, at any ratio and in either orientation.
+        ".plyr.plyr--fullscreen-fallback .plyr__video-wrapper{position:absolute!important;" +
+        "inset:0!important;width:100%!important;height:100%!important;max-width:none!important;" +
+        "aspect-ratio:auto!important;padding:0!important;margin:0!important;transform:none!important}" +
+        ".plyr.plyr--fullscreen-fallback .plyr__video-embed__container{position:absolute!important;" +
+        "inset:0!important;width:100%!important;height:100%!important;padding:0!important;" +
+        "transform:none!important}" +
+        ".plyr.plyr--fullscreen-fallback .plyr__video-wrapper.plyr__video-embed iframe," +
+        ".plyr.plyr--fullscreen-fallback .plyr__video-embed__container iframe{position:absolute!important;" +
+        "top:0!important;left:0!important;width:100%!important;height:100%!important;" +
+        "transform:none!important}" +
+        ".plyr.plyr--fullscreen-fallback .plyr__poster{background-size:contain!important}";
       (document.head || document.documentElement).appendChild(style);
     }
+    // [element, scrollLeft, scrollTop] for every ancestor we unclipped.
     var marked = [];
     var release = function () {
-      marked.forEach(function (el) {
-        el.classList.remove("svp-fs-ancestor");
-      });
+      var saved = marked;
       marked = [];
+      saved.forEach(function (m) {
+        m[0].classList.remove("svp-fs-ancestor");
+      });
       document.documentElement.classList.remove("svp-fs-lock");
+      // overflow:visible reset every slider/scroller to 0 — put them back
+      // (twice: once now, once after iOS finishes its post-exit relayout).
+      var restore = function () {
+        saved.forEach(function (m) {
+          var el = m[0];
+          if (el.scrollLeft === m[1] && el.scrollTop === m[2]) return;
+          var prev = el.style.scrollBehavior;
+          el.style.scrollBehavior = "auto";
+          el.scrollLeft = m[1];
+          el.scrollTop = m[2];
+          el.style.scrollBehavior = prev;
+        });
+      };
+      restore();
+      setTimeout(restore, 250);
     };
     player.on("enterfullscreen", function () {
       var container = player.elements && player.elements.container;
@@ -623,8 +696,8 @@ window.__svpFixFallbackFullscreen = function (player) {
         el && el !== document.body && el !== document.documentElement;
         el = el.parentElement
       ) {
+        marked.push([el, el.scrollLeft, el.scrollTop]);
         el.classList.add("svp-fs-ancestor");
-        marked.push(el);
       }
       document.documentElement.classList.add("svp-fs-lock");
     });
@@ -711,9 +784,171 @@ window.__svpFixFallbackFullscreen = function (player) {
   } catch (e) {}
 };
 
+// A click or tap on a PLAYING video never pauses it — on every device.
+//
+// Plyr's click-to-play pauses on any click/tap on the video, so visitors kept
+// pausing videos just by touching them (scrolling past on a phone, tapping to
+// bring up the controls, clicking to focus the page). Now a click/tap on the
+// video area of a playing video only brings up the controls and the large
+// pause button (below); pausing is done with a pause button. A click on a
+// paused/stopped video still starts it (Plyr's own behaviour, untouched), and
+// double-click to fullscreen is unaffected (a separate event).
+// The check mirrors Plyr's own: the container itself or anything inside the
+// video wrapper — never the control bar, the large button or anything layered
+// on top (password form, overlays).
+//
+// Large pause button: Plyr's large centre button ("play-large") only ever
+// shows the play icon and is hidden for as long as the video plays. When the
+// merchant has it on, it now also shows while playing — with a pause icon —
+// only while the control bar is showing, fading in and out with it.
+var SVP_LARGE_PAUSE_CSS =
+  ".plyr__control--overlaid .svp-icon-pause{display:none}" +
+  ".plyr--playing .plyr__control--overlaid.svp-has-pause .svp-icon-play{display:none}" +
+  ".plyr--playing .plyr__control--overlaid.svp-has-pause .svp-icon-pause{display:block;left:0}" +
+  // Shown exactly while Plyr shows the control bar (no .plyr--hide-controls),
+  // with the bar's own fade. No :hover rule: iOS keeps a tapped button in
+  // :hover, which pinned the button on screen for the whole video.
+  ".plyr.plyr--playing .plyr__control--overlaid.svp-has-pause{" +
+  "opacity:1;visibility:visible;" +
+  // Styled like the control-bar buttons: white icon on the bar's dark tint,
+  // brand colour on hover/focus — not the solid play-button disc.
+  "background:rgba(0,0,0,.45);" +
+  "transition:opacity .4s ease-in-out,visibility .4s ease-in-out,background .3s!important}" +
+  // Hover colour only on devices that really hover (a tap would stick it).
+  "@media (hover:hover){.plyr.plyr--playing .plyr__control--overlaid.svp-has-pause:hover{" +
+  "background:var(--plyr-video-control-background-hover,var(--plyr-color-main,#00b2ff))}}" +
+  ".plyr.plyr--playing .plyr__control--overlaid.svp-has-pause:focus-visible{" +
+  "background:var(--plyr-video-control-background-hover,var(--plyr-color-main,#00b2ff))}" +
+  ".plyr.plyr--playing.plyr--hide-controls .plyr__control--overlaid.svp-has-pause{" +
+  "opacity:0;visibility:hidden;pointer-events:none}" +
+  // YouTube/Vimeo under our own controls: the iframe never gets the pointer.
+  // A tap or hover inside it made YouTube show its OWN centre pause/play
+  // button (and title bar) on top of ours — two pause icons. With the iframe
+  // out of the way, taps land on Plyr (play, controls, our large pause
+  // button), exactly as with the "hide YouTube/Vimeo controls" option.
+  // Only when Plyr runs its full custom UI (.plyr--full-ui), so a player that
+  // falls back to the provider's own controls still gets its clicks.
+  ".plyr--full-ui.plyr--youtube .plyr__video-embed iframe," +
+  ".plyr--full-ui.plyr--vimeo .plyr__video-embed iframe{pointer-events:none!important}" +
+  // YouTube flashes its own play/pause icon (its "bezel") in the centre of
+  // the video for about a second every time playback starts or pauses. It's
+  // drawn inside YouTube's cross-origin iframe, so no page CSS or JS can
+  // remove it, and no embed parameter turns it off. Our large button sits on
+  // the same spot, so for YouTube it is held on screen through that second
+  // (.svp-cover-bezel, set in __svpTapToPause on every play/pause) — same
+  // size and style as on every other video.
+  ".plyr--youtube.svp-cover-bezel .plyr__control--overlaid.svp-has-pause{" +
+  "opacity:1!important;visibility:visible!important;transition:none!important}";
+
+window.__svpTapToPause = function (player) {
+  try {
+    if (!player || player.__svpTapToPause) return;
+    player.__svpTapToPause = true;
+    if (!document.getElementById("svp-large-pause-css")) {
+      var st = document.createElement("style");
+      st.id = "svp-large-pause-css";
+      st.textContent = SVP_LARGE_PAUSE_CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+
+    // Add a pause icon to Plyr's large button (same sprite as its play icon).
+    // Idempotent: YouTube/Vimeo controls are only built once the player is
+    // ready, so this runs again then.
+    var addPauseIcon = function () {
+      var container = player.elements && player.elements.container;
+      if (!container) return;
+      var big = container.querySelector(".plyr__control--overlaid");
+      if (big && !big.classList.contains("svp-has-pause")) {
+        var playSvg = big.querySelector("svg");
+        if (playSvg) {
+          var pauseSvg = playSvg.cloneNode(true);
+          var use = pauseSvg.querySelector("use");
+          if (use) {
+            ["href", "xlink:href"].forEach(function (attr) {
+              var v =
+                attr === "href"
+                  ? use.getAttribute("href")
+                  : use.getAttributeNS("http://www.w3.org/1999/xlink", "href");
+              if (!v) return;
+              v = v.replace(/-play$/, "-pause");
+              if (attr === "href") use.setAttribute("href", v);
+              else
+                use.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", v);
+            });
+            playSvg.classList.add("svp-icon-play");
+            pauseSvg.classList.add("svp-icon-pause");
+            playSvg.parentNode.insertBefore(pauseSvg, playSvg.nextSibling);
+            big.classList.add("svp-has-pause");
+            var i18n = (player.config && player.config.i18n) || {};
+            var label = big.querySelector(".plyr__sr-only");
+            var syncLabel = function () {
+              var txt = player.playing ? i18n.pause || "Pause" : i18n.play || "Play";
+              big.setAttribute("aria-label", txt);
+              if (label) label.textContent = txt;
+            };
+            player.on("play", syncLabel);
+            player.on("playing", syncLabel);
+            player.on("pause", syncLabel);
+            player.on("ended", syncLabel);
+            // YouTube: hold the (solid) large button over YouTube's own
+            // play/pause flash for the second it shows after each change.
+            if (player.isYouTube) {
+              var coverTimer = null;
+              var cover = function () {
+                container.classList.add("svp-cover-bezel");
+                clearTimeout(coverTimer);
+                coverTimer = setTimeout(function () {
+                  container.classList.remove("svp-cover-bezel");
+                }, 1400);
+              };
+              player.on("play", cover);
+              player.on("playing", cover);
+              player.on("pause", cover);
+            }
+            syncLabel();
+          }
+        }
+      }
+    };
+
+    var bind = function () {
+      addPauseIcon();
+      var container = player.elements && player.elements.container;
+      var wrapper = player.elements && player.elements.wrapper;
+      if (!container || !wrapper || container.__svpTapBound) return;
+      container.__svpTapBound = true;
+
+      container.addEventListener(
+        "click",
+        function (e) {
+          if (!player.playing) return;
+          var t = e.target;
+          if (!(t === container || t === wrapper || wrapper.contains(t))) return;
+          if (
+            t.closest &&
+            t.closest("button, a, input, textarea, select, label, .plyr__controls")
+          )
+            return;
+          // Capture phase: stops Plyr's click handler (bubble phase, same
+          // container) from running togglePlay().
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          try {
+            player.toggleControls(true);
+          } catch (err) {}
+        },
+        true,
+      );
+    };
+    bind();
+    player.on("ready", bind);
+  } catch (e) {}
+};
+
 window.__svpSyncFullscreenPip = function (player) {
   try {
     if (!player) return;
+    if (window.__svpTapToPause) window.__svpTapToPause(player);
     if (window.__svpFixFallbackFullscreen)
       window.__svpFixFallbackFullscreen(player);
     player.on("enterfullscreen", function () {
@@ -1199,7 +1434,26 @@ var SVP_HIDE_EMBED_UI_CSS =
   ".svp-hide-embed-ui .plyr--vimeo .plyr__video-embed{overflow:hidden;position:relative}" +
   ".svp-hide-embed-ui .plyr--youtube .plyr__video-embed iframe," +
   ".svp-hide-embed-ui .plyr--vimeo .plyr__video-embed iframe{top:-50%!important;height:200%!important;pointer-events:none!important}" +
-  ".svp-hide-embed-ui .plyr.svp-embed-ended .plyr__poster{opacity:1!important;pointer-events:none}";
+  ".svp-hide-embed-ui .plyr.svp-embed-ended .plyr__poster{opacity:1!important;pointer-events:none}" +
+  // iPhone "fullscreen" (Plyr's CSS fallback — iOS has no real fullscreen for
+  // iframes). The general fallback rules make the iframe fill the screen, which
+  // brought the provider's title bar and controls back. Here the iframe is
+  // instead as wide as the video fits on screen and at least twice the video's
+  // height — and always 200px taller than the screen — centred. YouTube/Vimeo
+  // fit the video to the iframe's width, so the video lands exactly on screen
+  // and their top/bottom bars sit beyond the edges, clipped. --svp-fs-r is the
+  // player's ratio as a number (set in svpApplyHideEmbedUi), 16:9 by default.
+  // Selectors out-rank the fallback's own iframe rules.
+  ".svp-hide-embed-ui .plyr.plyr--fullscreen-fallback .plyr__video-wrapper.plyr__video-embed iframe," +
+  ".svp-hide-embed-ui .plyr.plyr--fullscreen-fallback .plyr__video-embed__container iframe{" +
+  "--svp-fs-w:min(100vw,calc(100dvh * var(--svp-fs-r,1.7778)));" +
+  "--svp-fs-h:max(calc(2 * var(--svp-fs-w) / var(--svp-fs-r,1.7778)),calc(100dvh + 200px));" +
+  "width:var(--svp-fs-w)!important;height:var(--svp-fs-h)!important;" +
+  "left:calc((100vw - var(--svp-fs-w)) / 2)!important;" +
+  "top:calc((100dvh - var(--svp-fs-h)) / 2)!important;" +
+  "max-width:none!important;max-height:none!important;transform:none!important;" +
+  "pointer-events:none!important}" +
+  ".svp-hide-embed-ui .plyr.plyr--fullscreen-fallback .plyr__video-wrapper{overflow:hidden!important}";
 
 function svpApplyHideEmbedUi(player, wrapperEl) {
   if (!wrapperEl) return;
@@ -1211,6 +1465,16 @@ function svpApplyHideEmbedUi(player, wrapperEl) {
   }
   wrapperEl.classList.add("svp-hide-embed-ui");
   if (!player || typeof player.on !== "function") return;
+  // The ratio the fullscreen crop above sizes the iframe by.
+  var setFsRatio = function () {
+    try {
+      var r = String(player.ratio || "").split(":");
+      var n = parseFloat(r[0]) / parseFloat(r[1]);
+      if (n > 0 && isFinite(n)) wrapperEl.style.setProperty("--svp-fs-r", n);
+    } catch (e) {}
+  };
+  player.on("ready", setFsRatio);
+  player.on("enterfullscreen", setFsRatio);
   var setEnded = function (ended) {
     var c = player.elements && player.elements.container;
     if (c) c.classList.toggle("svp-embed-ended", ended);
@@ -1870,14 +2134,69 @@ window.svpRefresh = function () {
             .multi-dot-${id} { display: flex !important; flex: 0 0 10px; width: 10px; height: 10px; min-width: 10px; min-height: 10px; border-radius: 50%; background: #dfe3e8; cursor: pointer; transition: transform 0.3s ease, background 0.3s ease; display: inline-block; padding: 0; box-sizing: border-box; }
             .multi-dot-${id}.active { background: ${style?.brandColor || "#202223"}; transform: scale(1.2); }
             
+            /* Flex/grid items stretch to the tallest sibling by default, and the
+               tile's old height:100% then resolved against that stretched
+               height — which overrides aspect-ratio, so tiles came out in mixed
+               sizes with the YouTube/Vimeo frame cropped or letterboxed. Let
+               each tile size itself from its ratio instead. */
+            .multi-player-track-${id} { align-items: flex-start; }
+            .multi-player-track-${id}.grid-view { align-items: start; }
+
             .multi-item-plyr-wrap-${id} {
                --plyr-color-main: ${style?.brandColor} !important;
+               --svp-ratio: ${svpRatio(data, "desktop")};
                border-radius: ${data?.styles?.borderRadius?.devices?.desktop ? formatSpacingSize(style?.borderRadius, "desktop") : style?.borderRadius || "0px"};
                overflow: hidden; width: 100%;
-               aspect-ratio: ${data?.styles?.videoRatio?.devices?.desktop?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.desktop?.values?.[1] || "16/9"};
-               height: 100%; box-sizing: border-box;
+               aspect-ratio: var(--svp-ratio);
+               box-sizing: border-box;
+               /* Lets the controls below react to the TILE's width — a 3-column
+                  carousel tile is ~300px even on a wide screen, where Plyr's
+                  viewport-based rules show every control and the row overflows,
+                  clipping the fullscreen button off the right edge. */
+               container-type: inline-size;
+            }
+            @media (min-width: 768px) and (max-width: 1023px) {
+              .multi-item-plyr-wrap-${id} { --svp-ratio: ${svpRatio(data, "tablet")}; }
+            }
+            @media (max-width: 767px) {
+              .multi-item-plyr-wrap-${id} { --svp-ratio: ${svpRatio(data, "mobile")}; }
             }
             .multi-item-plyr-wrap-${id} > .plyr { height: 100%; border-radius: inherit; }
+            /* Plyr writes the SOURCE's ratio inline on the video wrapper (Vimeo
+               reports its real size, e.g. 9:16), which then overflowed or
+               underfilled the tile. Pin it to the tile's ratio — except in
+               fullscreen, where Plyr must size the video to the screen. */
+            .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__video-wrapper {
+               aspect-ratio: var(--svp-ratio) !important;
+               padding-bottom: 0 !important;
+               height: auto !important;
+               width: 100% !important;
+            }
+            .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__video-embed iframe {
+               position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            }
+            .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__video-wrapper > video {
+               width: 100%; height: 100%; object-fit: contain;
+            }
+            @container (max-width: 480px) {
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume input[type="range"],
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__time--duration,
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="restart"],
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="rewind"],
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="fast-forward"],
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="airplay"],
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="download"] { display: none !important; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume { min-width: 0; width: auto; }
+            }
+            @container (max-width: 340px) {
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__time,
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="pip"] { display: none !important; }
+            }
+            @container (max-width: 240px) {
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="settings"],
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume { display: none !important; }
+            }
+            .multi-item-plyr-wrap-${id} .plyr__controls .plyr__control { flex-shrink: 0; }
             `;
 
                 let itemsHtml = "";
@@ -1956,6 +2275,15 @@ window.svpRefresh = function () {
                   // playing detached from the page, so scrolling the track (or
                   // pausing its player) under it is never what the visitor wants.
                   const pipPlayers = new Set();
+                  // Same idea for fullscreen. Entering/leaving fullscreen resizes
+                  // the page, the snap track re-snaps, and that scroll used to
+                  // fire pauseAllPlayers() — so the video paused right after going
+                  // fullscreen — while carousel autoplay kept advancing slides
+                  // (and pausing) behind it. Hold everything while one is open.
+                  const fsPlayers = new Set();
+                  // Scroll events caused by the fullscreen layout change are
+                  // ignored until this time.
+                  let ignoreScrollUntil = 0;
                   // Set by the autoplay block below, if autoplay is enabled.
                   let onPipStateChange = () => {};
 
@@ -1965,6 +2293,7 @@ window.svpRefresh = function () {
                         if (
                           p !== exceptInstance &&
                           !pipPlayers.has(p) &&
+                          !fsPlayers.has(p) &&
                           typeof p.pause === "function" &&
                           p.playing
                         ) {
@@ -2061,6 +2390,8 @@ window.svpRefresh = function () {
                       let _scrollPauseTimer = null;
                       track.addEventListener("scroll", () => {
                         updateDots();
+                        if (fsPlayers.size > 0 || Date.now() < ignoreScrollUntil)
+                          return;
                         clearTimeout(_scrollPauseTimer);
                         _scrollPauseTimer = setTimeout(() => {
                           pauseAllPlayers();
@@ -2123,7 +2454,12 @@ window.svpRefresh = function () {
                         // Only runs when nothing is holding the carousel: not
                         // hovered, and no item playing in picture-in-picture.
                         const startAuto = () => {
-                          if (autoInterval || isHovering || pipPlayers.size > 0)
+                          if (
+                            autoInterval ||
+                            isHovering ||
+                            pipPlayers.size > 0 ||
+                            fsPlayers.size > 0
+                          )
                             return;
                           autoInterval = setInterval(advance, autopSpeed);
                         };
@@ -2145,7 +2481,8 @@ window.svpRefresh = function () {
                         );
 
                         onPipStateChange = () => {
-                          if (pipPlayers.size > 0) stopAuto();
+                          if (pipPlayers.size > 0 || fsPlayers.size > 0)
+                            stopAuto();
                           else startAuto();
                         };
                       }
@@ -2183,6 +2520,17 @@ window.svpRefresh = function () {
                     }
                     if (isYouTubeOrVimeo)
                       options.fullscreen = window.svpFullscreenConfig(true);
+                    // Size the player to the merchant's ratio, not the source's
+                    // (Vimeo otherwise reports e.g. 9:16 and the tile breaks).
+                    options.ratio = svpRatio(
+                      data,
+                      window.innerWidth >= 1024
+                        ? "desktop"
+                        : window.innerWidth >= 768
+                          ? "tablet"
+                          : "mobile",
+                      ":",
+                    );
 
                     let plyrItem = new Plyr(
                       `#player-${id}-${index}-${mIdx}`,
@@ -2241,6 +2589,42 @@ window.svpRefresh = function () {
                       else pipPlayers.delete(plyrItem);
                       onPipStateChange();
                     };
+                    // ── Hold the carousel while this item is fullscreen ──
+                    {
+                      const fsTrack = document.getElementById(
+                        `multi-track-${id}-${index}`,
+                      );
+                      let savedScroll = null;
+                      plyrItem.on("enterfullscreen", () => {
+                        if (fsTrack && savedScroll === null)
+                          savedScroll = fsTrack.scrollLeft;
+                        if (plyrWrapper) plyrWrapper.classList.add("svp-is-fs");
+                        fsPlayers.add(plyrItem);
+                        onPipStateChange();
+                      });
+                      plyrItem.on("exitfullscreen", () => {
+                        if (plyrWrapper)
+                          plyrWrapper.classList.remove("svp-is-fs");
+                        ignoreScrollUntil = Date.now() + 800;
+                        // Put the visitor back on the slide they went
+                        // fullscreen from — the re-snap may have moved it.
+                        const restore = () => {
+                          if (!fsTrack || savedScroll === null) return;
+                          const prevBehavior = fsTrack.style.scrollBehavior;
+                          fsTrack.style.scrollBehavior = "auto";
+                          fsTrack.scrollLeft = savedScroll;
+                          fsTrack.style.scrollBehavior = prevBehavior;
+                        };
+                        requestAnimationFrame(restore);
+                        setTimeout(() => {
+                          restore();
+                          savedScroll = null;
+                          fsPlayers.delete(plyrItem);
+                          onPipStateChange();
+                        }, 300);
+                      });
+                    }
+
                     try {
                       plyrItem.on("enterpictureinpicture", () =>
                         setPipState(true),
@@ -2374,7 +2758,7 @@ window.svpRefresh = function () {
               display: none;
               overflow: hidden;
               width: ${data?.styles?.dimension?.devices?.desktop ? data?.styles?.dimension?.devices?.desktop?.values?.[1] + data?.styles?.dimension?.devices?.desktop?.unit : data?.styles?.width || "100%"};
-              aspect-ratio: ${data?.styles?.videoRatio?.devices?.desktop?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.desktop?.values?.[1] || "16/9"};
+              aspect-ratio: ${svpRatio(data, "desktop")};
               position: relative;
               border-radius: ${data?.styles?.borderRadius?.devices?.desktop ? formatSpacingSize(style?.borderRadius, "desktop") : data?.style?.borderRadius || "0px"};
               ${data?.data?.passwordProtected?.enabled ? "min-height: 260px;" : ""}
@@ -2391,12 +2775,12 @@ window.svpRefresh = function () {
                 margin: ${data?.styles?.margin?.devices?.tablet ? formatSpacingSize(style?.margin, "tablet") : "20px"};
                 padding: ${data?.styles?.padding?.devices?.tablet ? formatSpacingSize(style?.padding, "tablet") : "20px"};
                 width: ${data?.styles?.dimension?.devices ? data?.styles?.dimension?.devices?.tablet?.values?.[1] + data?.styles?.dimension?.devices?.tablet?.unit : data?.styles?.width || "100%"};
-                aspect-ratio: ${data?.styles?.videoRatio?.devices?.tablet?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.tablet?.values?.[1] || "16/9"};
+                aspect-ratio: ${svpRatio(data, "tablet")};
               }
               #starVideoPlayer-${id}-${index} {
                 border-radius: ${style?.borderRadius?.devices?.desktop ? formatSpacingSize(style?.borderRadius, "tablet") : style?.borderRadius};
                 width: ${data?.styles?.dimension?.devices ? data?.styles?.dimension?.devices?.tablet?.values?.[1] + data?.styles?.dimension?.devices?.tablet?.unit : data?.styles?.width || "100%"};
-                aspect-ratio: ${data?.styles?.videoRatio?.devices?.tablet?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.tablet?.values?.[1] || "16/9"};
+                aspect-ratio: ${svpRatio(data, "tablet")};
               }
             }
             @media (max-width: 767px) {
@@ -2404,13 +2788,13 @@ window.svpRefresh = function () {
                 margin: ${data?.styles?.margin?.devices?.mobile ? formatSpacingSize(style?.margin, "mobile") : "0px"};
                 padding: ${data?.styles?.padding?.devices?.mobile ? formatSpacingSize(style?.padding, "mobile") : "0px"};
                 width: ${data?.styles?.dimension?.devices ? data?.styles?.dimension?.devices?.mobile?.values?.[1] + data?.styles?.dimension?.devices?.mobile?.unit : data?.styles?.width || "100%"};
-                aspect-ratio: ${data?.styles?.videoRatio?.devices?.mobile?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.mobile?.values?.[1] || "16/9"};
+                aspect-ratio: ${svpRatio(data, "mobile")};
               }
               #starVideoPlayer-${id}-${index} {
                 display: none;
                 border-radius: ${style?.borderRadius?.devices?.desktop ? formatSpacingSize(style?.borderRadius, "mobile") : style?.borderRadius};
                 width: ${data?.styles?.dimension?.devices ? data?.styles?.dimension?.devices?.mobile?.values?.[1] + data?.styles?.dimension?.devices?.mobile?.unit : data?.styles?.width || "100%"};
-                aspect-ratio: ${data?.styles?.videoRatio?.devices?.mobile?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.mobile?.values?.[1] || "16/9"};
+                aspect-ratio: ${svpRatio(data, "mobile")};
               }
             }
 
@@ -2470,7 +2854,7 @@ window.svpRefresh = function () {
 
 
             #starVideoPlayer-${id}-${index} .plyr__video-embed {
-              aspect-ratio: ${data?.styles?.videoRatio?.devices?.desktop?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.desktop?.values?.[1] || "16/9"} !important;
+              aspect-ratio: ${svpRatio(data, "desktop")} !important;
             }
 
             @media (min-width: 768px) and (max-width: 1024px) {
@@ -2481,7 +2865,7 @@ window.svpRefresh = function () {
                 width: ${data?.styles?.dimension?.devices ? data?.styles?.dimension?.devices?.tablet?.values?.[1] + data?.styles?.dimension?.devices?.tablet?.unit : data?.styles?.width || "100%"};
               }
               #starVideoPlayer-${id}-${index} .plyr__video-embed {
-              aspect-ratio: ${data?.styles?.videoRatio?.devices?.tablet?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.tablet?.values?.[1] || "16/9"} !important;
+              aspect-ratio: ${svpRatio(data, "tablet")} !important;
             }
             }
             @media (max-width: 767px) {
@@ -2492,7 +2876,7 @@ window.svpRefresh = function () {
                 width: ${data?.styles?.dimension?.devices ? data?.styles?.dimension?.devices?.mobile?.values?.[1] + data?.styles?.dimension?.devices?.mobile?.unit : data?.styles?.width || "100%"};
               }
               #starVideoPlayer-${id}-${index} .plyr__video-embed {
-              aspect-ratio: ${data?.styles?.videoRatio?.devices?.mobile?.values?.[0] + "/" + data?.styles?.videoRatio?.devices?.mobile?.values?.[1] || "16/9"} !important;
+              aspect-ratio: ${svpRatio(data, "mobile")} !important;
             }
             }
           </style>
