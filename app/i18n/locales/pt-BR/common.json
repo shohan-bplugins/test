@@ -1,7 +1,6 @@
 {
   "save": "Salvar",
   "saving": "Salvando…",
-  "saved": "Salvo",
   "cancel": "Cancelar",
   "close": "Fechar",
   "delete": "Excluir",
@@ -9,7 +8,6 @@
   "edit": "Editar",
   "back": "Voltar",
   "next": "Próximo",
-  "previous": "Anterior",
   "done": "Concluído",
   "continue": "Continuar",
   "confirm": "Confirmar",
@@ -21,20 +19,15 @@
   "learnMore": "Saiba mais",
   "upgrade": "Fazer upgrade",
   "search": "Pesquisar",
-  "preview": "Pré-visualização",
+  "preview": "Visualizar",
   "reset": "Redefinir",
   "yes": "Sim",
   "no": "Não",
   "on": "Ativado",
   "off": "Desativado",
-  "enabled": "Ativado",
-  "disabled": "Desativado",
   "optional": "Opcional",
   "somethingWentWrong": "Algo deu errado. Tente novamente.",
   "unsavedChanges": "Alterações não salvas",
   "discard": "Descartar",
-  "unlimited": "Ilimitado",
-  "pro": "Pro",
-  "new": "Novo",
-  "playerNotReady": "Adicione um vídeo e um pôster e salve este player antes de copiar o ID, o código de incorporação ou o iframe."
+  "unlimited": "Ilimitado"
 }
