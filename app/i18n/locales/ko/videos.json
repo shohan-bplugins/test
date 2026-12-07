@@ -76,5 +76,6 @@
   "errors.limitReached_other": "요금제 한도인 플레이어 {count}개에 도달했습니다. 더 만들려면 요금제를 업그레이드하세요.",
   "errors.fileTypeNotAllowed": "허용되지 않는 파일 형식입니다.",
   "errors.fileTooLarge": "파일이 너무 큽니다.",
-  "errors.invalidFileName": "파일 이름이 올바르지 않습니다."
+  "errors.invalidFileName": "파일 이름이 올바르지 않습니다.",
+  "errors.actionFailed": "문제가 발생했습니다. 다시 시도해 주세요."
 }

@@ -692,7 +692,10 @@ export const action = async ({ request }) => {
       pageInfoVideo,
     });
   } catch (error) {
+    // Full detail stays in the server log; the merchant gets a plain message
+    // (raw Prisma/GraphQL errors are unreadable and leak internals).
     console.error("Action Error:", error);
-    return json({ error: error.message }, { status: 500 });
+    return json({ error: t("errors.actionFailed") }, { status: 500 });
   }
 };
+

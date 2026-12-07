@@ -232,6 +232,13 @@ export default function Index() {
     if (actionData?.createVideo?.id) {
       setTitle("");
     }
+    // A failed create (limit reached, server error) returns here instead of
+    // redirecting. Without this the "Creating…" state stuck forever and the
+    // merchant saw nothing.
+    if (actionData?.error) {
+      setLoading(false);
+      showToast(actionData.error, { isError: true });
+    }
   }, [actionData]);
 
   const handleClose = () => {

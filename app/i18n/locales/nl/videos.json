@@ -76,5 +76,6 @@
   "errors.limitReached_other": "Je hebt de limiet van {count} players van je abonnement bereikt. Upgrade je abonnement om er meer te maken.",
   "errors.fileTypeNotAllowed": "Dit bestandstype is niet toegestaan.",
   "errors.fileTooLarge": "Dit bestand is te groot.",
-  "errors.invalidFileName": "Ongeldige bestandsnaam."
+  "errors.invalidFileName": "Ongeldige bestandsnaam.",
+  "errors.actionFailed": "Er is iets misgegaan. Probeer het opnieuw."
 }

@@ -76,5 +76,6 @@
   "errors.limitReached_other": "Hai raggiunto il limite di {count} player del tuo piano. Esegui l’upgrade del piano per crearne altri.",
   "errors.fileTypeNotAllowed": "Questo tipo di file non è consentito.",
   "errors.fileTooLarge": "Questo file è troppo grande.",
-  "errors.invalidFileName": "Nome file non valido."
+  "errors.invalidFileName": "Nome file non valido.",
+  "errors.actionFailed": "Si è verificato un errore. Riprova."
 }

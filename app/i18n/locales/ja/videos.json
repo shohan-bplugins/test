@@ -76,5 +76,6 @@
   "errors.limitReached_other": "プランの上限（{count}個のプレーヤー）に達しました。さらに作成するには、プランをアップグレードしてください。",
   "errors.fileTypeNotAllowed": "このファイル形式は使用できません。",
   "errors.fileTooLarge": "ファイルサイズが大きすぎます。",
-  "errors.invalidFileName": "ファイル名が無効です。"
+  "errors.invalidFileName": "ファイル名が無効です。",
+  "errors.actionFailed": "問題が発生しました。もう一度お試しください。"
 }

@@ -76,5 +76,6 @@
   "errors.limitReached_other": "Du hast das Limit deines Tarifs von {count} Playern erreicht. Führe ein Upgrade deines Tarifs durch, um weitere zu erstellen.",
   "errors.fileTypeNotAllowed": "Dieser Dateityp ist nicht zulässig.",
   "errors.fileTooLarge": "Diese Datei ist zu groß.",
-  "errors.invalidFileName": "Ungültiger Dateiname."
+  "errors.invalidFileName": "Ungültiger Dateiname.",
+  "errors.actionFailed": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
 }

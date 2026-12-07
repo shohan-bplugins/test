@@ -55,6 +55,11 @@ model Video {
   styles     Json?
   options    Json?
   data      Json?
+  // Storefront behaviour generation. Unset on players created before it
+  // existed: those keep their original storefront look (svpIsNewPlayer in
+  // extensions/star-video-player/assets/svp-player.js). New players get 2.
+  // Only ever set on create, so editing an old player never changes it.
+  playerVersion Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }

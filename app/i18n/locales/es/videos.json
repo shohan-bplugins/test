@@ -76,5 +76,6 @@
   "errors.limitReached_other": "Alcanzaste el límite de {count} reproductores de tu plan. Mejora tu plan para crear más.",
   "errors.fileTypeNotAllowed": "Este tipo de archivo no está permitido.",
   "errors.fileTooLarge": "Este archivo es demasiado grande.",
-  "errors.invalidFileName": "Nombre de archivo no válido."
+  "errors.invalidFileName": "Nombre de archivo no válido.",
+  "errors.actionFailed": "Algo salió mal. Inténtalo de nuevo."
 }

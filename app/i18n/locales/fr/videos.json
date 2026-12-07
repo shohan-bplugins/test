@@ -76,5 +76,6 @@
   "errors.limitReached_other": "Vous avez atteint la limite de {count} lecteurs de votre forfait. Passez à un forfait supérieur pour en créer davantage.",
   "errors.fileTypeNotAllowed": "Ce type de fichier n’est pas autorisé.",
   "errors.fileTooLarge": "Ce fichier est trop volumineux.",
-  "errors.invalidFileName": "Nom de fichier non valide."
+  "errors.invalidFileName": "Nom de fichier non valide.",
+  "errors.actionFailed": "Une erreur s'est produite. Veuillez réessayer."
 }

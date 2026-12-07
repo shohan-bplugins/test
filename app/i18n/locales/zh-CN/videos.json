@@ -76,5 +76,6 @@
   "errors.limitReached_other": "您已达到套餐的 {count} 个播放器上限。升级套餐即可创建更多。",
   "errors.fileTypeNotAllowed": "不允许使用此文件类型。",
   "errors.fileTooLarge": "此文件过大。",
-  "errors.invalidFileName": "文件名无效。"
+  "errors.invalidFileName": "文件名无效。",
+  "errors.actionFailed": "出了点问题，请重试。"
 }

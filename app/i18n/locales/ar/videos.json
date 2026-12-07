@@ -88,5 +88,6 @@
   "errors.limitReached_other": "لقد بلغت حد خطتك البالغ {count} مشغّل. قم بترقية خطتك لإنشاء المزيد.",
   "errors.fileTypeNotAllowed": "نوع الملف هذا غير مسموح به.",
   "errors.fileTooLarge": "هذا الملف كبير جدًا.",
-  "errors.invalidFileName": "اسم الملف غير صالح."
+  "errors.invalidFileName": "اسم الملف غير صالح.",
+  "errors.actionFailed": "حدث خطأ ما. يُرجى المحاولة مرة أخرى."
 }

@@ -76,5 +76,6 @@
   "errors.limitReached_other": "You've reached your plan's limit of {count} players. Upgrade your plan to create more.",
   "errors.fileTypeNotAllowed": "This file type is not allowed.",
   "errors.fileTooLarge": "This file is too large.",
-  "errors.invalidFileName": "Invalid file name."
+  "errors.invalidFileName": "Invalid file name.",
+  "errors.actionFailed": "Something went wrong. Please try again."
 }
