@@ -35,5 +35,8 @@
   "search.noResults": "No settings match “{query}”",
   "search.noResultsHint": "Try a different word, like “autoplay”, “loop” or “color”.",
   "search.clear": "Clear search",
-  "search.resultCount_one": "{count} matching section"
+  "search.resultCount_one": "{count} matching section",
+  "search.enterHint": "Enter to open the best match",
+  "search.partialCount": "No section has every word — {count} closest matches",
+  "search.partialCount_one": "No section has every word — {count} closest match"
 }

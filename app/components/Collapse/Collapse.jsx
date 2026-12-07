@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useCallback,
+  useDeferredValue,
   isValidElement,
 } from "react";
 import { useNavigate } from "@remix-run/react";
@@ -23,6 +24,14 @@ import {
   SearchIcon,
 } from "@shopify/polaris-icons";
 import { useT } from "../../i18n";
+import {
+  highlightRanges,
+  normalizeSearch,
+  pickVisible,
+  scoreSection,
+  searchTerms,
+  termHit,
+} from "../../utils/settingsSearch";
 import "./Collapse.css";
 
 export const AccordionContext = createContext(null);
@@ -30,12 +39,6 @@ export const AccordionContext = createContext(null);
 const SEARCH_INPUT_ID = "svp-settings-search";
 
 /* ------------------------------------------------------------------ search */
-
-const normalize = (s) =>
-  String(s ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "");
 
 // Props whose string values are user-visible text worth searching.
 const TEXT_PROPS = [
@@ -88,20 +91,72 @@ function collectText(node, out, depth = 0) {
   collectText(p.children, out, depth + 1);
 }
 
+// Every exact occurrence of every query word, marked.
 function Highlight({ text, query }) {
-  const q = query.trim();
-  if (!q) return text;
-  const idx = normalize(text).indexOf(normalize(q));
-  if (idx < 0) return text;
-  return (
-    <>
-      {text.slice(0, idx)}
-      <mark className="svp-collapse__mark">
-        {text.slice(idx, idx + q.length)}
-      </mark>
-      {text.slice(idx + q.length)}
-    </>
-  );
+  const ranges = highlightRanges(text, query);
+  if (!ranges.length) return text;
+  const parts = [];
+  let at = 0;
+  ranges.forEach(([a, b], i) => {
+    if (a > at) parts.push(text.slice(at, a));
+    parts.push(
+      <mark key={i} className="svp-collapse__mark">
+        {text.slice(a, b)}
+      </mark>,
+    );
+    at = b;
+  });
+  if (at < text.length) parts.push(text.slice(at));
+  return <>{parts}</>;
+}
+
+// Inside an opened section, find the visible text that best matches the
+// query (most words, labels before help text, then page order), mark it
+// briefly and scroll it into view.
+const HIT_CLASS = "svp-search-hit";
+const LABEL_SELECTOR = "label, legend, h2, h3, h4, .Polaris-Label";
+function revealHit(root, query) {
+  if (!root) return false;
+  const terms = searchTerms(query);
+  if (!terms.length) return false;
+  root
+    .querySelectorAll("." + HIT_CLASS)
+    .forEach((el) => el.classList.remove(HIT_CLASS));
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let best = null;
+  let bestScore = 0;
+  let node;
+  while ((node = walker.nextNode())) {
+    const text = normalizeSearch(node.nodeValue);
+    if (!text.trim()) continue;
+    let hits = 0;
+    let quality = 0;
+    for (const term of terms) {
+      const h = termHit(term, text);
+      if (h) {
+        hits++;
+        quality += h;
+      }
+    }
+    if (!hits) continue;
+    const parent = node.parentElement;
+    const isLabel = !!parent?.closest(LABEL_SELECTOR);
+    const el =
+      parent?.closest(LABEL_SELECTOR) ||
+      parent?.closest("p, span, button, div");
+    if (!el || !el.offsetParent) continue;
+    // Words found dominate, then label vs help text, then hit quality.
+    const score = hits * 10 + (isLabel ? 5 : 0) + quality;
+    if (score > bestScore) {
+      best = el;
+      bestScore = score;
+    }
+  }
+  if (!best) return false;
+  best.classList.add(HIT_CLASS);
+  best.scrollIntoView({ block: "center", behavior: "smooth" });
+  setTimeout(() => best.classList.remove(HIT_CLASS), 2400);
+  return true;
 }
 
 /* --------------------------------------------------------------- accordion */
@@ -114,17 +169,54 @@ export const Accordion = ({
   const t = useT("controls");
   const [openId, setOpenId] = useState(defaultOpenId);
   const [query, setQuery] = useState("");
-  // title -> { match, order } for every Collapse mounted inside.
+  // The input updates on every keystroke; the (heavier) filtering of every
+  // section follows a beat behind, so typing never stutters.
+  const deferredQuery = useDeferredValue(query);
+  // title -> { matched, tier, score } reported by every Collapse while
+  // searching; undefined once it unmounts.
   const [matches, setMatches] = useState({});
   const prevOpenRef = useRef(null);
+  const listRef = useRef(null);
+  // Set when Enter opens the best match: that section then scrolls to the
+  // matching control once its body has rendered.
+  const [revealFor, setRevealFor] = useState(null);
 
-  const reportMatch = useCallback((title, match) => {
-    setMatches((m) => (m[title] === match ? m : { ...m, [title]: match }));
+  const reportMatch = useCallback((title, report) => {
+    setMatches((m) => {
+      const old = m[title];
+      if (
+        old === report ||
+        (old &&
+          report &&
+          old.matched === report.matched &&
+          old.tier === report.tier &&
+          old.score === report.score)
+      )
+        return m;
+      return { ...m, [title]: report };
+    });
   }, []);
 
-  const searching = query.trim() !== "";
-  const matchTitles = Object.keys(matches).filter((k) => matches[k]);
+  const termCount = searchTerms(deferredQuery).length;
+  const searching = termCount > 0;
+  // Best first; ties keep page order.
+  const { titles: matchTitles, partial } = useMemo(
+    () => (searching ? pickVisible(matches, termCount) : { titles: [], partial: false }),
+    [searching, matches, termCount],
+  );
+  const visibleSet = useMemo(() => new Set(matchTitles), [matchTitles]);
+  const bestTitle = matchTitles[0];
   const noResults = searching && matchTitles.length === 0;
+
+  const openBest = () => {
+    if (!bestTitle) return;
+    setOpenId(bestTitle);
+    setRevealFor(bestTitle);
+  };
+  const clearReveal = useCallback(() => setRevealFor(null), []);
+  const focusFirstResult = () => {
+    listRef.current?.querySelector(".svp-collapse__header")?.focus();
+  };
 
   // Remember what was open before searching, restore it when cleared; while
   // searching, open the first match if the open one dropped out of results.
@@ -137,11 +229,11 @@ export const Accordion = ({
       return;
     }
     if (prevOpenRef.current === null) prevOpenRef.current = openId ?? "";
-    if (!openId || !matches[openId]) {
+    if (!openId || !visibleSet.has(openId)) {
       setOpenId(matchTitles.length === 1 ? matchTitles[0] : null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searching, query, matchTitles.join("|")]);
+  }, [searching, deferredQuery, matchTitles.join("|")]);
 
   // "/" focuses the search box, like most settings UIs.
   useEffect(() => {
@@ -169,7 +261,15 @@ export const Accordion = ({
 
   return (
     <AccordionContext.Provider
-      value={{ openId, setOpenId, query, reportMatch }}
+      value={{
+        openId,
+        setOpenId,
+        query: deferredQuery,
+        reportMatch,
+        visible: searching ? visibleSet : null,
+        revealFor,
+        clearReveal,
+      }}
     >
       <div className="svp-accordion">
         {searchable && (
@@ -177,6 +277,16 @@ export const Accordion = ({
             <div
               onKeyDown={(e) => {
                 if (e.key === "Escape") setQuery("");
+                // Enter: open the best match and jump to the setting.
+                else if (e.key === "Enter" && searching) {
+                  e.preventDefault();
+                  openBest();
+                }
+                // Down arrow: move into the results.
+                else if (e.key === "ArrowDown" && searching) {
+                  e.preventDefault();
+                  focusFirstResult();
+                }
               }}
             >
               <TextField
@@ -201,15 +311,25 @@ export const Accordion = ({
             </div>
             {searching && (
               <div className="svp-accordion__count" aria-live="polite">
-                {noResults
-                  ? null
-                  : t("search.resultCount", { count: matchTitles.length })}
+                {noResults ? null : (
+                  <>
+                    {partial
+                      ? t("search.partialCount", { count: matchTitles.length })
+                      : t("search.resultCount", { count: matchTitles.length })}
+                    <span className="svp-accordion__hintkeys" aria-hidden="true">
+                      {" · "}
+                      {t("search.enterHint")}
+                    </span>
+                  </>
+                )}
               </div>
             )}
           </div>
         )}
 
-        <div className="svp-accordion__list">{children}</div>
+        <div className="svp-accordion__list" ref={listRef}>
+          {children}
+        </div>
 
         {noResults && (
           <div className="svp-accordion__empty" aria-live="polite">
@@ -217,7 +337,7 @@ export const Accordion = ({
               <Icon source={SearchIcon} tone="subdued" />
             </span>
             <Text as="p" variant="bodyMd" fontWeight="semibold">
-              {t("search.noResults", { query: query.trim() })}
+              {t("search.noResults", { query: deferredQuery.trim() })}
             </Text>
             <Text as="p" variant="bodySm" tone="subdued">
               {t("search.noResultsHint")}
@@ -263,34 +383,30 @@ const Collapse = ({
   const tc = useT("common");
 
   const query = accordion?.query?.trim() || "";
-  const searching = query !== "";
+  const searching = searchTerms(query).length > 0;
 
   // Only walk the children while a search is running.
   const result = useMemo(() => {
-    if (!searching) return { match: true, hints: [], titleMatch: false };
-    const q = normalize(query);
-    const terms = q.split(/\s+/).filter(Boolean);
+    if (!searching)
+      return { match: true, matched: 0, tier: 0, score: 0, hints: [] };
     const out = { all: [], labels: [] };
     collectText(children, out);
-    const haystack = normalize(
-      [title, keywords, ...out.all].join(" \u0001 "),
-    );
-    const match = terms.every((term) => haystack.includes(term));
-    const titleMatch = normalize(title).includes(q);
-    const seen = new Set();
-    const hints = out.labels.filter((l) => {
-      const n = normalize(l);
-      if (seen.has(n) || !terms.every((term) => n.includes(term))) return false;
-      seen.add(n);
-      return true;
+    return scoreSection(query, {
+      title,
+      labels: out.labels,
+      text: [keywords, ...out.all],
     });
-    return { match, hints, titleMatch };
   }, [searching, query, children, title, keywords]);
 
   const reportMatch = accordion?.reportMatch;
   useEffect(() => {
-    reportMatch?.(title, result.match);
-  }, [reportMatch, title, result.match]);
+    reportMatch?.(
+      title,
+      searching
+        ? { matched: result.matched, tier: result.tier, score: result.score }
+        : undefined,
+    );
+  }, [reportMatch, title, searching, result.matched, result.tier, result.score]);
   useEffect(() => {
     return () =>
       reportMatch?.(title, undefined); // unmounted: drop from results
@@ -318,6 +434,21 @@ const Collapse = ({
     }
   }, [isOpen]);
 
+  // Opened by Enter in the search box: scroll to the matching control.
+  const revealFor = accordion?.revealFor;
+  const clearReveal = accordion?.clearReveal;
+  useEffect(() => {
+    if (!isOpen || revealFor !== title || !searching) return;
+    clearReveal?.();
+    // After the body has painted. Not cancelled on re-render: clearing
+    // revealFor re-renders straight away, and that must not stop the scroll.
+    requestAnimationFrame(() => {
+      const body = rootRef.current?.querySelector(".svp-collapse__body");
+      if (!revealHit(body, query))
+        rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }, [isOpen, revealFor, title, searching, query, clearReveal]);
+
   const handleToggle = () => {
     userOpenedRef.current = !isOpen;
     if (accordion) {
@@ -327,7 +458,14 @@ const Collapse = ({
     }
   };
 
-  if (!result.match) return null;
+  // Inside an Accordion the sections are compared with each other (closest
+  // matches when nothing has every word); standalone, all words must match.
+  const shown = !searching
+    ? true
+    : accordion?.visible
+      ? accordion.visible.has(title)
+      : result.match;
+  if (!shown) return null;
 
   const visibleHints = result.hints.slice(0, 3);
   const moreHints = result.hints.length - visibleHints.length;
@@ -353,6 +491,26 @@ const Collapse = ({
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             handleToggle();
+          } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            // Move between section headers; up from the first goes back to
+            // the search box.
+            const headers = Array.from(
+              e.currentTarget
+                .closest(".svp-accordion__list")
+                ?.querySelectorAll(".svp-collapse__header") || [],
+            );
+            const i = headers.indexOf(e.currentTarget);
+            const next = headers[i + (e.key === "ArrowDown" ? 1 : -1)];
+            if (next) {
+              e.preventDefault();
+              next.focus();
+            } else if (e.key === "ArrowUp") {
+              const input = document.getElementById(SEARCH_INPUT_ID);
+              if (input) {
+                e.preventDefault();
+                input.focus();
+              }
+            }
           }
         }}
       >
@@ -379,7 +537,7 @@ const Collapse = ({
 
         <span className="svp-collapse__titles">
           <span className="svp-collapse__title">
-            <Highlight text={title} query={result.titleMatch ? query : ""} />
+            <Highlight text={title} query={query} />
           </span>
           {searching && !isOpen && visibleHints.length > 0 && (
             <span className="svp-collapse__hints">

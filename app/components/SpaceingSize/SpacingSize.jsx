@@ -13,6 +13,7 @@ import {
 } from "@shopify/polaris";
 import { LinkIcon } from "@shopify/polaris-icons";
 import { useLocale, useT } from "../../i18n";
+import "./SpacingSize.css";
 
 /**
  * SpacingGroup — the padding/margin/dimension editor in the customizer.
@@ -99,6 +100,9 @@ const DeviceIcon = ({ device, isActive }) => {
 
 const SpacingGroup = ({
   type,
+  // The heading. Pass it from the page so the settings search (which reads
+  // props, not rendered output) can find this control; defaults by type.
+  label,
   values,
   unit,
   isLinked,
@@ -118,9 +122,9 @@ const SpacingGroup = ({
     <Box paddingBlockEnd="600">
       <BlockStack gap="300">
         <Text as="h3" variant="headingSm" tone="subdued">
-          {(TYPE_KEYS[type] ? t(TYPE_KEYS[type]) : type).toLocaleUpperCase(
-            locale,
-          )}
+          {(
+            label ?? (TYPE_KEYS[type] ? t(TYPE_KEYS[type]) : type)
+          ).toLocaleUpperCase(locale)}
         </Text>
 
         <InlineStack gap="300" blockAlign="center" align="space-between">
@@ -161,11 +165,12 @@ const SpacingGroup = ({
         {/* One grid rather than a flex row wrapping a grid: the link button is
             just a trailing auto-width column, and alignItems="end" replaces the
             2px nudge that used to bottom-align it against the fields. */}
+        <div className="svp-spacing-fields">
         <InlineGrid
           columns={
             showLink
-              ? `repeat(${labels.length}, 1fr) auto`
-              : `repeat(${labels.length}, 1fr)`
+              ? `repeat(${labels.length}, minmax(0, 1fr)) auto`
+              : `repeat(${labels.length}, minmax(0, 1fr))`
           }
           gap="200"
           alignItems="end"
@@ -188,17 +193,19 @@ const SpacingGroup = ({
           ))}
 
           {showLink && (
-            <Button
-              icon={<Icon source={LinkIcon} />}
-              pressed={isLinked}
-              accessibilityLabel={
-                isLinked ? t("spacing.unlink") : t("spacing.link")
-              }
+            <button
+              type="button"
+              className={`svp-spacing-link${isLinked ? " is-linked" : ""}`}
+              aria-pressed={isLinked}
+              aria-label={isLinked ? t("spacing.unlink") : t("spacing.link")}
+              title={isLinked ? t("spacing.unlink") : t("spacing.link")}
               onClick={onLinkToggle}
-              variant="tertiary"
-            />
+            >
+              <Icon source={LinkIcon} />
+            </button>
           )}
         </InlineGrid>
+        </div>
       </BlockStack>
     </Box>
   );

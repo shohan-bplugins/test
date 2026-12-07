@@ -46,6 +46,7 @@ if (request.method === "OPTIONS") {
         styles: true,
         options: true,
         data: true,
+        playerVersion: true,
       },
     });
 

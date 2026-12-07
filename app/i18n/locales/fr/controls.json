@@ -35,5 +35,8 @@
   "search.noResults": "Aucun paramètre ne correspond à « {query} »",
   "search.noResultsHint": "Essayez un autre mot, comme « lecture auto », « boucle » ou « couleur ».",
   "search.clear": "Effacer la recherche",
-  "search.resultCount_one": "{count} section correspondante"
+  "search.resultCount_one": "{count} section correspondante",
+  "search.enterHint": "Entrée pour ouvrir le meilleur résultat",
+  "search.partialCount": "Aucune section ne contient tous les mots — {count} résultats les plus proches",
+  "search.partialCount_one": "Aucune section ne contient tous les mots — {count} résultat le plus proche"
 }

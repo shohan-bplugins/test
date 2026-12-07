@@ -35,5 +35,8 @@
   "search.noResults": "Nenhuma configuração corresponde a “{query}”",
   "search.noResultsHint": "Tente outra palavra, como “reprodução automática”, “repetir” ou “cor”.",
   "search.clear": "Limpar pesquisa",
-  "search.resultCount_one": "{count} seção correspondente"
+  "search.resultCount_one": "{count} seção correspondente",
+  "search.enterHint": "Enter para abrir o melhor resultado",
+  "search.partialCount": "Nenhuma seção tem todas as palavras — {count} resultados mais próximos",
+  "search.partialCount_one": "Nenhuma seção tem todas as palavras — {count} resultado mais próximo"
 }

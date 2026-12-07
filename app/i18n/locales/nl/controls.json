@@ -35,5 +35,8 @@
   "search.noResults": "Geen instellingen gevonden voor ‘{query}’",
   "search.noResultsHint": "Probeer een ander woord, zoals ‘autoplay’, ‘herhalen’ of ‘kleur’.",
   "search.clear": "Zoekopdracht wissen",
-  "search.resultCount_one": "{count} overeenkomende sectie"
+  "search.resultCount_one": "{count} overeenkomende sectie",
+  "search.enterHint": "Enter om de beste match te openen",
+  "search.partialCount": "Geen sectie bevat alle woorden — {count} dichtstbijzijnde resultaten",
+  "search.partialCount_one": "Geen sectie bevat alle woorden — {count} dichtstbijzijnd resultaat"
 }

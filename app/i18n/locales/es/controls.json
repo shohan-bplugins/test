@@ -35,5 +35,8 @@
   "search.noResults": "Ningún ajuste coincide con “{query}”",
   "search.noResultsHint": "Prueba con otra palabra, como “reproducción automática”, “bucle” o “color”.",
   "search.clear": "Borrar búsqueda",
-  "search.resultCount_one": "{count} sección coincidente"
+  "search.resultCount_one": "{count} sección coincidente",
+  "search.enterHint": "Intro para abrir el mejor resultado",
+  "search.partialCount": "Ninguna sección contiene todas las palabras: {count} coincidencias más cercanas",
+  "search.partialCount_one": "Ninguna sección contiene todas las palabras: {count} coincidencia más cercana"
 }

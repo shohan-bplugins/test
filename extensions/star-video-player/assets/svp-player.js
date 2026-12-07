@@ -617,6 +617,17 @@ window.__svpKeepCaptionChoice = function (player) {
 // sep "/" gives CSS (16/9); sep ":" gives Plyr's `ratio` option (16:9), which
 // needs whole numbers — Plyr reduces it with a gcd that never terminates
 // cleanly on decimals — so 2.35:1 becomes 235:100.
+// Players created before this release have no `playerVersion`. They keep the
+// storefront behaviour and look they had when they went live: the newer
+// defaults (tap-to-pause, a 16:9 fallback ratio, ratio-pinned grid tiles,
+// container-hidden controls, the restyled arrows/dots) only apply to players
+// created with playerVersion >= 2 (app/routes/pages/index/action.jsx), or —
+// for arrows/dots — once the merchant changes a nav option themselves.
+var SVP_PLAYER_VERSION = 2;
+function svpIsNewPlayer(rec) {
+  return !!rec && Number(rec.playerVersion) >= SVP_PLAYER_VERSION;
+}
+
 function svpRatio(data, device, sep) {
   var devices =
     data && data.styles && data.styles.videoRatio
@@ -627,6 +638,9 @@ function svpRatio(data, device, sep) {
   var h = vals ? parseFloat(vals[1]) : NaN;
   if (!(w > 0 && h > 0)) {
     if (device !== "desktop") return svpRatio(data, "desktop", sep);
+    // Old player with no saved ratio: no ratio at all (the browser drops the
+    // empty rule), so the video keeps its own shape, exactly as before.
+    if (!svpIsNewPlayer(data)) return "";
     w = 16;
     h = 9;
   }
@@ -855,8 +869,10 @@ var SVP_LARGE_PAUSE_CSS =
   // button), exactly as with the "hide YouTube/Vimeo controls" option.
   // Only when Plyr runs its full custom UI (.plyr--full-ui), so a player that
   // falls back to the provider's own controls still gets its clicks.
-  ".plyr--full-ui.plyr--youtube .plyr__video-embed iframe," +
-  ".plyr--full-ui.plyr--vimeo .plyr__video-embed iframe{pointer-events:none!important}" +
+  // Scoped to .svp-tap-pause (set in __svpTapToPause) so an old player on the
+  // same page keeps a clickable YouTube/Vimeo frame.
+  ".svp-tap-pause.plyr--full-ui.plyr--youtube .plyr__video-embed iframe," +
+  ".svp-tap-pause.plyr--full-ui.plyr--vimeo .plyr__video-embed iframe{pointer-events:none!important}" +
   // YouTube flashes its own play/pause icon (its "bezel") in the centre of
   // the video for about a second every time playback starts or pauses. It's
   // drawn inside YouTube's cross-origin iframe, so no page CSS or JS can
@@ -942,6 +958,7 @@ window.__svpTapToPause = function (player) {
       addPauseIcon();
       var container = player.elements && player.elements.container;
       var wrapper = player.elements && player.elements.wrapper;
+      if (container) container.classList.add("svp-tap-pause");
       if (!container || !wrapper || container.__svpTapBound) return;
       container.__svpTapBound = true;
 
@@ -972,10 +989,12 @@ window.__svpTapToPause = function (player) {
   } catch (e) {}
 };
 
-window.__svpSyncFullscreenPip = function (player) {
+window.__svpSyncFullscreenPip = function (player, tapToPause) {
   try {
     if (!player) return;
-    if (window.__svpTapToPause) window.__svpTapToPause(player);
+    // Tap-to-pause and the large pause button: new players only
+    // (svpIsNewPlayer). Old players keep Plyr's own click-to-pause.
+    if (tapToPause && window.__svpTapToPause) window.__svpTapToPause(player);
     if (window.__svpFixFallbackFullscreen)
       window.__svpFixFallbackFullscreen(player);
     player.on("enterfullscreen", function () {
@@ -1456,6 +1475,25 @@ function svpNavCss(R, n, brand) {
   }
   return c;
 }
+// The arrows and dots exactly as they looked before gridSettings.nav existed,
+// for old players whose nav settings are all defaults (see legacyNav).
+// Appended after svpNavCss, same selectors, so these win.
+var SVP_NAV_LEGACY_PREV =
+  '<svg width="14" height="14" viewBox="0 0 20 20" fill="#202223" aria-hidden="true"><path d="M12.707 15.707a1 1 0 01-1.414 0L6.586 11a1.5 1.5 0 010-2.121l4.707-4.586a1 1 0 011.414 1.414L8.414 10l4.293 4.293a1 1 0 010 1.414z"/></svg>';
+var SVP_NAV_LEGACY_NEXT =
+  '<svg width="14" height="14" viewBox="0 0 20 20" fill="#202223" aria-hidden="true"><path d="M7.293 4.293a1 1 0 011.414 0L13.414 9a1.5 1.5 0 010 2.121l-4.707 4.586a1 1 0 01-1.414-1.414L11.586 10 7.293 5.707a1 1 0 010-1.414z"/></svg>';
+function svpNavLegacyCss(R, brand) {
+  var active = svpCssValue(brand || "") || "#202223";
+  var c = "";
+  c += R + " .svp-nav-arrow{top:44.5%;border:1px solid #dfe3e8;box-shadow:0 1px 4px rgba(0,0,0,0.12);transition:none}";
+  c += R + " .svp-nav-arrow:hover{filter:none}";
+  c += R + " .svp-nav-arrow svg{width:14px;height:14px;fill:#202223;stroke:none}";
+  c += R + " .svp-nav-dots{min-height:0;margin:6px auto 14px auto;padding:0}";
+  c += R + " .svp-nav-dot{width:10px;height:10px;min-width:10px;min-height:10px;border-radius:50%;background:#dfe3e8;transition:transform .3s ease,background .3s ease}";
+  c += R + " .svp-nav-dot.active{background:" + active + ";transform:scale(1.2)}";
+  return c;
+}
+
 // Mark the active dot (and, for the progress bar, the ones before it) and
 // write the "2 / 5" count.
 function svpNavMark(dotsEl, active) {
@@ -1827,6 +1865,12 @@ function svpFullBleed(el) {
     el.style.setProperty("box-sizing", "border-box", "important");
     el.style.setProperty("width", vw + "px", "important");
     el.style.setProperty("max-width", "none", "important");
+    // The wrapper is a flex item (#audioPlayerContainer is display:flex), and
+    // flex items shrink by default: without this the page width set above was
+    // squeezed back to the theme's content column (e.g. 1440px), then shifted
+    // to the left edge — leaving an empty strip on the right.
+    el.style.setProperty("flex", "0 0 auto", "important");
+    el.style.setProperty("min-width", "0px", "important");
     el.style.setProperty("margin-left", "0px", "important");
     el.style.setProperty("margin-right", "0px", "important");
     el.style.position = "relative";
@@ -7530,6 +7574,11 @@ function svpBannerPrepareInline(data) {
 function svpFillWidth(node) {
   if (!node || node === document.body || node === document.documentElement)
     return;
+  // Fill the container, as always. Measured AFTER width:100% so auto margins
+  // (which collapse to 0 at full width) don't count — only real side margins,
+  // or content-box padding/borders, which would push the element wider than
+  // its container (sideways scroll on phones), are taken back off.
+  node.style.width = "100%";
   try {
     var cs = getComputedStyle(node);
     var px = function (v) {
@@ -7544,9 +7593,9 @@ function svpFillWidth(node) {
           px(cs.paddingRight) +
           px(cs.borderLeftWidth) +
           px(cs.borderRightWidth));
-    if (extra > 0.5) return;
+    if (extra > 0.5)
+      node.style.width = "calc(100% - " + Math.ceil(extra) + "px)";
   } catch (e) {}
-  node.style.width = "100%";
 }
 
 window.svpRefresh = function () {
@@ -7958,6 +8007,17 @@ window.svpRefresh = function () {
                   !marquee;
                 // Arrows and dots of a carousel / slider (svpNavConfig).
                 const navCfg = svpNavConfig(gridSettings?.nav);
+                // Old players keep the tile sizing and arrows/dots they went
+                // live with — until the merchant picks a non-standard layout
+                // or changes a nav option (both need the new CSS).
+                const svpNewPlayer = svpIsNewPlayer(data);
+                const legacyTiles =
+                  !svpNewPlayer &&
+                  gridLayout === "standard" &&
+                  carouselStyle === "standard";
+                const legacyNav =
+                  !svpNewPlayer &&
+                  JSON.stringify(navCfg) === JSON.stringify(svpNavConfig({}));
                 // Auto scroll moves by itself: no page-at-a-time autoplay.
                 const autoplay = (gridSettings?.autoplay || false) && !marquee;
                 const autopSpeed = (gridSettings?.autoplaySpeed || 3) * 1000;
@@ -8023,9 +8083,19 @@ window.svpRefresh = function () {
             .multi-player-track-${id}.slider-view > .multi-player-item-${id} { flex: 0 0 100%; }
             
             /* Arrows and dots: gridSettings.nav (svpNavCss). Auto scroll has none. */
-            ${viewMode === "carousel" || viewMode === "slider" ? svpNavCss(".multi-player-wrapper-" + id, navCfg, style?.brandColor) : ""}
+            ${viewMode === "carousel" || viewMode === "slider" ? svpNavCss(".multi-player-wrapper-" + id, navCfg, style?.brandColor) + (legacyNav ? svpNavLegacyCss(".multi-player-wrapper-" + id, style?.brandColor) : "") : ""}
             ${marquee ? `.multi-player-wrapper-${id} .svp-nav-arrow,.multi-player-wrapper-${id} .svp-nav-dots{display:none!important}` : ""}
             
+            ${legacyTiles ? `
+            .multi-item-plyr-wrap-${id} {
+               --plyr-color-main: ${style?.brandColor} !important;
+               border-radius: ${data?.styles?.borderRadius?.devices?.desktop ? formatSpacingSize(style?.borderRadius, "desktop") : style?.borderRadius || "0px"};
+               overflow: hidden; width: 100%;
+               aspect-ratio: ${svpRatio(data, "desktop")};
+               height: 100%; box-sizing: border-box;
+            }
+            .multi-item-plyr-wrap-${id} > .plyr { height: 100%; border-radius: inherit; }
+            ` : `
             /* Flex/grid items stretch to the tallest sibling by default, and the
                tile's old height:100% then resolved against that stretched
                height — which overrides aspect-ratio, so tiles came out in mixed
@@ -8089,6 +8159,7 @@ window.svpRefresh = function () {
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume { display: none !important; }
             }
             .multi-item-plyr-wrap-${id} .plyr__controls .plyr__control { flex-shrink: 0; }
+            `}
             ${svpGridLayoutCss(id, gridLayout, gap, columnsDesktop, columnsTablet, columnsMobile)}
             ${viewMode === "carousel" && carouselStyle !== "standard" ? svpCarouselCss(id, carouselStyle, gap, columnsDesktop, columnsTablet, columnsMobile) : ""}
             `;
@@ -8134,8 +8205,8 @@ window.svpRefresh = function () {
                    ${
                      viewMode === "carousel" || viewMode === "slider"
                        ? `
-                       <button id="multi-prev-${id}-${index}" class="nav-arrow-${id} prev svp-nav-arrow svp-nav-prev" type="button" aria-label="${svpEsc(svpT("previous"))}">${svpNavIcon(navCfg.arrowIcon, -1)}</button>
-                       <button id="multi-next-${id}-${index}" class="nav-arrow-${id} next svp-nav-arrow svp-nav-next" type="button" aria-label="${svpEsc(svpT("next"))}">${svpNavIcon(navCfg.arrowIcon, 1)}</button>
+                       <button id="multi-prev-${id}-${index}" class="nav-arrow-${id} prev svp-nav-arrow svp-nav-prev" type="button" aria-label="${svpEsc(svpT("previous"))}">${legacyNav ? SVP_NAV_LEGACY_PREV : svpNavIcon(navCfg.arrowIcon, -1)}</button>
+                       <button id="multi-next-${id}-${index}" class="nav-arrow-${id} next svp-nav-arrow svp-nav-next" type="button" aria-label="${svpEsc(svpT("next"))}">${legacyNav ? SVP_NAV_LEGACY_NEXT : svpNavIcon(navCfg.arrowIcon, 1)}</button>
                        <div id="multi-dots-container-${id}-${index}" class="multi-dots-${id} svp-nav-dots">
                           ${dotsHtml}
                        </div>
@@ -8519,15 +8590,18 @@ window.svpRefresh = function () {
                       options.fullscreen = window.svpFullscreenConfig(true);
                     // Size the player to the merchant's ratio, not the source's
                     // (Vimeo otherwise reports e.g. 9:16 and the tile breaks).
-                    options.ratio = svpRatio(
-                      data,
-                      window.innerWidth >= 1024
-                        ? "desktop"
-                        : window.innerWidth >= 768
-                          ? "tablet"
-                          : "mobile",
-                      ":",
-                    );
+                    // Old players never had a Plyr ratio on grid items.
+                    if (svpIsNewPlayer(data)) {
+                      options.ratio = svpRatio(
+                        data,
+                        window.innerWidth >= 1024
+                          ? "desktop"
+                          : window.innerWidth >= 768
+                            ? "tablet"
+                            : "mobile",
+                        ":",
+                      );
+                    }
 
                     let plyrItem = svpTagPlayer(
                       new Plyr(`#player-${id}-${index}-${mIdx}`, options),
@@ -8657,10 +8731,15 @@ window.svpRefresh = function () {
                           if (window.innerWidth >= 768) return columnsTablet;
                           return columnsMobile;
                         };
+                        // Old players: the view mode exactly as it was read
+                        // before (only data.gridSettings, no "grid" default).
+                        const overlayView = svpIsNewPlayer(data)
+                          ? viewMode
+                          : data?.data?.gridSettings?.viewMode;
                         let isSmallOverlay =
-                          getColsActive() > 1 && viewMode === "carousel";
+                          getColsActive() > 1 && overlayView === "carousel";
                         if (
-                          (viewMode === "grid" &&
+                          (overlayView === "grid" &&
                             getColsActive() > 1) ||
                           window.innerWidth < 768
                         ) {
@@ -8726,7 +8805,10 @@ window.svpRefresh = function () {
                     if (window.__svpRegisterWatch)
                       window.__svpRegisterWatch(id, plyrItem, __svpItemKey);
                     if (window.__svpSyncFullscreenPip)
-                      window.__svpSyncFullscreenPip(plyrItem);
+                      window.__svpSyncFullscreenPip(
+                        plyrItem,
+                        svpIsNewPlayer(data),
+                      );
                     // Shoppable: this item's product tags.
                     svpShopAttach(plyrItem, data, String(mItem?._id || ""));
                     // Videos that play by themselves get corner controls.
@@ -9319,7 +9401,7 @@ window.svpRefresh = function () {
               if (window.__svpRegisterWatch && !svpIsLocked)
                 window.__svpRegisterWatch(id, player);
               if (window.__svpSyncFullscreenPip)
-                window.__svpSyncFullscreenPip(player);
+                window.__svpSyncFullscreenPip(player, svpIsNewPlayer(data));
               if (window.__svpKeepCaptionChoice)
                 window.__svpKeepCaptionChoice(player);
               // Shoppable: product tags over the video (after the unlock for
@@ -9586,7 +9668,10 @@ window.svpRefresh = function () {
                               window.__svpRegisterWatch(id, newPlayer);
                             svpShopAttach(newPlayer, svpOuterRecord, svpShopItem);
                             if (window.__svpSyncFullscreenPip)
-                              window.__svpSyncFullscreenPip(newPlayer);
+                              window.__svpSyncFullscreenPip(
+                                newPlayer,
+                                svpIsNewPlayer(svpOuterRecord),
+                              );
                             if (window.__svpKeepCaptionChoice)
                               window.__svpKeepCaptionChoice(newPlayer);
                             newPlayer.on("ready", () => {

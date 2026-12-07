@@ -289,8 +289,10 @@ export async function action({ request }) {
       });
     }
 
+    // Shoppable events get their own per-IP budget so a busy shopper's
+    // add-to-cart / click beacons can never crowd out play tracking.
     const ipLimit = hit(
-      `track:${getClientIp(request) || "unknown"}:${video.shop}`,
+      `${body.event !== undefined ? "track-evt" : "track"}:${getClientIp(request) || "unknown"}:${video.shop}`,
       PER_IP_SHOP,
     );
     if (!ipLimit.ok) return tooManyRequests(ipLimit.retryAfter);

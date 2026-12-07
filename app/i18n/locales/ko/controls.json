@@ -34,5 +34,9 @@
   "search.resultCount": "일치하는 섹션 {count}개",
   "search.noResults": "“{query}”와 일치하는 설정이 없습니다",
   "search.noResultsHint": "“자동 재생”, “반복”, “색상” 등 다른 단어로 시도해 보세요.",
-  "search.clear": "검색 지우기"
+  "search.clear": "검색 지우기",
+  "search.resultCount_one": "일치하는 섹션 {count}개",
+  "search.enterHint": "Enter 키로 가장 일치하는 항목 열기",
+  "search.partialCount": "모든 단어가 포함된 섹션이 없습니다 — 가장 가까운 결과 {count}개",
+  "search.partialCount_one": "모든 단어가 포함된 섹션이 없습니다 — 가장 가까운 결과 {count}개"
 }

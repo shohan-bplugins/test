@@ -21,7 +21,7 @@ import {
   validateUpload,
 } from "../utils/sanitize";
 import { requestReviewAfterTask } from "../utils/reviewPrompt.client";
-import { useT, useLocale } from "../i18n";
+import { useT, useLocale, useSearchText } from "../i18n";
 import AppTitleBar from "../components/AppTitleBar/AppTitleBar";
 import { getServerT } from "../i18n/i18n.server";
 import { fetchShopLocales } from "../utils/shopLocales.server";
@@ -1359,7 +1359,17 @@ export const action = async ({ request }) => {
 
 const Customize = () => {
   const t = useT("customize");
+  // Settings search keywords for sections drawn by custom components: the
+  // search only sees labels passed as props, so feed it their own strings.
+  const searchWords = {
+    videoItems: useSearchText("multiVideo", ["item."]),
+    gridLayout: useSearchText("multiVideo", ["grid."]),
+    popup: useSearchText("customize", ["popup."]),
+    banner: useSearchText("customize", ["banner."]),
+    shoppable: useSearchText("customize", ["shoppable."]),
+  };
   const tc = useT("common");
+  const tctl = useT("controls");
   const locale = useLocale();
   const nav = useNavigation();
 
@@ -3963,7 +3973,7 @@ const Customize = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player, captionTrackKey, isPremium, isEmbeddedProvider]);
 
-  // Whether the *saved* player has its video and poster (see isPlayerReady).
+  // Whether the *saved* player has a video (see isPlayerReady).
   // Copying the ID / embed code is blocked until it does — the storefront
   // renders what's stored, not the unsaved edits on this page.
   const [savedReady, setSavedReady] = useState(() =>
@@ -4032,15 +4042,14 @@ const Customize = () => {
     if (isBlank(title)) issues.push(t("toast.missingTitle"));
 
     if (isMultiplePlayer) {
-      // A grid player needs at least one item, and every item needs a video —
-      // an item without one renders as an empty tile on the storefront.
+      // A grid player needs at least one item with a video. Items without a
+      // video are dropped on save (below) rather than blocking it: older grids
+      // can hold an empty default item, and refusing to save them would lock
+      // existing merchants out of editing players that already work.
       const items = Array.isArray(multiItems) ? multiItems : [];
-      if (!items.length) issues.push(t("toast.noVideoItems"));
-      items.forEach((item, i) => {
-        if (isBlank(item?.video)) {
-          issues.push(t("toast.itemMissingVideo", { index: i + 1 }));
-        }
-      });
+      if (!items.some((item) => !isBlank(item?.video))) {
+        issues.push(t("toast.noVideoItems"));
+      }
     } else {
       // Video and poster are both required on a single-video player.
       if (isBlank(url)) issues.push(t("toast.missingVideo"));
@@ -4091,7 +4100,11 @@ const Customize = () => {
 
       // Include multi-video data
       if (isMultiplePlayer) {
-        saveData.multiItems = JSON.stringify(multiItems);
+        saveData.multiItems = JSON.stringify(
+          (Array.isArray(multiItems) ? multiItems : []).filter(
+            (item) => !isBlank(item?.video),
+          ),
+        );
         saveData.gridSettings = JSON.stringify(gridSettings);
       }
 
@@ -4383,6 +4396,7 @@ const Customize = () => {
               {isMultiplePlayer && (
                 <Collapse
                   title={t("section.videoItems")}
+                  keywords={searchWords.videoItems}
                   height={600}
                   defaultOpen={true}
                   leftIcon={<Icon source={ListBulletedIcon} />}
@@ -4556,6 +4570,7 @@ const Customize = () => {
               {isMultiplePlayer && (
                 <Collapse
                   title={t("section.gridLayout")}
+                  keywords={searchWords.gridLayout}
                   height={600}
                   leftIcon={<Icon source={LayoutBlockIcon} />}
                 >
@@ -4914,6 +4929,7 @@ const Customize = () => {
 
               <Collapse
                 title={t("section.popup")}
+                keywords={searchWords.popup}
                 pro={!isPremium}
                 leftIcon={<Icon source={PlayCircleIcon} />}
                 activeOption={popup.mode !== "inline" && !storiesView}
@@ -4937,6 +4953,7 @@ const Customize = () => {
               {!isMultiplePlayer && (
                 <Collapse
                   title={t("section.banner")}
+                  keywords={searchWords.banner}
                   pro={!isPremium}
                   leftIcon={<Icon source={ImageIcon} />}
                   activeOption={banner.enabled}
@@ -4952,6 +4969,7 @@ const Customize = () => {
 
               <Collapse
                 title={t("section.shoppable")}
+                keywords={searchWords.shoppable}
                 pro={!isPremium}
                 leftIcon={<Icon source={CartIcon} />}
                 activeOption={shoppable.enabled && shoppable.tags.length > 0}
@@ -5470,6 +5488,7 @@ const Customize = () => {
               >
                 <SpacingGroup
                   type="PADDING"
+                  label={tctl("spacing.padding")}
                   values={currentPaddingData.values}
                   unit={currentPaddingData.unit} // <-- Unit is now device-specific
                   isLinked={currentPaddingData.isLinked}
@@ -5483,6 +5502,7 @@ const Customize = () => {
                 {/* MARGIN GROUP: Passes active device's data */}
                 <SpacingGroup
                   type="MARGIN"
+                  label={tctl("spacing.margin")}
                   values={currentMarginData.values}
                   unit={currentMarginData.unit} // <-- Unit is now device-specific
                   isLinked={currentMarginData.isLinked}
@@ -5494,6 +5514,7 @@ const Customize = () => {
                 />
                 <SpacingGroup
                   type="Round Corner"
+                  label={tctl("spacing.roundCorner")}
                   values={currentRoundData.values}
                   unit={currentRoundData.unit} // <-- Unit is now device-specific
                   isLinked={currentRoundData.isLinked}
@@ -5509,6 +5530,7 @@ const Customize = () => {
                 {/* DIMENSIONS GROUP: Passes active device's data */}
                 <SpacingGroup
                   type="DIMENSIONS"
+                  label={tctl("spacing.dimensions")}
                   values={currentDimensionsData.values}
                   unit={currentDimensionsData.unit} // <-- Unit is now device-specific
                   isLinked={currentDimensionsData.isLinked}
@@ -5522,6 +5544,7 @@ const Customize = () => {
                 />
                 <SpacingGroup
                   type="VIDEO_RATIO"
+                  label={tctl("spacing.videoRatio")}
                   values={currentRatioData.values}
                   unit={currentRatioData.unit} // <-- Unit is now device-specific
                   isLinked={currentRatioData.isLinked}

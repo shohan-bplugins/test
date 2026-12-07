@@ -342,3 +342,37 @@
     animation: none;
   }
 }
+
+/* Search: keyboard hint next to the result count (hidden on touch screens,
+   where there is no Enter key to press). */
+.svp-accordion__hintkeys {
+  color: var(--p-color-text-disabled, #8a8a8a);
+}
+@media (hover: none) {
+  .svp-accordion__hintkeys {
+    display: none;
+  }
+}
+
+/* Search: the matching control inside a section opened with Enter. */
+.svp-search-hit {
+  border-radius: 4px;
+  animation: svp-search-hit 2.4s ease-out;
+}
+@keyframes svp-search-hit {
+  0%,
+  40% {
+    background: #fff1a8;
+    box-shadow: 0 0 0 4px #fff1a8;
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .svp-search-hit {
+    animation: none;
+    background: #fff1a8;
+  }
+}

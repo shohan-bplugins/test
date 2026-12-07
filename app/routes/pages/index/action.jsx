@@ -348,6 +348,9 @@ export const action = async ({ request }) => {
             controls: parsedControls,
             options: parsedOptions,
             styles: parsedStyles,
+            // New players get the current storefront behaviour; players
+            // created before this field existed keep their original one.
+            playerVersion: 2,
             data: dataPayload,
           },
         });

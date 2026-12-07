@@ -129,3 +129,35 @@ export function useT(ns) {
   const { locale, messages } = useContext(I18nContext);
   return useMemo(() => makeT(locale, messages, ns), [locale, messages, ns]);
 }
+
+/**
+ * Every string under the given key prefixes of one namespace, as one block of
+ * search text: the current language AND English (so "lightbox" still finds
+ * the popup settings in German). Placeholders ({count}) and rich-text tags
+ * (<b>) are stripped. Used as `keywords` for the customize page's settings
+ * search, so sections built from custom components — whose labels the search
+ * can't see in the element tree — are still found by their own words.
+ *
+ *   const popupWords = useSearchText("customize", ["popup."]);
+ */
+export function useSearchText(ns, prefixes) {
+  const { messages } = useContext(I18nContext);
+  const key = prefixes.join("|");
+  return useMemo(() => {
+    const out = new Set();
+    for (const catalog of [messages?.[ns], EN[ns]]) {
+      if (!catalog) continue;
+      for (const [k, v] of Object.entries(catalog)) {
+        if (typeof v !== "string") continue;
+        if (!prefixes.some((p) => k.startsWith(p))) continue;
+        const clean = v
+          .replace(/\{[^}]*\}/g, " ")
+          .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+          .trim();
+        if (clean) out.add(clean);
+      }
+    }
+    return [...out].join(" \u0001 ");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, ns, key]);
+}

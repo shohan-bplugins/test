@@ -35,5 +35,8 @@
   "search.noResults": "لا توجد إعدادات تطابق “{query}”",
   "search.noResultsHint": "جرّب كلمة أخرى، مثل “تشغيل تلقائي” أو “تكرار” أو “لون”.",
   "search.clear": "مسح البحث",
-  "search.resultCount_one": "قسم واحد مطابق"
+  "search.resultCount_one": "قسم واحد مطابق",
+  "search.enterHint": "اضغط Enter لفتح أفضل نتيجة",
+  "search.partialCount": "لا يوجد قسم يحتوي على كل الكلمات — {count} أقرب نتائج",
+  "search.partialCount_one": "لا يوجد قسم يحتوي على كل الكلمات — {count} أقرب نتيجة"
 }

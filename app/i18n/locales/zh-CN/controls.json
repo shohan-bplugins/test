@@ -34,5 +34,9 @@
   "search.resultCount": "{count} 个匹配的分区",
   "search.noResults": "没有与“{query}”匹配的设置",
   "search.noResultsHint": "试试其他词，例如“自动播放”“循环”或“颜色”。",
-  "search.clear": "清除搜索"
+  "search.clear": "清除搜索",
+  "search.resultCount_one": "{count} 个匹配的分区",
+  "search.enterHint": "按 Enter 打开最佳匹配",
+  "search.partialCount": "没有包含所有关键词的部分 — {count} 个最接近的结果",
+  "search.partialCount_one": "没有包含所有关键词的部分 — {count} 个最接近的结果"
 }
