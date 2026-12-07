@@ -1,0 +1,19 @@
+{
+  "label": "日期范围",
+  "today": "今天",
+  "yesterday": "昨天",
+  "last7": "过去 7 天",
+  "last30": "过去 30 天",
+  "last90": "过去 90 天",
+  "last365": "过去 365 天",
+  "allTime": "全部时间",
+  "presetLimited": "{preset}（部分）",
+  "presetPro": "{preset}（Pro）",
+  "custom": "自定义",
+  "starting": "开始日期",
+  "ending": "结束日期",
+  "invalidDate": "日期无效",
+  "apply": "应用",
+  "localTime": "本地",
+  "timezone": "{city} (GMT{offset})"
+}

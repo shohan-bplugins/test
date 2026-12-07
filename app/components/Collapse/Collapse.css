@@ -1,0 +1,344 @@
+/* Collapse — the blurred "pro" gate.
+
+   Everything else this file used to hold (the .collapse shell, the header row,
+   the max-height container animation and the hand-rolled .modal backdrop) is
+   gone: those are now s-section, s-clickable and an App Bridge modal. What is
+   left has no Polaris equivalent — a dimming overlay with a centred Upgrade
+   label that reveals on hover and navigates to the Pricing page. */
+
+.pro-wrapper {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+
+/* A <button>, so the UA button styles have to be cleared before the overlay
+   looks like an overlay again. */
+.pro-overlay {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  cursor: pointer;
+  z-index: 2;
+}
+
+/* Keyboard focus has to reveal it too — otherwise tabbing lands on a control
+   that is fully transparent and gives no sign it is the thing about to fire. */
+.pro-wrapper:hover .pro-overlay,
+.pro-overlay:focus-visible {
+  opacity: 1;
+}
+
+.pro-overlay:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pro-overlay {
+    transition: none;
+  }
+}
+
+/* Locked settings stay visible but inert; the overlay is the only target. */
+.pro-wrapper > *:not(.pro-overlay) {
+  pointer-events: none;
+}
+
+.pro-label {
+  background: var(--app-primary);
+  color: white;
+  font-weight: bold;
+  padding: 6px 14px;
+  border-radius: 6px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------------
+   Settings accordion: sticky search + section cards.
+   ------------------------------------------------------------------------ */
+
+.svp-accordion {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.svp-accordion__search {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 12px 12px 10px;
+  background: var(--p-color-bg-surface, #fff);
+  border-bottom: 1px solid var(--p-color-border-secondary, #ebebeb);
+}
+
+.svp-accordion__kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--p-color-border, #d4d4d4);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: 600 11px/1 var(--p-font-family-mono, ui-monospace, monospace);
+  color: var(--p-color-text-secondary, #616161);
+  background: var(--p-color-bg-surface-secondary, #f7f7f7);
+}
+
+.svp-accordion__count {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--p-color-text-secondary, #616161);
+}
+
+.svp-accordion__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.svp-accordion__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.svp-accordion__empty-icon {
+  display: inline-flex;
+  padding: 10px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: var(--p-color-bg-surface-secondary, #f7f7f7);
+}
+
+.svp-accordion__clear {
+  margin-top: 8px;
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--p-color-text-link, #005bd3);
+  cursor: pointer;
+}
+.svp-accordion__clear:hover {
+  background: var(--p-color-bg-surface-hover, #f1f1f1);
+}
+
+/* Section card */
+.svp-collapse {
+  background: var(--p-color-bg-surface, #fff);
+  border: 1px solid var(--p-color-border-secondary, #ebebeb);
+  border-radius: 12px;
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+  scroll-margin-top: 72px; /* clear the sticky search bar */
+}
+.svp-collapse:hover {
+  border-color: var(--p-color-border, #d4d4d4);
+}
+.svp-collapse.is-open {
+  border-color: var(--p-color-border, #d4d4d4);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+
+.svp-collapse__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 12px 10px 12px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease;
+}
+.svp-collapse__header:hover {
+  background: var(--p-color-bg-surface-hover, #f7f7f7);
+}
+.svp-collapse.is-open .svp-collapse__header {
+  background: var(--p-color-bg-surface-secondary, #f7f7f7);
+  border-bottom: 1px solid var(--p-color-border-secondary, #ebebeb);
+}
+.svp-collapse__header:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+.svp-collapse__toggle {
+  display: inline-flex;
+}
+
+/* Every icon sits in the same 32px tile at 20px, whether it is a Polaris
+   <Icon> or a hand-drawn 24px SVG — they used to render at different sizes. */
+.svp-collapse__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--p-color-bg-surface-secondary, #f3f3f3);
+  color: var(--p-color-icon, #4a4a4a);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.svp-collapse__icon svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+.svp-collapse__icon > svg {
+  stroke-width: 1.75;
+}
+.svp-collapse__icon .Polaris-Icon {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.svp-collapse.is-open .svp-collapse__icon {
+  background: var(--app-primary, #303030);
+  color: #fff;
+}
+.svp-collapse.is-open .svp-collapse__icon .Polaris-Icon svg {
+  fill: currentColor;
+}
+
+.svp-collapse__titles {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.svp-collapse__title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--p-color-text, #303030);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.svp-collapse__hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.svp-collapse__hint {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--p-color-text-secondary, #616161);
+  background: var(--p-color-bg-surface-secondary, #f3f3f3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.svp-collapse__hint.is-more {
+  font-weight: 600;
+}
+
+.svp-collapse__mark {
+  background: #fff1a8;
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.svp-collapse__meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.svp-collapse__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--p-color-text-secondary, #616161);
+  background: var(--p-color-bg-surface-secondary, #f3f3f3);
+}
+.svp-collapse__status.is-on {
+  color: var(--p-color-text-success, #0c5132);
+  background: var(--p-color-bg-fill-success-secondary, #cdfed4);
+}
+.svp-collapse__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--p-color-icon-secondary, #a8a8a8);
+}
+.svp-collapse__status.is-on .svp-collapse__dot {
+  background: var(--p-color-icon-success, #29845a);
+}
+
+.svp-collapse__chevron {
+  display: inline-flex;
+  transition: transform 0.2s ease;
+}
+.svp-collapse.is-open .svp-collapse__chevron {
+  transform: rotate(180deg);
+}
+
+.svp-collapse__body {
+  padding: 16px;
+  animation: svp-collapse-in 0.18s ease-out;
+}
+
+@keyframes svp-collapse-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svp-collapse,
+  .svp-collapse__header,
+  .svp-collapse__icon,
+  .svp-collapse__chevron {
+    transition: none;
+  }
+  .svp-collapse__body {
+    animation: none;
+  }
+}

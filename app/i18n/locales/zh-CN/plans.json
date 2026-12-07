@@ -1,0 +1,11 @@
+{
+  "limit.unlimited": "无限制",
+  "limit.videos_one": "{count} 个视频",
+  "limit.videos_other": "{count} 个视频",
+  "usage.of": "{count} / {max}",
+  "usage.ofUnlimited": "{count} / 无限制",
+  "title.free": "免费",
+  "title.paid": "付费",
+  "title.pro": "Pro",
+  "title.proPlus": "Pro Plus"
+}

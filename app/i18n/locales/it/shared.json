@@ -1,6 +1,5 @@
 {
-  "backTo": "Torna a {label}",
   "language": "Lingua",
-  "languageAuto": "Automatica (come il pannello di Shopify)",
-  "languageHelp": "La lingua di questa app. Automatica usa la lingua del tuo pannello di Shopify. Il negozio online non cambia."
+  "languageHelp": "“Automatica” segue la lingua del tuo pannello di controllo Shopify.",
+  "languageAuto": "Automatica (come il pannello di controllo Shopify)"
 }

@@ -36,6 +36,10 @@ const readNs = (locale) => {
 const en = readNs("en");
 const tokens = (s) =>
   [...String(s).matchAll(/\{(\w+)\}|<\/?(\w+)>/g)].map((m) => m[0]).sort().join(" ");
+// A zero/one/two plural form may name its number in words instead of {count}
+// (Arabic "يوم واحد", "مشغّلان"); other placeholders and tags must still match.
+const singularDrop = (key) => /_(zero|one|two)$/.test(key);
+const sansCount = (s) => tokens(s).replace(/\{count\} ?/, "").trim();
 
 for (const [ns, messages] of Object.entries(en)) {
   for (const [key, value] of Object.entries(messages)) {
@@ -56,15 +60,24 @@ if (!enOnly) {
       }
       for (const [key, value] of Object.entries(messages)) {
         if (!(key in other[ns])) problems.push(`${locale}/${ns}.json: missing ${key}`);
-        else if (tokens(value) !== tokens(other[ns][key])) {
+        else if (tokens(value) !== tokens(other[ns][key]) && !(singularDrop(key) && sansCount(value) === sansCount(other[ns][key]))) {
           problems.push(`${locale}/${ns}.json: ${key} has [${tokens(other[ns][key])}], English has [${tokens(value)}]`);
         }
       }
       for (const key of Object.keys(other[ns])) {
         // Languages with more plural forms than English (Arabic: zero, two,
         // few, many) may add key_<category> wherever English has key_other.
+        // Their placeholders and tags must match English's key_other, except
+        // that a form may drop {count} (Arabic "مشغّلان" says "two" itself).
         const plural = key.match(/^(.*)_(zero|one|two|few|many)$/);
-        if (plural && `${plural[1]}_other` in messages) continue;
+        if (plural && `${plural[1]}_other` in messages) {
+          if (!(key in messages)) {
+            const want = singularDrop(key) ? sansCount(messages[`${plural[1]}_other`]) : tokens(messages[`${plural[1]}_other`]);
+            const got = singularDrop(key) ? sansCount(other[ns][key]) : tokens(other[ns][key]);
+            if (want !== got) problems.push(`${locale}/${ns}.json: ${key} has [${tokens(other[ns][key])}], English ${plural[1]}_other has [${tokens(messages[`${plural[1]}_other`])}]`);
+          }
+          continue;
+        }
         if (!(key in messages)) problems.push(`${locale}/${ns}.json: ${key} is not in English`);
       }
     }

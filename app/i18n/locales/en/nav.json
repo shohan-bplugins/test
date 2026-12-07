@@ -1,11 +1,9 @@
 {
   "home": "Home",
-  "getStarted": "Get started",
-  "products": "Product 3D Models",
-  "models": "3D Model Library",
-  "analytics": "Analytics",
+  "videos": "Videos",
+  "productVideo": "Product Video",
+  "analytics": "Analytics & Reports",
   "documentation": "Documentation",
-  "pricing": "Pricing",
   "setup": "Setup",
-  "withNew": "{label} ( New )"
+  "pricing": "Pricing"
 }

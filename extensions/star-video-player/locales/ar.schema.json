@@ -1,0 +1,155 @@
+{
+  "svp_player": {
+    "single": {
+      "name": "تضمين فيديو واحد",
+      "header_player": "مشغّل الفيديو",
+      "id": {
+        "label": "معرّف الفيديو",
+        "info": "يمكنك الحصول على معرّف الفيديو بإضافة فيديو في قائمة المشغّلات أو في شاشة تعديله."
+      },
+      "header_hero": "القسم الرئيسي 🟢 جديد",
+      "enable_hero_section": {
+        "label": "استخدام كقسم رئيسي"
+      },
+      "enable_hero_content": {
+        "label": "إظهار محتوى الطبقة العلوية"
+      },
+      "hero_title": {
+        "label": "عنوان القسم الرئيسي"
+      },
+      "hero_body": {
+        "label": "نص القسم الرئيسي"
+      },
+      "hero_button_text": {
+        "label": "نص الزر"
+      },
+      "hero_button_link": {
+        "label": "رابط الزر"
+      },
+      "hero_height": {
+        "label": "ارتفاع القسم"
+      },
+      "hero_text_align": {
+        "label": "محاذاة النص",
+        "options__left": "يسار",
+        "options__center": "وسط",
+        "options__right": "يمين"
+      },
+      "hero_text_color": {
+        "label": "لون النص"
+      },
+      "hero_button_bg": {
+        "label": "خلفية الزر"
+      },
+      "hero_button_text_color": {
+        "label": "لون نص الزر"
+      },
+      "hero_overlay_opacity": {
+        "label": "عتامة الطبقة العلوية"
+      },
+      "hero_title_size": {
+        "label": "حجم خط العنوان"
+      },
+      "hero_body_size": {
+        "label": "حجم خط النص"
+      }
+    },
+    "product_video": {
+      "name": "فيديو المنتج (جديد)",
+      "max_width": {
+        "label": "الحد الأقصى للعرض"
+      },
+      "max_width_unit": {
+        "label": "وحدة العرض"
+      },
+      "gap": {
+        "label": "المسافة بين مقاطع الفيديو"
+      }
+    },
+    "product_video_old": {
+      "name": "فيديو المنتج (قديم)",
+      "header_basic": "الإعدادات الأساسية",
+      "video": {
+        "label": "فيديو"
+      },
+      "externals_video": {
+        "label": "عنوان URL للفيديو (إذا لم يتم رفع فيديو)"
+      },
+      "poster": {
+        "label": "الصورة المصغّرة"
+      },
+      "repeat": {
+        "label": "تكرار"
+      },
+      "autoPlay": {
+        "label": "تشغيل تلقائي",
+        "info": "قد يتطلب التشغيل التلقائي كتم الصوت حسب المتصفح."
+      },
+      "muted": {
+        "label": "كتم الصوت"
+      },
+      "resetOnEnd": {
+        "label": "العودة إلى البداية عند الانتهاء"
+      },
+      "autoHideControls": {
+        "label": "إخفاء عناصر التحكم تلقائيًا"
+      },
+      "header_controls": "جميع عناصر التحكم",
+      "playLarge": {
+        "label": "زر تشغيل كبير"
+      },
+      "restart": {
+        "label": "إعادة التشغيل"
+      },
+      "rewind": {
+        "label": "ترجيع"
+      },
+      "play": {
+        "label": "تشغيل"
+      },
+      "fastForward": {
+        "label": "تقديم سريع"
+      },
+      "progress": {
+        "label": "شريط التقدّم"
+      },
+      "currentTime": {
+        "label": "الوقت الحالي"
+      },
+      "duration": {
+        "label": "المدة"
+      },
+      "mute": {
+        "label": "كتم الصوت"
+      },
+      "volume": {
+        "label": "مستوى الصوت"
+      },
+      "pip": {
+        "label": "صورة داخل صورة"
+      },
+      "airplay": {
+        "label": "AirPlay"
+      },
+      "plyr_settings": {
+        "label": "الإعدادات"
+      },
+      "download": {
+        "label": "تنزيل"
+      },
+      "fullscreen": {
+        "label": "ملء الشاشة"
+      },
+      "header_styles": "الأنماط",
+      "brandColor": {
+        "label": "لون العلامة التجارية"
+      },
+      "width": {
+        "label": "العرض"
+      },
+      "border_radius": {
+        "label": "نصف قطر الحواف"
+      }
+    }
+  }
+}

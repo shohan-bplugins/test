@@ -1,11 +1,9 @@
 {
   "home": "الرئيسية",
-  "getStarted": "ابدأ الآن",
-  "products": "النماذج ثلاثية الأبعاد للمنتجات",
-  "models": "مكتبة النماذج ثلاثية الأبعاد",
-  "analytics": "التحليلات",
-  "documentation": "الوثائق",
-  "pricing": "الأسعار",
+  "videos": "مقاطع الفيديو",
+  "productVideo": "فيديو المنتج",
+  "analytics": "التحليلات والتقارير",
+  "documentation": "المستندات",
   "setup": "الإعداد",
-  "withNew": "{label} ( جديد )"
+  "pricing": "الأسعار"
 }

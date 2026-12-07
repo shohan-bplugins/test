@@ -1,0 +1,265 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFetcher } from "@remix-run/react";
+import {
+  Banner,
+  BlockStack,
+  Box,
+  Button,
+  ButtonGroup,
+  Text,
+} from "@shopify/polaris";
+import { appFetch, connectAccount } from "./cloudPickers";
+import { useT } from "../../i18n";
+
+const LIBRARY_URL = "/app/api/library";
+const CLOUD_URL = "/app/api/cloud";
+
+// Google Drive / Dropbox tabs removed; full version kept in backup-cloud-storage/.
+// To restore, add "gdrive", "dropbox" back to this list.
+export const FOLDERS = ["shopify", "youtube", "vimeo"];
+const CLOUD = new Set(["gdrive", "dropbox"]);
+// Folders whose videos come from our own library (LibraryVideo rows) rather
+// than Shopify Files.
+const LIBRARY = CLOUD;
+
+// Which folder a Shopify file node belongs in. YouTube/Vimeo links added in
+// the picker are stored by Shopify as ExternalVideo files with a `host`.
+function shopifyFolderOf(node) {
+  const host = String(node?.host || "").toUpperCase();
+  if (host === "YOUTUBE") return "youtube";
+  if (host === "VIMEO") return "vimeo";
+  const origin = String(node?.originUrl || node?.embedUrl || "");
+  if (/youtu\.?be/i.test(origin)) return "youtube";
+  if (/vimeo\.com/i.test(origin)) return "vimeo";
+  return "shopify";
+}
+
+// A library row in the same `{ node }` shape as a Shopify file, so the grid,
+// list, preview and every page's "selected file → url" logic work unchanged:
+// they all fall back to `node.url` for anything that is not a Shopify Video.
+export function libraryItemToEdge(row, id = `library:${row.id}`) {
+  return {
+    node: {
+      id,
+      libraryId: row.id,
+      provider: row.provider,
+      url: row.url,
+      alt: row.name,
+      filename: row.name,
+      mimeType: row.mimeType || "video/mp4",
+      preview: row.thumbnail ? { image: { url: row.thumbnail } } : null,
+    },
+  };
+}
+
+/**
+ * Folder state for the video modal: the active folder, the files to show in
+ * it, the Google Drive / Dropbox library, and the connected accounts (both
+ * loaded the first time one of those folders is opened).
+ */
+export function useVideoFolders(filteredFiles) {
+  const [folder, setFolder] = useState("shopify");
+  const list = useFetcher({ key: "video-library" });
+  const cloud = useFetcher({ key: "cloud-connections" });
+  const mutate = useFetcher();
+  const isCloud = CLOUD.has(folder);
+  const isLibrary = LIBRARY.has(folder);
+
+  useEffect(() => {
+    if (!isLibrary) return;
+    if (list.state === "idle" && !list.data) list.load(LIBRARY_URL);
+    if (cloud.state === "idle" && !cloud.data) cloud.load(CLOUD_URL);
+  }, [isLibrary, list, cloud]);
+
+  // Refresh the library after an add or remove completes.
+  const lastMutation = useRef(null);
+  useEffect(() => {
+    if (mutate.state === "idle" && mutate.data && mutate.data !== lastMutation.current) {
+      lastMutation.current = mutate.data;
+      list.load(LIBRARY_URL);
+    }
+  }, [mutate.state, mutate.data, list]);
+
+  const visibleFiles = useMemo(() => {
+    if (isLibrary) {
+      return (list.data?.items || [])
+        .filter((row) => row.provider === folder)
+        .map((row) => libraryItemToEdge(row));
+    }
+    return (filteredFiles || []).filter(
+      (edge) => shopifyFolderOf(edge?.node) === folder,
+    );
+  }, [isLibrary, folder, filteredFiles, list.data]);
+
+  const addToLibrary = useCallback(
+    (provider, files) =>
+      mutate.submit(
+        { provider, files },
+        { method: "POST", action: LIBRARY_URL, encType: "application/json" },
+      ),
+    [mutate],
+  );
+
+  const removeFromLibrary = useCallback(
+    (libraryId) =>
+      mutate.submit(
+        { id: libraryId },
+        { method: "DELETE", action: LIBRARY_URL, encType: "application/json" },
+      ),
+    [mutate],
+  );
+
+  const reloadConnections = useCallback(() => cloud.load(CLOUD_URL), [cloud]);
+
+  // Keep the last known connection status while it reloads, so the folder
+  // doesn't flash back to a spinner (and re-create its panel) on every check.
+  const lastConnections = useRef(null);
+  if (cloud.data?.connections) lastConnections.current = cloud.data.connections;
+  const connections = lastConnections.current;
+
+  const disconnectCloud = useCallback(
+    async (provider) => {
+      try {
+        await appFetch(CLOUD_URL, { intent: "disconnect", provider });
+      } catch (err) {
+        console.error(`[cloud] disconnect ${provider} failed:`, err);
+      } finally {
+        cloud.load(CLOUD_URL);
+      }
+    },
+    [cloud],
+  );
+  const reloadLibrary = useCallback(() => list.load(LIBRARY_URL), [list]);
+
+  return {
+    folder,
+    setFolder,
+    isCloud,
+    isLibrary,
+    visibleFiles,
+    config: list.data?.config,
+    connections,
+    disconnectCloud,
+    reloadConnections,
+    reloadLibrary,
+    libraryLoading: isLibrary && (!list.data || !connections),
+    saving: mutate.state !== "idle",
+    addToLibrary,
+    removeFromLibrary,
+  };
+}
+
+/**
+ * Folder switcher. A segmented button group rather than Polaris Tabs: Tabs
+ * measures its width on mount, and inside the App Bridge modal iframe that
+ * measurement runs before the modal is visible, so every tab but one was
+ * pushed into a "More views" menu. All five sources now stay visible, and the
+ * row scrolls sideways on narrow screens instead of hiding any.
+ */
+export function FolderTabs({ folder, setFolder }) {
+  const t = useT("media");
+  return (
+    <div
+      role="group"
+      aria-label={t("folder.label")}
+      style={{ overflowX: "auto", maxWidth: "100%" }}
+    >
+      <ButtonGroup variant="segmented" noWrap>
+        {FOLDERS.map((id) => (
+          <Button
+            key={id}
+            pressed={folder === id}
+            onClick={() => setFolder(id)}
+          >
+            {t(`folder.${id}`)}
+          </Button>
+        ))}
+      </ButtonGroup>
+    </div>
+  );
+}
+
+/**
+ * The top of the Google Drive / Dropbox folders, kept deliberately simple:
+ *
+ *   • not connected → one card with a single "Connect" button. Connecting is
+ *     a one-time step; afterwards every video in the account is listed below
+ *     (CloudBrowser) and stays in sync, so there is no separate "pick from
+ *     Drive/Dropbox" step any more.
+ *   • connected     → nothing here; CloudBrowser shows the account and
+ *                     Disconnect in its own header (a single, stable bar).
+ *
+ * When the server has no OAuth client secret for the provider, connecting
+ * can't work; a warning says so instead of falling back to the old picker.
+ */
+export function CloudFolderPanel({ provider, connection, reloadConnections }) {
+  const t = useT("media");
+  const anchor = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const configured = !!connection?.configured;
+  // The modal content lives in its own iframe; popups must open from it.
+  const frame = () => anchor.current?.ownerDocument?.defaultView || window;
+
+  const connect = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await connectAccount(frame(), provider);
+    } catch (err) {
+      console.error(`[cloud] connect ${provider} failed:`, err);
+      setError(t(err.message === "popup-blocked" ? "cloud.openFailed" : "account.connectFailed"));
+    } finally {
+      setBusy(false);
+      reloadConnections();
+    }
+  };
+
+  return (
+    <div ref={anchor}>
+      <Box padding="300">
+        <Box
+          paddingBlock="1000"
+          paddingInline="600"
+          background="bg-surface-secondary"
+          borderWidth="025"
+          borderColor="border"
+          borderRadius="300"
+        >
+          <BlockStack gap="400" inlineAlign="center">
+            <BlockStack gap="200" inlineAlign="center">
+              <Text as="h3" variant="headingMd" alignment="center">
+                {t(`account.${provider}.connectTitle`)}
+              </Text>
+              <Box maxWidth="420px">
+                <Text as="p" tone="subdued" alignment="center">
+                  {t("account.connectHelp")}
+                </Text>
+              </Box>
+            </BlockStack>
+
+            {!configured ? (
+              <Banner tone="warning">{t(`cloud.${provider}.notConfigured`)}</Banner>
+            ) : null}
+            {error ? (
+              <Banner tone="critical" onDismiss={() => setError(null)}>
+                {error}
+              </Banner>
+            ) : null}
+
+            <Button
+              variant="primary"
+              size="large"
+              onClick={connect}
+              loading={busy}
+              disabled={!configured}
+            >
+              {t(`account.${provider}.connect`)}
+            </Button>
+          </BlockStack>
+        </Box>
+      </Box>
+    </div>
+  );
+}

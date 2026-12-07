@@ -1,11 +1,9 @@
 {
-  "home": "首页",
-  "getStarted": "快速入门",
-  "products": "产品 3D 模型",
-  "models": "3D 模型库",
-  "analytics": "数据分析",
+  "home": "主页",
+  "videos": "视频",
+  "productVideo": "产品视频",
+  "analytics": "分析和报告",
   "documentation": "文档",
-  "pricing": "定价",
-  "setup": "设置",
-  "withNew": "{label}（新）"
+  "setup": "设置指南",
+  "pricing": "定价"
 }

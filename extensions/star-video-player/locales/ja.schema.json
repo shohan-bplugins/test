@@ -1,0 +1,155 @@
+{
+  "svp_player": {
+    "single": {
+      "name": "動画埋め込み：単一動画",
+      "header_player": "動画プレーヤー",
+      "id": {
+        "label": "動画ID",
+        "info": "動画IDは、プレーヤー一覧または編集画面で動画を追加すると取得できます。"
+      },
+      "header_hero": "ヒーローセクション 🟢 新機能",
+      "enable_hero_section": {
+        "label": "ヒーローセクションとして使用"
+      },
+      "enable_hero_content": {
+        "label": "オーバーレイコンテンツを表示"
+      },
+      "hero_title": {
+        "label": "ヒーローのタイトル"
+      },
+      "hero_body": {
+        "label": "ヒーローの本文"
+      },
+      "hero_button_text": {
+        "label": "ボタンのテキスト"
+      },
+      "hero_button_link": {
+        "label": "ボタンのリンク"
+      },
+      "hero_height": {
+        "label": "セクションの高さ"
+      },
+      "hero_text_align": {
+        "label": "テキストの配置",
+        "options__left": "左",
+        "options__center": "中央",
+        "options__right": "右"
+      },
+      "hero_text_color": {
+        "label": "テキストの色"
+      },
+      "hero_button_bg": {
+        "label": "ボタンの背景"
+      },
+      "hero_button_text_color": {
+        "label": "ボタンのテキストの色"
+      },
+      "hero_overlay_opacity": {
+        "label": "オーバーレイの不透明度"
+      },
+      "hero_title_size": {
+        "label": "タイトルのフォントサイズ"
+      },
+      "hero_body_size": {
+        "label": "本文のフォントサイズ"
+      }
+    },
+    "product_video": {
+      "name": "商品動画（新）",
+      "max_width": {
+        "label": "最大幅"
+      },
+      "max_width_unit": {
+        "label": "幅の単位"
+      },
+      "gap": {
+        "label": "動画の間隔"
+      }
+    },
+    "product_video_old": {
+      "name": "商品動画（旧）",
+      "header_basic": "基本設定",
+      "video": {
+        "label": "動画"
+      },
+      "externals_video": {
+        "label": "動画URL（動画がアップロードされていない場合）"
+      },
+      "poster": {
+        "label": "サムネイル"
+      },
+      "repeat": {
+        "label": "リピート"
+      },
+      "autoPlay": {
+        "label": "自動再生",
+        "info": "ブラウザによっては、自動再生にはミュートが必要な場合があります。"
+      },
+      "muted": {
+        "label": "ミュート"
+      },
+      "resetOnEnd": {
+        "label": "終了時にリセット"
+      },
+      "autoHideControls": {
+        "label": "コントロールを自動で非表示"
+      },
+      "header_controls": "すべてのコントロール",
+      "playLarge": {
+        "label": "大きな再生ボタン"
+      },
+      "restart": {
+        "label": "最初から再生"
+      },
+      "rewind": {
+        "label": "巻き戻し"
+      },
+      "play": {
+        "label": "再生"
+      },
+      "fastForward": {
+        "label": "早送り"
+      },
+      "progress": {
+        "label": "プログレスバー"
+      },
+      "currentTime": {
+        "label": "現在の再生時間"
+      },
+      "duration": {
+        "label": "再生時間"
+      },
+      "mute": {
+        "label": "ミュート"
+      },
+      "volume": {
+        "label": "音量"
+      },
+      "pip": {
+        "label": "ピクチャーインピクチャー"
+      },
+      "airplay": {
+        "label": "AirPlay"
+      },
+      "plyr_settings": {
+        "label": "設定"
+      },
+      "download": {
+        "label": "ダウンロード"
+      },
+      "fullscreen": {
+        "label": "全画面表示"
+      },
+      "header_styles": "スタイル",
+      "brandColor": {
+        "label": "ブランドカラー"
+      },
+      "width": {
+        "label": "幅"
+      },
+      "border_radius": {
+        "label": "角の丸み"
+      }
+    }
+  }
+}

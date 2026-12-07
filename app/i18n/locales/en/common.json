@@ -1,6 +1,7 @@
 {
   "save": "Save",
   "saving": "Saving…",
+  "saved": "Saved",
   "cancel": "Cancel",
   "close": "Close",
   "delete": "Delete",
@@ -8,6 +9,7 @@
   "edit": "Edit",
   "back": "Back",
   "next": "Next",
+  "previous": "Previous",
   "done": "Done",
   "continue": "Continue",
   "confirm": "Confirm",
@@ -25,9 +27,14 @@
   "no": "No",
   "on": "On",
   "off": "Off",
+  "enabled": "Enabled",
+  "disabled": "Disabled",
   "optional": "Optional",
   "somethingWentWrong": "Something went wrong. Please try again.",
   "unsavedChanges": "Unsaved changes",
   "discard": "Discard",
-  "unlimited": "Unlimited"
+  "unlimited": "Unlimited",
+  "pro": "Pro",
+  "new": "New",
+  "playerNotReady": "Add a video and poster, then save this player before copying its ID, embed code or iframe."
 }
