@@ -41,7 +41,7 @@
   "recent.count_one": "플레이어 {count}개",
   "recent.count_other": "플레이어 {count}개",
   "recent.all": "모든 플레이어",
-  "recent.add": "플레이어 추가",
+  "recent.add": "플레이어 만들기",
   "recent.empty": "아직 동영상 플레이어가 없습니다.",
   "recent.createFirst": "첫 번째 플레이어 만들기",
   "recent.untitled": "제목 없는 플레이어",

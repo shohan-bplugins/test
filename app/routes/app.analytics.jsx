@@ -73,6 +73,7 @@ import { countShopEvents, shopCurrency } from "../utils/shopEvents.server";
 import { formatMoney } from "../utils/formatMoney";
 import { getServerT } from "../i18n/i18n.server";
 import { useLocale, useT } from "../i18n";
+import { useGoBack } from "../utils/useGoBack";
 import AppTitleBar from "../components/AppTitleBar/AppTitleBar";
 import { localeDir } from "../i18n/config";
 
@@ -1231,13 +1232,14 @@ function SectionCard({ title, action, children, icon, locked }) {
 export default function Analytics() {
   const t = useT("analytics");
   const tNav = useT("nav");
+  const tc = useT("common");
   const tDate = useT("dateRange");
   const locale = useLocale();
   const isRtl = localeDir(locale) === "rtl";
   const data = useLoaderData();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigation = useNavigation();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const revalidator = useRevalidator();
   const loading =
     navigation.state === "loading" || revalidator.state === "loading";
@@ -1357,8 +1359,8 @@ export default function Analytics() {
   return (
     <Page
       backAction={{
-        content: t("backDashboard"),
-        onAction: () => navigate("/app"),
+        content: tc("back"),
+        onAction: goBack,
       }}
       title={tNav("analytics")}
       subtitle={t("subtitle")}

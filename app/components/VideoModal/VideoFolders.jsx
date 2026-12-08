@@ -14,9 +14,10 @@ import { useT } from "../../i18n";
 const LIBRARY_URL = "/app/api/library";
 const CLOUD_URL = "/app/api/cloud";
 
-// Google Drive / Dropbox tabs removed; full version kept in backup-cloud-storage/.
-// To restore, add "gdrive", "dropbox" back to this list.
-export const FOLDERS = ["shopify", "youtube", "vimeo"];
+// Google Drive is back with the drive.file scope + Google Picker (the merchant
+// chooses videos; the app sees only those). Dropbox stays hidden; its full
+// version is kept in backup-cloud-storage/. To restore it, add "dropbox".
+export const FOLDERS = ["shopify", "youtube", "vimeo", "gdrive"];
 const CLOUD = new Set(["gdrive", "dropbox"]);
 // Folders whose videos come from our own library (LibraryVideo rows) rather
 // than Shopify Files.
@@ -183,9 +184,9 @@ export function FolderTabs({ folder, setFolder }) {
  * The top of the Google Drive / Dropbox folders, kept deliberately simple:
  *
  *   • not connected → one card with a single "Connect" button. Connecting is
- *     a one-time step; afterwards every video in the account is listed below
- *     (CloudBrowser) and stays in sync, so there is no separate "pick from
- *     Drive/Dropbox" step any more.
+ *     a one-time step. Afterwards CloudBrowser lists the account's videos:
+ *     for Google Drive only the ones chosen in the Google Picker (drive.file),
+ *     for Dropbox every video, kept in sync.
  *   • connected     → nothing here; CloudBrowser shows the account and
  *                     Disconnect in its own header (a single, stable bar).
  *
@@ -234,7 +235,11 @@ export function CloudFolderPanel({ provider, connection, reloadConnections }) {
               </Text>
               <Box maxWidth="420px">
                 <Text as="p" tone="subdued" alignment="center">
-                  {t("account.connectHelp")}
+                  {t(
+                    provider === "gdrive"
+                      ? "account.gdrive.connectHelp"
+                      : "account.connectHelp",
+                  )}
                 </Text>
               </Box>
             </BlockStack>

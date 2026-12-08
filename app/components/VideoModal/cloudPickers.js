@@ -13,7 +13,8 @@ const DROPBOX_SRC = "https://www.dropbox.com/static/api/2/dropins.js";
 // drive.file only grants access to files the merchant picks in the Picker. It
 // is a non-sensitive scope, so the Google OAuth app needs no security review.
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const VIDEO_MIME_TYPES = "video/mp4,video/webm,video/quicktime";
+// Same formats the server accepts (app.api.cloud.drive.jsx).
+const VIDEO_MIME_TYPES = "video/mp4,video/x-m4v,video/quicktime,video/webm";
 
 function loadScript(win, src, attrs = {}) {
   const doc = win.document;
@@ -96,25 +97,20 @@ async function driveApi(token, path, init = {}) {
 }
 
 /**
- * Open the Google Drive Picker (browse videos, or upload new ones to Drive).
- * Resolves with the picked files, already shared as "Anyone with the link" so
- * storefront visitors can stream them, or [] if the merchant cancelled.
- * Files that could not be shared are returned in `failed`.
+ * Open the Google Drive Picker: Google's own window, drawn over the modal,
+ * where the merchant browses their Drive (videos only) or uploads new videos.
+ * The app sees nothing until the merchant clicks Select; then it gets the
+ * chosen files, and with the drive.file scope its token can reach only those.
+ * Resolves with [{ id, name, mimeType, size }], or [] if cancelled.
+ *
+ * `appId` (the Cloud project number) is what grants the chosen files to the
+ * app's OAuth client, so the server's token can share and stream them.
  */
-export async function pickFromGoogleDrive(
-  win,
-  { apiKey, clientId, appId, accessToken },
-) {
-  // With a connected account the server hands us its access token, so no
-  // separate Google sign-in popup is needed.
-  await Promise.all([
-    loadScript(win, GOOGLE_API_SRC),
-    accessToken ? null : loadScript(win, GOOGLE_GSI_SRC),
-  ]);
+export async function openDrivePicker(win, { apiKey, appId, accessToken }) {
+  await loadScript(win, GOOGLE_API_SRC);
   await new Promise((resolve, reject) =>
     win.gapi.load("picker", { callback: resolve, onerror: reject }),
   );
-  const token = accessToken || (await getDriveToken(win, clientId));
   const { google } = win;
 
   const docs = await new Promise((resolve) => {
@@ -130,7 +126,7 @@ export async function pickFromGoogleDrive(
       .addView(upload)
       .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
       .enableFeature(google.picker.Feature.SUPPORT_DRIVES)
-      .setOAuthToken(token)
+      .setOAuthToken(accessToken)
       .setDeveloperKey(apiKey)
       .setOrigin(topOrigin(win))
       .setSize(
@@ -145,16 +141,34 @@ export async function pickFromGoogleDrive(
           resolve([]);
         }
       });
-    // The project number lets drive.file cover the files picked here.
     if (appId) builder.setAppId(appId);
     builder.build().setVisible(true);
   });
 
+  return docs.map((doc) => ({
+    id: doc[google.picker.Document.ID],
+    name: doc[google.picker.Document.NAME],
+    mimeType: doc[google.picker.Document.MIME_TYPE],
+    size: doc.sizeBytes,
+  }));
+}
+
+/**
+ * Picker without a connected account: signs in in the browser (drive.file),
+ * opens the Picker and shares the picked files from the browser.
+ * Resolves with { files, failed }.
+ */
+export async function pickFromGoogleDrive(
+  win,
+  { apiKey, clientId, appId, accessToken },
+) {
+  if (!accessToken) await loadScript(win, GOOGLE_GSI_SRC);
+  const token = accessToken || (await getDriveToken(win, clientId));
+  const docs = await openDrivePicker(win, { apiKey, appId, accessToken: token });
+
   const files = [];
   const failed = [];
-  for (const doc of docs) {
-    const id = doc[google.picker.Document.ID];
-    const name = doc[google.picker.Document.NAME];
+  for (const { id, name, mimeType, size } of docs) {
     try {
       // A <video> on the storefront has no Google login, so the file has to
       // be readable by anyone holding the link.
@@ -163,12 +177,7 @@ export async function pickFromGoogleDrive(
         `files/${encodeURIComponent(id)}/permissions?supportsAllDrives=true`,
         { method: "POST", body: JSON.stringify({ role: "reader", type: "anyone" }) },
       );
-      files.push({
-        id,
-        name,
-        mimeType: doc[google.picker.Document.MIME_TYPE],
-        size: doc.sizeBytes,
-      });
+      files.push({ id, name, mimeType, size });
     } catch (err) {
       failed.push({ name, message: err.message });
     }

@@ -405,7 +405,7 @@ const RecentPlayersCard = ({
         <BlockStack gap="100">
           {recent.map((video) => {
             const title = video?.title || t("recent.untitled");
-            const to = `/app/customize/${video.id}`;
+            const to = `/app/videos/${video.id}`;
             const added = relativeTime(video?.createdAt, locale);
             return (
               <div key={video.id} className="vp-player-row">

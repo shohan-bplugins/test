@@ -14,21 +14,34 @@ import {
 // /cloud/callback/<provider>, which exchanges the code and stores the tokens
 // against the shop from the verified state.
 
-// Google: full `drive` scope, because picking a video in the app's own Drive
-// browser has to share it as "Anyone with the link" (drive.readonly can list
-// but not share). Restricted scope: Google's CASA assessment is required
-// before the OAuth app can be published; test users work meanwhile.
+// Google: `drive.file` only. The merchant chooses videos in the Google Picker
+// (Google's own window), and this token can then reach just those files: read
+// them, share them as "Anyone with the link" and stream them. It never sees
+// the rest of the Drive. drive.file is a non-sensitive scope, so the OAuth app
+// needs brand verification only, no CASA assessment. Keep the scope configured
+// in Google Cloud Console identical to this one.
+//
+// No include_granted_scopes: a merchant who once granted the old full `drive`
+// scope must not get it folded back into new tokens.
+export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const LEGACY_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+
+// Connections made before the switch hold the full `drive` scope. They are
+// revoked and dropped, so the merchant reconnects with drive.file.
+const isLegacyDriveConnection = (row) =>
+  row?.provider === "gdrive" &&
+  String(row.scope || "").split(/\s+/).includes(LEGACY_DRIVE_SCOPE);
+
 const PROVIDERS = {
   gdrive: {
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/drive",
+    scope: GOOGLE_DRIVE_SCOPE,
     clientId: () => process.env.GOOGLE_CLIENT_ID,
     clientSecret: () => process.env.GOOGLE_CLIENT_SECRET,
     extraParams: {
       access_type: "offline",
       prompt: "consent", // always return a refresh token
-      include_granted_scopes: "true",
     },
   },
   dropbox: {
@@ -146,6 +159,10 @@ export async function getAccessToken(shop, provider) {
     where: { shop_provider: { shop, provider } },
   });
   if (!conn) return null;
+  if (isLegacyDriveConnection(conn)) {
+    await disconnect(shop, provider);
+    return null;
+  }
 
   const access = decryptToken(conn.accessToken);
 
@@ -187,11 +204,15 @@ export async function getAccessToken(shop, provider) {
 export async function connectionStatus(shop) {
   const rows = await prisma.cloudConnection.findMany({
     where: { shop },
-    select: { provider: true, accountName: true, accountEmail: true },
+    select: { provider: true, accountName: true, accountEmail: true, scope: true },
   });
   const out = {};
   for (const provider of CLOUD_PROVIDERS) {
-    const row = rows.find((r) => r.provider === provider);
+    let row = rows.find((r) => r.provider === provider);
+    if (isLegacyDriveConnection(row)) {
+      await disconnect(shop, provider).catch(() => {});
+      row = null;
+    }
     out[provider] = {
       configured: isConfigured(provider),
       connected: !!row,

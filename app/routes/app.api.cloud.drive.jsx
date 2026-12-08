@@ -4,16 +4,16 @@ import { getAccessToken } from "../utils/cloudAccounts.server";
 import { saveLibraryFiles } from "../utils/libraryVideos.server";
 import { isDriveFileId } from "../utils/cloudVideo";
 
-// The media modal's Google Drive browser, for a connected account.
-//   GET ?folder=<id|root>&q=<search>&pageToken=  → folders + videos
-//   GET ?view=all&pageToken=     → every video in the Drive, newest first
-//                                  (what the modal shows by default, and
-//                                  re-polls so new uploads appear)
-//   POST { fileId }  → shares the file as "Anyone with the link" (visitors
-//                      have no Google login) and adds it to the library,
-//                      returning the row with its stream URL.
+// The media modal's Google Drive folder, for a connected account.
+//
+// The connection holds only the `drive.file` scope: the merchant chooses
+// videos in the Google Picker, and the token can reach just those files. So
+// listing here returns the videos this app was given, never the whole Drive.
+//   GET ?q=<search>&pageToken=  → the chosen videos, newest first
+//   POST { fileId }  → shares a chosen file as "Anyone with the link"
+//                      (visitors have no Google login) and adds it to the
+//                      library, returning the row with its stream URL.
 
-const FOLDER_MIME = "application/vnd.google-apps.folder";
 const DRIVE = "https://www.googleapis.com/drive/v3";
 
 // Formats a browser <video> element can actually play (same set as Dropbox
@@ -66,27 +66,17 @@ export const loader = async ({ request }) => {
   if (!token) return json({ error: "reconnect" }, { status: 401 });
 
   const params = new URL(request.url).searchParams;
-  const folder = params.get("folder") || "root";
   const search = (params.get("q") || "").trim().slice(0, 100);
   const pageToken = params.get("pageToken") || "";
-  const allVideos = params.get("view") === "all";
-  if (folder !== "root" && !isDriveFileId(folder)) {
-    return json({ error: "bad folder" }, { status: 400 });
-  }
 
-  // Searching looks through all videos; browsing shows one folder's
-  // subfolders and videos.
   const q = search
     ? `name contains ${quote(search)} and ${VIDEO_CLAUSE} and trashed = false`
-    : allVideos
-      ? `${VIDEO_CLAUSE} and trashed = false`
-      : `${quote(folder)} in parents and trashed = false and (mimeType = '${FOLDER_MIME}' or ${VIDEO_CLAUSE})`;
-  const flat = search || allVideos;
+    : `${VIDEO_CLAUSE} and trashed = false`;
 
   const query = new URLSearchParams({
     q,
     pageSize: "100",
-    orderBy: flat ? "modifiedTime desc" : "folder,name",
+    orderBy: "modifiedTime desc",
     fields:
       "nextPageToken,files(id,name,mimeType,size,thumbnailLink,modifiedTime)",
     supportsAllDrives: "true",
@@ -95,20 +85,10 @@ export const loader = async ({ request }) => {
   if (pageToken) query.set("pageToken", pageToken);
 
   try {
-    const [list, folderMeta] = await Promise.all([
-      drive(token, `files?${query}`),
-      folder !== "root" && !flat
-        ? drive(token, `files/${folder}?fields=id,name,parents&supportsAllDrives=true`)
-        : null,
-    ]);
+    const list = await drive(token, `files?${query}`);
     const files = list.files || [];
     return json({
-      folder: folderMeta
-        ? { id: folderMeta.id, name: folderMeta.name, parent: folderMeta.parents?.[0] || null }
-        : { id: "root", name: null, parent: null },
-      folders: files
-        .filter((f) => f.mimeType === FOLDER_MIME)
-        .map((f) => ({ id: f.id, name: f.name })),
+      folders: [],
       videos: files
         .filter((f) => isSupportedVideo(f.mimeType))
         .map((f) => ({

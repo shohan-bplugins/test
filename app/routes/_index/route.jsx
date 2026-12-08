@@ -82,7 +82,7 @@ ${verification}
     <h2>Connected accounts and your data</h2>
     <p>Merchants can optionally connect an account so they can pick videos from it inside the app. The app only uses each connection for that purpose:</p>
     <ul>
-      <li><strong>Google Drive</strong>: lists the video files in your Drive so you can choose them, and makes a video you select viewable by link so it can play on your store. Other files are never read, changed or deleted.</li>
+      <li><strong>Google Drive</strong>: you choose videos in the Google Picker, and the app can access only those videos. It makes each chosen video viewable by link so it can play on your store. The app cannot see any other file in your Drive.</li>
       <li><strong>Dropbox</strong>: lists the video files in your Dropbox and creates a shared link for a video you select.</li>
       <li><strong>TikTok</strong> and <strong>Instagram</strong>: show your public videos so you can display them on your store with the platforms' official embed players.</li>
     </ul>

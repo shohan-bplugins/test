@@ -45,7 +45,7 @@
   "recent.count_many": "{count} مشغّلًا",
   "recent.count_other": "{count} مشغّل",
   "recent.all": "كل المشغّلات",
-  "recent.add": "إضافة مشغّل",
+  "recent.add": "إنشاء مشغّل",
   "recent.empty": "لا توجد مشغّلات فيديو بعد.",
   "recent.createFirst": "إنشاء مشغّلك الأول",
   "recent.untitled": "مشغّل بلا عنوان",

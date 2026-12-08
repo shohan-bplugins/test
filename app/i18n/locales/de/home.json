@@ -41,7 +41,7 @@
   "recent.count_one": "{count} Player",
   "recent.count_other": "{count} Player",
   "recent.all": "Alle Player",
-  "recent.add": "Player hinzufügen",
+  "recent.add": "Player erstellen",
   "recent.empty": "Noch keine Video-Player.",
   "recent.createFirst": "Erstelle deinen ersten Player",
   "recent.untitled": "Player ohne Titel",

@@ -42,7 +42,6 @@
   "list.previousPage": "Page précédente",
   "list.nextPage": "Page suivante",
   "assign.pageTitle": "Attribuer une vidéo produit",
-  "assign.backProducts": "Produits",
   "assign.viewOnStore": "Voir dans la boutique",
   "assign.step1.title": "Créer un lecteur vidéo",
   "assign.step1.body": "Accédez à Vidéos depuis la barre latérale et créez au moins un lecteur (simple ou grille). Un lecteur doit être prêt avant de pouvoir l’attribuer à un produit.",

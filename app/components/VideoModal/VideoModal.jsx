@@ -686,6 +686,7 @@ const VideoModal = ({ video }) => {
                         onReconnect={folders.reloadConnections}
                         refreshKey={driveRefresh}
                         account={folders.connections?.[folders.folder]}
+                        config={folders.config}
                         onDisconnect={() =>
                           folders.disconnectCloud(folders.folder)
                         }

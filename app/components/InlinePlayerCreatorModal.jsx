@@ -769,7 +769,7 @@ export default function InlinePlayerCreatorModal({
         secondaryActions={[
           {
             content: t("moreCustomize"),
-            onAction: () => newId && navigate(`/app/customize/${newId}`),
+            onAction: () => newId && navigate(`/app/videos/${newId}`),
           },
         ]}
       >

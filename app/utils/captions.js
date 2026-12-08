@@ -183,3 +183,80 @@ export function captionLanguageOptions(locale) {
 
 /** Options for a <select>, each showing "English — Endonym". */
 export const CAPTION_LANGUAGE_OPTIONS = captionLanguageOptions();
+
+/** Largest caption file accepted — caption files are tiny text files. */
+export const MAX_CAPTION_BYTES = 1024 * 1024;
+
+/**
+ * Read caption files the merchant picked or dropped into tracks.
+ *
+ * Shared by the subtitle picker and anything else that accepts files, so
+ * every entry point applies the same checks. Problems come back as i18n keys
+ * (customize namespace) plus the file name, for the caller to word.
+ *
+ * @param {File[]} files
+ * @returns {Promise<{ added: object[], problems: { key: string, name: string }[] }>}
+ */
+export async function readCaptionFiles(files) {
+  const added = [];
+  const problems = [];
+  for (const file of Array.from(files || [])) {
+    const name = file?.name || "file";
+    if (!/\.(srt|vtt)$/i.test(name)) {
+      problems.push({ key: "captions.problemNotSrtVtt", name });
+      continue;
+    }
+    if (file.size > MAX_CAPTION_BYTES) {
+      problems.push({ key: "captions.problemTooLarge", name });
+      continue;
+    }
+    try {
+      const raw = await file.text();
+      if (!hasCues(raw)) {
+        problems.push({ key: "captions.problemNoCues", name });
+        continue;
+      }
+      const lang = guessLangFromFilename(name) || "en";
+      added.push({
+        label: languageName(lang),
+        srclang: lang,
+        content: toVtt(raw),
+        filename: name,
+      });
+    } catch {
+      problems.push({ key: "captions.problemUnreadable", name });
+    }
+  }
+  return { added, problems };
+}
+
+/**
+ * The cues of a WebVTT text as { start, end, text }, for previews. Stops after
+ * `limit` cues so a long file doesn't render thousands of rows.
+ */
+export function parseCues(text, limit = Infinity) {
+  const lines = normalizeText(text).split("\n");
+  const cues = [];
+  for (let i = 0; i < lines.length && cues.length < limit; i++) {
+    if (!CUE_TIME_LINE.test(lines[i])) continue;
+    const [start, rest] = lines[i].split("-->");
+    const end = (rest || "").trim().split(/\s+/)[0] || "";
+    const body = [];
+    while (i + 1 < lines.length && lines[i + 1].trim() !== "") {
+      body.push(lines[++i].replace(/<[^>]*>/g, ""));
+    }
+    cues.push({
+      start: start.trim().replace(",", "."),
+      end: end.replace(",", "."),
+      text: body.join("\n"),
+    });
+  }
+  return cues;
+}
+
+/** Number of cues in a caption text. */
+export function countCues(text) {
+  return normalizeText(text)
+    .split("\n")
+    .filter((line) => CUE_TIME_LINE.test(line)).length;
+}

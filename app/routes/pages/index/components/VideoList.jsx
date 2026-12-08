@@ -1,38 +1,40 @@
 import {
+  ActionList,
+  Badge,
+  Box,
+  Button,
+  Card,
   ChoiceList,
+  EmptySearchResult,
   EmptyState,
   IndexFilters,
   IndexFiltersMode,
-  LegacyCard,
+  IndexTable,
+  InlineStack,
+  Link as PolarisLink,
+  Popover,
+  SkeletonBodyText,
+  SkeletonThumbnail,
+  Text,
+  Thumbnail,
+  Tooltip,
   useIndexResourceState,
   useSetIndexFiltersMode,
-  IndexTable,
-  Box,
-  Text,
-  Link as PolarisLink,
-  InlineStack,
-  Button,
-  SkeletonBodyText,
 } from "@shopify/polaris";
 import React, { useEffect, useState } from "react";
 import {
-  DeleteIcon,
   CheckIcon,
-  CodeIcon,
   ClipboardIcon,
+  CodeIcon,
+  DeleteIcon,
   EditIcon,
+  LayoutColumns3Icon,
+  PlayIcon,
 } from "@shopify/polaris-icons";
-import {
-  json,
-  useLocation,
-  useSearchParams,
-  Link as RemixLink,
-  useNavigate,
-} from "@remix-run/react";
+import { useLocation, useSearchParams, useNavigate } from "@remix-run/react";
 import ModernDeleteModal from "../../../../components/deleteModal/ModernDeleteModal";
 import { flag } from "../../../../utils/polarisWebComponents";
 import { useT, useLocale } from "../../../../i18n";
-import "./VideoList.css";
 import { showToast } from "../../../../utils/toast";
 
 export const VideoList = ({
@@ -56,7 +58,7 @@ export const VideoList = ({
   // sort category and then a direction) would read stale state. Read from the
   // pending navigation location when there is one so the UI updates instantly.
   const effectiveParams = new URLSearchParams(
-    nav?.location && nav.location.pathname.includes("/app/videos")
+    nav?.location && nav.location.pathname === "/app/videos"
       ? nav.location.search
       : location.search,
   );
@@ -236,17 +238,17 @@ export const VideoList = ({
   const COPY_ACTIONS = [
     {
       type: "embed",
-      title: t("list.copyEmbed"),
       icon: CodeIcon,
       label: t("list.copyEmbedLabel"),
+      helpText: t("list.copyEmbedHelp"),
       value: (v) =>
         `<s-box class="video-plyr-by-bplugins" data-id="${v.id}"></s-box>`,
     },
     {
       type: "iframe",
-      title: t("list.copyIframe"),
       icon: CodeIcon,
-      label: t("list.copyIframeLabel"),
+      label: t("list.copyIframeMenu"),
+      helpText: t("list.copyIframeHelp"),
       // Zero-setup embed: works on any site with no app embed, theme block or
       // script. The wrapper keeps it responsive at 16:9. window.location.origin
       // is this app's own host, since the admin page is served from it.
@@ -255,7 +257,6 @@ export const VideoList = ({
     },
     {
       type: "id",
-      title: t("list.copyId"),
       icon: ClipboardIcon,
       label: t("list.copyIdLabel"),
       value: (v) => v.id,
@@ -264,103 +265,174 @@ export const VideoList = ({
 
   const rows = Array.isArray(videos) ? videos : [];
 
-  const videoRowMarkup = rows.map((video, index) => (
-    <IndexTable.Row
-      id={video?.id}
-      key={video?.id}
-      selected={selectedResources.includes(video?.id)}
-      position={index}
-    >
-      <IndexTable.Cell>
-        <Text fontWeight="bold" as="span">
-          {startIndex + index + 1}
-        </Text>
-      </IndexTable.Cell>
-      <IndexTable.Cell>
-        {/* stopPropagation: without it, following the title link ALSO toggles
-            this row's IndexTable selection. */}
-        <PolarisLink
-          removeUnderline
-          onClick={(ev) => {
-            // Both are needed: preventDefault keeps Remix in charge of the
-            // navigation, stopPropagation keeps the click from also toggling
-            // this row's IndexTable selection.
-            ev.preventDefault();
-            ev.stopPropagation();
-            navigate(`/app/customize/${video?.id}`);
-          }}
-        >
-          <Text fontWeight="bold" as="span">
-            {(video?.title?.length ?? 0) > 80
-              ? video.title.substring(0, 80) + "..."
-              : video?.title || t("list.untitledPlayer")}
+  // Columns follow Shopify's resource-index pattern: the resource (thumbnail +
+  // title, which is the row's primary link) first, then scannable attributes,
+  // then a compact actions column. Clicking anywhere on a row opens the editor,
+  // so there is no separate Edit button.
+  const headings = [
+    { title: t("list.headingPlayer") },
+    { title: t("list.headingType") },
+    { title: t("list.headingSource") },
+    { title: t("list.headingStatus") },
+    { title: t("list.headingCreated") },
+    { title: t("list.headingActions"), hidden: true, alignment: "end" },
+  ];
+
+  const [copyMenuFor, setCopyMenuFor] = useState(null);
+
+  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+  const formatDate = (iso) => {
+    const date = iso ? new Date(iso) : null;
+    return date && !isNaN(date) ? dateFormat.format(date) : "—";
+  };
+
+  const playerTitle = (video) => video?.title || t("list.untitledPlayer");
+
+  const videoRowMarkup = rows.map((video, index) => {
+    const isMultiple = video?.playerType === "multiple";
+    const title = playerTitle(video);
+    const copiedType = copiedData.id === video.id ? copiedData.type : null;
+    return (
+      <IndexTable.Row
+        id={video?.id}
+        key={video?.id}
+        selected={selectedResources.includes(video?.id)}
+        position={index}
+      >
+        <IndexTable.Cell>
+          <InlineStack gap="300" blockAlign="center" wrap={false}>
+            <Thumbnail
+              size="small"
+              alt=""
+              source={
+                video?.thumbnail ||
+                (isMultiple ? LayoutColumns3Icon : PlayIcon)
+              }
+            />
+            {/* dataPrimaryLink makes a click anywhere on the row follow this
+                link (Polaris' resource-index behaviour). No `url` on purpose:
+                with an href, Polaris turns Cmd/Ctrl-click into window.open of
+                the bare app path, outside the admin frame. stopPropagation
+                keeps a direct click from also toggling the row selection. */}
+            <PolarisLink
+              dataPrimaryLink
+              monochrome
+              removeUnderline
+              onClick={(ev) => {
+                ev?.preventDefault?.();
+                ev?.stopPropagation?.();
+                navigate(`/app/videos/${video?.id}`);
+              }}
+            >
+              <Text as="span" fontWeight="semibold">
+                {title.length > 60 ? `${title.slice(0, 60)}…` : title}
+              </Text>
+            </PolarisLink>
+          </InlineStack>
+        </IndexTable.Cell>
+        <IndexTable.Cell>
+          <Text as="span">
+            {isMultiple ? t("list.typeMultiple") : t("list.typeSingle")}
           </Text>
-        </PolarisLink>
-      </IndexTable.Cell>
-      <IndexTable.Cell>
-        {/* InlineStack replaces the hand-rolled .modern-action-group, and
-            Button replaces five raw <button className="modern-btn">. The
-            e.stopPropagation() calls are load-bearing: without them a click
-            here would also toggle the row's IndexTable selection. */}
-        <InlineStack wrap={false} gap="200">
-          {COPY_ACTIONS.map((action) => {
-            const isCopied =
-              copiedData.id === video.id && copiedData.type === action.type;
-            return (
+        </IndexTable.Cell>
+        <IndexTable.Cell>
+          {isMultiple ? (
+            <Text as="span" tone="subdued">
+              {t("list.sourceMixed")}
+            </Text>
+          ) : (
+            <Text as="span">
+              {videoTypeLabels[video?.videoType] || videoTypeLabels.html5}
+            </Text>
+          )}
+        </IndexTable.Cell>
+        <IndexTable.Cell>
+          {video?.ready ? (
+            <Badge tone="success">{t("list.statusReady")}</Badge>
+          ) : (
+            <Badge tone="attention" progress="incomplete">
+              {t("list.statusNeedsVideo")}
+            </Badge>
+          )}
+        </IndexTable.Cell>
+        <IndexTable.Cell>
+          <Text as="span" tone="subdued">
+            {formatDate(video?.createdAt)}
+          </Text>
+        </IndexTable.Cell>
+        <IndexTable.Cell>
+          {/* Stops clicks here (including ones from the popover, which React
+              bubbles through its portal) from also opening the row or
+              toggling its selection. */}
+          <div onClick={(e) => e.stopPropagation()}>
+            <InlineStack
+              gap="200"
+              align="end"
+              blockAlign="center"
+              wrap={false}
+            >
               <Button
-                key={action.type}
-                icon={isCopied ? CheckIcon : action.icon}
-                accessibilityLabel={action.label}
+                size="slim"
+                icon={EditIcon}
+                accessibilityLabel={t("list.editPlayer", { title })}
                 disabled={flag(isLoading)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCopy(video, action.type, action.value(video));
-                }}
+                onClick={() => navigate(`/app/videos/${video?.id}`)}
               >
-                {isCopied ? tc("copied") : action.title}
+                {tc("edit")}
               </Button>
-            );
-          })}
-        </InlineStack>
-      </IndexTable.Cell>
-      <IndexTable.Cell>
-        <InlineStack wrap={false} gap="200">
-          <Button
-            variant="primary"
-            icon={EditIcon}
-            accessibilityLabel={t("list.editPlayer", {
-              title: video?.title || t("list.playerFallback"),
-            })}
-            disabled={flag(isLoading)}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/app/customize/${video?.id}`);
-            }}
-          >
-            {tc("edit")}
-          </Button>
-          <Button
-            tone="critical"
-            icon={DeleteIcon}
-            accessibilityLabel={t("list.deletePlayer", {
-              title: video?.title || t("list.playerFallback"),
-            })}
-            disabled={flag(isLoading)}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              // ModernDeleteModal opens off `videoForDelete`; the old
-              // shopify.modal.show("delete-confirmation-modal") call that used to
-              // follow this pointed at a <ui-modal> that no longer exists.
-              setVideoForDelete(video);
-            }}
-          >
-            {tc("delete")}
-          </Button>
-        </InlineStack>
-      </IndexTable.Cell>
-    </IndexTable.Row>
-  ));
+              <Popover
+                active={copyMenuFor === video.id}
+                onClose={() => setCopyMenuFor(null)}
+                preferredAlignment="right"
+                activator={
+                  <Button
+                    size="slim"
+                    disclosure
+                    icon={copiedType ? CheckIcon : undefined}
+                    disabled={flag(isLoading)}
+                    accessibilityLabel={t("list.copyMenuLabel", { title })}
+                    onClick={() =>
+                      setCopyMenuFor((open) =>
+                        open === video.id ? null : video.id,
+                      )
+                    }
+                  >
+                    {copiedType ? tc("copied") : t("list.copyCode")}
+                  </Button>
+                }
+              >
+                <ActionList
+                  actionRole="menuitem"
+                  items={COPY_ACTIONS.map((action) => ({
+                    content: action.label,
+                    helpText: action.helpText,
+                    icon: action.icon,
+                    onAction: () => {
+                      setCopyMenuFor(null);
+                      handleCopy(video, action.type, action.value(video));
+                    },
+                  }))}
+                />
+              </Popover>
+              {/* activatorWrapper="div": the default inline <span> sat the
+                  icon button on the text baseline, above the other buttons. */}
+              <Tooltip content={tc("delete")} activatorWrapper="div">
+                <Button
+                  size="slim"
+                  variant="tertiary"
+                  tone="critical"
+                  icon={DeleteIcon}
+                  accessibilityLabel={t("list.deletePlayer", { title })}
+                  disabled={flag(isLoading)}
+                  onClick={() => setVideoForDelete(video)}
+                />
+              </Tooltip>
+            </InlineStack>
+          </div>
+        </IndexTable.Cell>
+      </IndexTable.Row>
+    );
+  });
 
   const promotedBulkActions = [
     {
@@ -376,37 +448,28 @@ export const VideoList = ({
   const TableSkeleton = () => (
     // aria-busy + role=status: previously a screen reader was read an empty
     // data table on every filter, sort and page change.
-    <Box
-      paddingBlockEnd="400"
-      role="status"
-      aria-busy="true"
-      aria-label={t("loadingPlayers")}
-    >
+    <Box role="status" aria-busy="true" aria-label={t("loadingPlayers")}>
       <IndexTable
         resourceName={resourceName}
         itemCount={5}
-        headings={[
-          { title: t("list.headingNumber") },
-          { title: t("list.headingTitle") },
-          { title: t("list.headingCopy") },
-          { title: t("list.headingActions") },
-        ]}
+        headings={headings}
         selectable={false}
       >
         {[0, 1, 2, 3, 4].map((i) => (
           <IndexTable.Row key={i} id={`skel-${i}`} position={i}>
             <IndexTable.Cell>
-              <SkeletonBodyText lines={1} />
+              <InlineStack gap="300" blockAlign="center" wrap={false}>
+                <SkeletonThumbnail size="small" />
+                <Box minWidth="160px">
+                  <SkeletonBodyText lines={1} />
+                </Box>
+              </InlineStack>
             </IndexTable.Cell>
-            <IndexTable.Cell>
-              <SkeletonBodyText lines={1} />
-            </IndexTable.Cell>
-            <IndexTable.Cell>
-              <SkeletonBodyText lines={1} />
-            </IndexTable.Cell>
-            <IndexTable.Cell>
-              <SkeletonBodyText lines={1} />
-            </IndexTable.Cell>
+            {[0, 1, 2, 3, 4].map((c) => (
+              <IndexTable.Cell key={c}>
+                <SkeletonBodyText lines={1} />
+              </IndexTable.Cell>
+            ))}
           </IndexTable.Row>
         ))}
       </IndexTable>
@@ -416,7 +479,7 @@ export const VideoList = ({
   const isNavLoading =
     nav.state === "loading" &&
     nav.location &&
-    nav.location.pathname.includes("/app/videos");
+    nav.location.pathname === "/app/videos";
 
   const filtersBar = (
     <IndexFilters
@@ -464,75 +527,73 @@ export const VideoList = ({
     setSortDateSelected(sortFromUrlToPolaris[sortFromUrl] || "createdAt desc");
   }, [sortFromUrl]);
 
+  const total = paginationInfo?.totalVideos ?? rows.length;
+  const paginationLabel =
+    rows.length > 0
+      ? t("list.pagination", {
+          from: startIndex + 1,
+          to: startIndex + rows.length,
+          total,
+        })
+      : undefined;
+
+  const isEmpty = rows.length === 0 && !hasActiveFilters && !isNavLoading;
+
   return (
     <>
-      <Box className="vp-videolist-footer">
-        {rows.length === 0 && !hasActiveFilters && !isNavLoading ? (
-          <LegacyCard sectioned>
-            <EmptyState
-              heading={t("list.emptyHeading")}
-              action={{ content: t("addNewPlayer"), onAction: toggleModal }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
-              fullWidth
+      {isEmpty ? (
+        <Card>
+          <EmptyState
+            heading={t("list.emptyHeading")}
+            action={{ content: t("addNewPlayer"), onAction: toggleModal }}
+            image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
+          >
+            <Text as="p">{t("list.emptyBody")}</Text>
+          </EmptyState>
+        </Card>
+      ) : (
+        <Card padding="0">
+          {filtersBar}
+          {isNavLoading ? (
+            <TableSkeleton />
+          ) : (
+            <IndexTable
+              resourceName={resourceName}
+              itemCount={rows.length}
+              selectedItemsCount={
+                allResourcesSelected ? "All" : selectedResources.length
+              }
+              onSelectionChange={handleSelectionChange}
+              promotedBulkActions={promotedBulkActions}
+              emptyState={
+                <EmptySearchResult
+                  title={t("list.noResultsHeading")}
+                  description={t("list.noResultsBody")}
+                  withIllustration
+                />
+              }
+              pagination={{
+                hasNext: paginationInfo?.hasNextPage,
+                hasPrevious: paginationInfo?.hasPreviousPage,
+                label: paginationLabel,
+                onNext: () => {
+                  const params = new URLSearchParams(effectiveParams);
+                  params.set("page", paginationInfo?.page + 1);
+                  setSearchParams(params);
+                },
+                onPrevious: () => {
+                  const params = new URLSearchParams(effectiveParams);
+                  params.set("page", Math.max(1, paginationInfo?.page - 1));
+                  setSearchParams(params);
+                },
+              }}
+              headings={headings}
             >
-              <Text as="p">{t("list.emptyBody")}</Text>
-            </EmptyState>
-          </LegacyCard>
-        ) : (
-          <LegacyCard>
-            {filtersBar}
-            {isNavLoading ? (
-              <TableSkeleton />
-            ) : rows.length > 0 ? (
-              <IndexTable
-                resourceName={resourceName}
-                itemCount={rows.length}
-                selectedItemsCount={
-                  allResourcesSelected ? "All" : selectedResources.length
-                }
-                onSelectionChange={handleSelectionChange}
-                promotedBulkActions={promotedBulkActions}
-                pagination={{
-                  hasNext: paginationInfo?.hasNextPage,
-                  hasPrevious: paginationInfo?.hasPreviousPage,
-                  onNext: () => {
-                    const params = new URLSearchParams(effectiveParams);
-                    params.set("page", paginationInfo?.page + 1);
-                    setSearchParams(params);
-                  },
-                  onPrevious: () => {
-                    const params = new URLSearchParams(effectiveParams);
-                    params.set("page", Math.max(1, paginationInfo?.page - 1));
-                    setSearchParams(params);
-                  },
-                }}
-                headings={[
-                  { title: t("list.headingNumber") },
-                  { title: t("list.headingTitle") },
-                  { title: t("list.headingCopy") },
-                  { title: t("list.headingActions") },
-                ]}
-              >
-                {videoRowMarkup}
-              </IndexTable>
-            ) : (
-              <LegacyCard.Section>
-                <EmptyState
-                  heading={t("list.noResultsHeading")}
-                  action={{
-                    content: t("list.clearFilters"),
-                    onAction: handleClearAll,
-                  }}
-                  image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
-                  fullWidth
-                >
-                  <Text as="p">{t("list.noResultsBody")}</Text>
-                </EmptyState>
-              </LegacyCard.Section>
-            )}
-          </LegacyCard>
-        )}
-      </Box>
+              {videoRowMarkup}
+            </IndexTable>
+          )}
+        </Card>
+      )}
       {/* Modern Deletion Modal - Handles both Single and Bulk */}
       <ModernDeleteModal
         open={videoForDelete !== null || activeMultipleDeleteModal}

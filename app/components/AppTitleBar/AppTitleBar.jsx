@@ -28,8 +28,17 @@ const FAQ_ID = "vp-faq";
  *
  * `help={false}` leaves the menu out (Pricing before a plan is chosen, when
  * the in-app destinations would only redirect back to Pricing).
+ *
+ * `breadcrumb={{ label, to }}` shows the parent page before the title in the
+ * admin's title bar ("Videos › Player Settings") for pages that sit under
+ * another one.
  */
-export default function AppTitleBar({ title, help = true, children }) {
+export default function AppTitleBar({
+  title,
+  help = true,
+  breadcrumb,
+  children,
+}) {
   const t = useT("helpMenu");
   const navigate = useNavigate();
   const location = useLocation();
@@ -75,6 +84,11 @@ export default function AppTitleBar({ title, help = true, children }) {
   return (
     <>
       <ui-title-bar title={title}>
+        {breadcrumb && (
+          <a variant="breadcrumb" href={breadcrumb.to}>
+            {breadcrumb.label}
+          </a>
+        )}
         {children}
         {help && (
           <section label={t("button")}>

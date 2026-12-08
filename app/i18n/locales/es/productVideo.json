@@ -42,7 +42,6 @@
   "list.previousPage": "Página anterior",
   "list.nextPage": "Página siguiente",
   "assign.pageTitle": "Asignar video de producto",
-  "assign.backProducts": "Productos",
   "assign.viewOnStore": "Ver en la tienda",
   "assign.step1.title": "Crea un reproductor de video",
   "assign.step1.body": "Ve a Videos desde la barra lateral y crea al menos un reproductor (Único o Cuadrícula). Necesitas un reproductor listo antes de poder asignarlo a un producto.",

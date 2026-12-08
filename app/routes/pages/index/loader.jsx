@@ -4,6 +4,33 @@ import { json, redirect } from "@remix-run/node";
 import { verifyShopPlan } from "../../../utils/planSync.server";
 import { isPlayerReady } from "../../../utils/playerReady";
 
+function toIso(value) {
+  const raw = value?.$numberLong ? Number(value.$numberLong) : value;
+  const date = raw ? new Date(raw) : null;
+  return date && !isNaN(date) ? date.toISOString() : null;
+}
+
+// One list row. `data` can be large (grid items, styles), so only what the
+// table shows is derived from it here; the record itself is never shipped.
+function toListRow({ poster, data, createdAt, ...rest }) {
+  const d = data && typeof data === "object" ? data : {};
+  const playerType = d.playerType === "multiple" ? "multiple" : "single";
+  const isUrl = (v) => typeof v === "string" && /^https?:\/\//.test(v.trim());
+  const thumbnail =
+    (isUrl(poster) && poster) ||
+    (playerType === "multiple" && Array.isArray(d.items)
+      ? d.items.find((item) => isUrl(item?.poster))?.poster
+      : null) ||
+    null;
+  return {
+    ...rest,
+    playerType,
+    thumbnail,
+    createdAt: toIso(createdAt),
+    ready: isPlayerReady({ url: rest.url, poster, data }),
+  };
+}
+
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   // Confirm the stored plan against Shopify billing before anything reads it.
@@ -182,19 +209,25 @@ export const loader = async ({ request }) => {
               videoType: 1,
               poster: 1,
               data: 1,
+              createdAt: 1,
             },
           },
         ],
         options: { collation: { locale: "en", strength: 2 } },
       });
-      return raw.map((doc) => ({
-        id: doc._id?.$oid || String(doc._id),
-        title: doc.title,
-        url: doc.url,
-        shop: doc.shop,
-        videoType: doc.videoType,
-        ready: isPlayerReady(doc),
-      }));
+      return raw.map((doc) =>
+        toListRow({
+          id: doc._id?.$oid || String(doc._id),
+          title: doc.title,
+          url: doc.url,
+          shop: doc.shop,
+          videoType: doc.videoType,
+          // aggregateRaw returns extended JSON: { $date: ... }
+          createdAt: doc.createdAt?.$date ?? doc.createdAt ?? null,
+          poster: doc.poster,
+          data: doc.data,
+        }),
+      );
     }
 
     const findVideosSortedByDate = (direction) =>
@@ -208,19 +241,13 @@ export const loader = async ({ request }) => {
           videoType: true,
           poster: true,
           data: true,
+          createdAt: true,
         },
         // id tiebreak keeps pages stable when rows share the same createdAt
         orderBy: [{ createdAt: direction }, { id: direction }],
         take: limit,
         skip: skip,
-      })
-        // poster/data only feed `ready`; don't ship them to the list.
-        .then((rows) =>
-          rows.map(({ poster, data, ...rest }) => ({
-            ...rest,
-            ready: isPlayerReady({ url: rest.url, poster, data }),
-          })),
-        );
+      }).then((rows) => rows.map(toListRow));
 
     const [video, totalVideos, totalAllVideos] = await Promise.all([
       sort === "title-asc"

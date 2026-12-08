@@ -42,7 +42,7 @@
   "recent.count_many": "{count} lecteurs",
   "recent.count_other": "{count} lecteurs",
   "recent.all": "Tous les lecteurs",
-  "recent.add": "Ajouter un lecteur",
+  "recent.add": "Créer un lecteur",
   "recent.empty": "Aucun lecteur vidéo pour le moment.",
   "recent.createFirst": "Créer votre premier lecteur",
   "recent.untitled": "Lecteur sans titre",

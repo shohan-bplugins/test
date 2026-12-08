@@ -113,6 +113,36 @@ function Highlight({ text, query }) {
 // Inside an opened section, find the visible text that best matches the
 // query (most words, labels before help text, then page order), mark it
 // briefly and scroll it into view.
+/**
+ * Scroll `el` into view inside its own scroll box (the settings sidebar) and
+ * nowhere else. Element.scrollIntoView also scrolls every ancestor, including
+ * the customize page's document, which is overflow:hidden: Safari and Firefox
+ * do move it, and the merchant then has no way to scroll it back.
+ * `block` is "nearest" or "center", as in scrollIntoView.
+ */
+function scrollWithin(el, block = "nearest") {
+  if (!el) return;
+  let box = el.parentElement;
+  while (box && box !== document.body) {
+    const oy = getComputedStyle(box).overflowY;
+    if ((oy === "auto" || oy === "scroll") && box.scrollHeight > box.clientHeight)
+      break;
+    box = box.parentElement;
+  }
+  if (!box || box === document.body) return;
+  const b = box.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  let delta = 0;
+  if (block === "center") {
+    delta = r.top + r.height / 2 - (b.top + box.clientHeight / 2);
+  } else if (r.top < b.top) {
+    delta = r.top - b.top;
+  } else if (r.bottom > b.top + box.clientHeight) {
+    delta = Math.min(r.bottom - (b.top + box.clientHeight), r.top - b.top);
+  }
+  if (delta) box.scrollBy({ top: delta, behavior: "smooth" });
+}
+
 const HIT_CLASS = "svp-search-hit";
 const LABEL_SELECTOR = "label, legend, h2, h3, h4, .Polaris-Label";
 function revealHit(root, query) {
@@ -154,7 +184,7 @@ function revealHit(root, query) {
   }
   if (!best) return false;
   best.classList.add(HIT_CLASS);
-  best.scrollIntoView({ block: "center", behavior: "smooth" });
+  scrollWithin(best, "center");
   setTimeout(() => best.classList.remove(HIT_CLASS), 2400);
   return true;
 }
@@ -429,7 +459,7 @@ const Collapse = ({
     if (isOpen && userOpenedRef.current && rootRef.current) {
       userOpenedRef.current = false;
       requestAnimationFrame(() =>
-        rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+        scrollWithin(rootRef.current),
       );
     }
   }, [isOpen]);
@@ -445,7 +475,7 @@ const Collapse = ({
     requestAnimationFrame(() => {
       const body = rootRef.current?.querySelector(".svp-collapse__body");
       if (!revealHit(body, query))
-        rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        scrollWithin(rootRef.current);
     });
   }, [isOpen, revealFor, title, searching, query, clearReveal]);
 

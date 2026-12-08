@@ -33,7 +33,7 @@ import {
  * and `secondary-actions` slots, so its three unslotted buttons were never
  * assigned anywhere and the control rendered as empty space — Carousel and
  * Slider were unreachable even though both are implemented end to end (the
- * preview in app.customize.$id.jsx and `svp-player.js` on the storefront).
+ * preview in app.videos_.$id.jsx and `svp-player.js` on the storefront).
  * Slotting them properly is not a fix either: a segmented group requires
  * gap="none", which only accepts `secondary` variants, leaving no way to show
  * which mode is active.

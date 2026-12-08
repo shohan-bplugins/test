@@ -33,12 +33,12 @@ const body = `
 <p>You may connect a Google Drive, Dropbox, TikTok or Instagram account so you can use your videos from it. Connecting is always your choice, and you can disconnect at any time.</p>
 <div class="table-wrap"><table>
   <tr><th>Service</th><th>What we access</th><th>What we store</th></tr>
-  <tr><td>Google Drive</td><td>Your account name and email address; the list of video files in your Drive (name, file ID, thumbnail, file type, size); the sharing setting of videos you select</td><td>Encrypted access and refresh tokens; account name and email; details of the videos you add</td></tr>
+  <tr><td>Google Drive</td><td>Your account name and email address; the video files you choose in the Google Picker (name, file ID, thumbnail, file type, size) and their sharing setting. We cannot see any other file in your Drive.</td><td>Encrypted access and refresh tokens; account name and email; details of the videos you add</td></tr>
   <tr><td>Dropbox</td><td>Your account name and email address; the list of video files in your Dropbox (name, path, file ID, thumbnail, size); a shared link for videos you select</td><td>Encrypted access and refresh tokens; account name and email; details of the videos you add</td></tr>
   <tr><td>TikTok</td><td>Your basic profile (display name, avatar, open ID); the list of your public videos (ID, title, cover image, embed link)</td><td>Encrypted access and refresh tokens; profile name; details of the videos you add</td></tr>
   <tr><td>Instagram</td><td>Your Business or Creator account's basic profile (username, account ID); your media (ID, caption, thumbnail, permalink, media type)</td><td>Encrypted access token; username; details of the videos you add</td></tr>
 </table></div>
-<p>"Details of the videos you add" means the video's ID, name, a thumbnail link and the link used to play it. Tokens are encrypted at rest with AES-256-GCM and are never sent to your browser or storefront. <strong>We do not download, copy or re-host your video files</strong>: they play from the original service. We do not read documents, photos or any other non-video files in your Google Drive or Dropbox.</p>
+<p>"Details of the videos you add" means the video's ID, name, a thumbnail link and the link used to play it. Tokens are encrypted at rest with AES-256-GCM. Refresh tokens never leave our servers. To open the Google Picker, a short-lived Google access token (valid for about one hour) is sent only to your own browser while you are signed in to the App's admin; tokens are never sent to your storefront or its visitors. <strong>We do not download, copy or re-host your video files</strong>: they play from the original service. With Google Drive, the App can only access the video files you choose in the Google Picker; it cannot see or open any other file in your Drive. We do not read documents, photos or any other non-video files in your Dropbox.</p>
 
 <h3>1.4 Storefront visitors (video analytics)</h3>
 <p>To show merchants how their videos perform, the video player on your storefront records anonymous viewing statistics. For each play we store:</p>
@@ -69,9 +69,9 @@ const body = `
 <p>When you connect Google Drive, the App asks for this permission:</p>
 <div class="table-wrap"><table>
   <tr><th>Scope</th><th>Why we need it</th></tr>
-  <tr><td><code>https://www.googleapis.com/auth/drive</code></td><td>To list the video files in your Drive so you can pick them inside the App, and to set a video you select to "Anyone with the link can view" so it can play on your storefront.</td></tr>
+  <tr><td><code>https://www.googleapis.com/auth/drive.file</code></td><td>To use only the video files you choose in the Google Picker: read their name, type, size and thumbnail, show them in the App, set each one to "Anyone with the link can view" so it can play on your storefront, and play it in the App's preview. This permission gives the App no access to any file you have not chosen.</td></tr>
 </table></div>
-<p>We only read video files. We do not open, read, change or delete any other files. If you change a video's sharing setting back in Google Drive, that video will stop playing on your store.</p>
+<p>You choose videos in the Google Picker, a window provided by Google. The App receives nothing until you click Select, and then only the files you selected. We never list, open, change or delete any other file, and we never delete any file. If you change a video's sharing setting back in Google Drive, that video will stop playing on your store.</p>
 <p><strong>Limited Use disclosure.</strong> ${appName}'s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. In particular:</p>
 <ul>
   <li>We use Google user data only to provide the video library and playback features visible in the App.</li>

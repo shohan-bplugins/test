@@ -41,7 +41,7 @@
   "recent.count_one": "{count}個のプレーヤー",
   "recent.count_other": "{count}個のプレーヤー",
   "recent.all": "すべてのプレーヤー",
-  "recent.add": "プレーヤーを追加",
+  "recent.add": "プレーヤーを作成",
   "recent.empty": "動画プレーヤーはまだありません。",
   "recent.createFirst": "最初のプレーヤーを作成",
   "recent.untitled": "無題のプレーヤー",

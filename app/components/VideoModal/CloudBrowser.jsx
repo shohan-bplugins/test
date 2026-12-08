@@ -5,7 +5,6 @@ import {
   BlockStack,
   Box,
   Button,
-  ButtonGroup,
   Icon,
   InlineStack,
   Spinner,
@@ -14,30 +13,29 @@ import {
 } from "@shopify/polaris";
 import {
   ClockIcon,
-  FolderIcon,
-  PlayIcon,
+  PlusIcon,
   RefreshIcon,
   SearchIcon,
 } from "@shopify/polaris-icons";
 import MediaCard from "../MediaCard/MediaCard";
-import { appFetch } from "./cloudPickers";
+import { appFetch, openDrivePicker } from "./cloudPickers";
 import { libraryItemToEdge } from "./VideoFolders";
 import { useT, useLocale } from "../../i18n";
 
 /**
- * Browse a connected Google Drive or Dropbox inside the media modal.
+ * A connected Google Drive or Dropbox inside the media modal.
  *
- * Shows every video in the account (newest first) with search; Google Drive
- * can also be browsed folder by folder. Clicking a video shares it publicly,
- * adds it to the library and selects it, so "Insert selected" works like any
- * other file.
+ * Google Drive (drive.file scope): the list shows only the videos the
+ * merchant has chosen for this app. "Choose from Google Drive" opens the
+ * Google Picker; each chosen video is shared publicly, added to the library,
+ * and the first one is selected. The app never lists the rest of the Drive.
  *
- * Staying in sync: the account is connected once (the server keeps a refresh
- * token), and the list is re-fetched while it is on screen — every
- * SYNC_INTERVAL, when the tab becomes visible again, and on Refresh — so
- * videos uploaded to Drive or Dropbox appear without reconnecting or
- * reopening anything. Polling (not webhooks) because the modal only needs
- * fresh data while it is open.
+ * Dropbox: shows every video in the account (newest first), re-fetched while
+ * on screen — every SYNC_INTERVAL, when the tab becomes visible again, and on
+ * Refresh — so new uploads appear without reconnecting.
+ *
+ * Clicking a video shares it, adds it to the library and selects it, so
+ * "Insert selected" works like any other file.
  */
 
 const ENDPOINTS = {
@@ -73,14 +71,14 @@ export default function CloudBrowser({
   refreshKey,
   account,
   onDisconnect,
+  // Public Google config (API key, project number) for the Picker.
+  config,
 }) {
   const t = useT("media");
   const locale = useLocale();
   const endpoint = ENDPOINTS[provider];
   const isDrive = provider === "gdrive";
 
-  const [mode, setMode] = useState("all"); // "all" | "folders" (Drive only)
-  const [path, setPath] = useState([{ id: "root", name: null }]);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [data, setData] = useState(null);
@@ -91,6 +89,7 @@ export default function CloudBrowser({
   const [preparing, setPreparing] = useState(null);
   const [previewing, setPreviewing] = useState(null);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [picking, setPicking] = useState(false);
   const requestId = useRef(0);
   const rootRef = useRef(null);
 
@@ -106,19 +105,14 @@ export default function CloudBrowser({
     return () => io.disconnect();
   }, []);
 
-  const folder = path[path.length - 1];
-  const browsingFolders = isDrive && mode === "folders" && !query;
-
   const urlFor = useCallback(
     (page) => {
       const params = new URLSearchParams();
       if (query) params.set("q", query);
-      else if (isDrive && mode === "folders") params.set("folder", folder.id);
-      else if (isDrive) params.set("view", "all");
       if (page) params.set(isDrive ? "pageToken" : "cursor", page);
       return `${endpoint}?${params}`;
     },
-    [endpoint, isDrive, mode, folder.id, query],
+    [endpoint, isDrive, query],
   );
 
   const handleFailure = useCallback(
@@ -197,9 +191,11 @@ export default function CloudBrowser({
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Poll while visible, and catch up as soon as the merchant comes back
-  // (e.g. after uploading in another tab).
+  // Dropbox: poll while visible, and catch up as soon as the merchant comes
+  // back (e.g. after uploading in another tab). Not for Drive: with
+  // drive.file, new videos only arrive through the Picker, which reloads.
   useEffect(() => {
+    if (isDrive) return undefined;
     const doc = rootRef.current?.ownerDocument || document;
     const win = doc.defaultView || window;
     const visible = () => doc.visibilityState !== "hidden";
@@ -216,21 +212,22 @@ export default function CloudBrowser({
       doc.removeEventListener("visibilitychange", onVisible);
       win.removeEventListener("focus", onVisible);
     };
-  }, [sync]);
+  }, [sync, isDrive]);
+
+  // Share the video and add it to the library; returns its library row.
+  const prepare = (video) =>
+    appFetch(endpoint, isDrive ? { fileId: video.id } : { id: video.id });
+
+  // Same id as the browsing card, so the card shows as selected.
+  const select = (video, item) =>
+    toggleFileSelection(libraryItemToEdge(item, `${provider}:${video.id}`).node);
 
   const choose = async (video) => {
     if (preparing) return;
     setPreparing(video.id);
     setError(null);
     try {
-      const { item } = await appFetch(
-        endpoint,
-        isDrive ? { fileId: video.id } : { id: video.id },
-      );
-      // Same id as the browsing card, so the card shows as selected.
-      toggleFileSelection(
-        libraryItemToEdge(item, `${provider}:${video.id}`).node,
-      );
+      select(video, (await prepare(video)).item);
     } catch (err) {
       if (err.code === "reconnect") onReconnect?.();
       else if (err.code === "share") {
@@ -268,17 +265,49 @@ export default function CloudBrowser({
     }
   };
 
-  const switchMode = (next) => {
-    setMode(next);
-    setSearch("");
-    setQuery("");
-    setPath([{ id: "root", name: null }]);
-  };
-
-  const openFolder = (f) => {
-    setSearch("");
-    setQuery("");
-    setPath((p) => [...p, f]);
+  // Google Drive: open the Google Picker with the connection's short-lived
+  // token, then share and add every chosen video (the server does both) and
+  // select the first one.
+  const chooseFromDrive = async () => {
+    if (picking) return;
+    setPicking(true);
+    setError(null);
+    try {
+      const { token } = await appFetch("/app/api/cloud", {
+        intent: "pickerToken",
+        provider: "gdrive",
+      });
+      const win = rootRef.current?.ownerDocument?.defaultView || window;
+      const picked = await openDrivePicker(win, {
+        apiKey: config?.googleApiKey,
+        appId: config?.googleAppId,
+        accessToken: token,
+      });
+      if (!picked.length) return;
+      const failed = [];
+      let first = null;
+      for (const video of picked) {
+        try {
+          const { item } = await prepare(video);
+          if (!first) first = { video, item };
+        } catch (err) {
+          if (err.code === "reconnect") throw err;
+          failed.push(video.name);
+        }
+      }
+      if (first) select(first.video, first.item);
+      if (failed.length) {
+        setError(t("cloud.shareFailed", { names: failed.join(", ") }));
+      }
+      setSearch("");
+      setQuery("");
+      load();
+    } catch (err) {
+      if (err.code === "reconnect") onReconnect?.();
+      else setError(t("cloud.openFailed"));
+    } finally {
+      setPicking(false);
+    }
   };
 
   const time = syncedAt
@@ -352,32 +381,24 @@ export default function CloudBrowser({
           </InlineStack>
         </div>
 
-        {/* View switch (Drive only) and search. */}
+        {/* Choose from Google Drive (Drive only) and search. */}
         <InlineStack gap="200" blockAlign="center" wrap={false}>
           {isDrive ? (
-            <ButtonGroup variant="segmented">
-              <Button
-                icon={PlayIcon}
-                pressed={mode === "all"}
-                onClick={() => switchMode("all")}
-              >
-                {t("browse.all")}
-              </Button>
-              <Button
-                icon={FolderIcon}
-                pressed={mode === "folders"}
-                onClick={() => switchMode("folders")}
-              >
-                {t("browse.folders")}
-              </Button>
-            </ButtonGroup>
+            <Button
+              variant="primary"
+              icon={PlusIcon}
+              loading={picking}
+              onClick={chooseFromDrive}
+            >
+              {t("drive.choose")}
+            </Button>
           ) : null}
           <div style={{ flex: 1, minWidth: 0 }}>
             <TextField
-              label={t(isDrive ? "drive.search" : "dropbox.search")}
+              label={t(isDrive ? "drive.searchChosen" : "dropbox.search")}
               labelHidden
               prefix={<Icon source={SearchIcon} tone="subdued" />}
-              placeholder={t(isDrive ? "drive.search" : "dropbox.search")}
+              placeholder={t(isDrive ? "drive.searchChosen" : "dropbox.search")}
               value={search}
               onChange={setSearch}
               clearButton
@@ -393,34 +414,8 @@ export default function CloudBrowser({
             <Text as="span" fontWeight="semibold" truncate>
               {t("drive.searchResults", { query })}
             </Text>
-          ) : browsingFolders ? (
-            <InlineStack gap="100" blockAlign="center" wrap>
-              <Icon source={FolderIcon} tone="subdued" />
-              {path.map((p, i) => (
-                <InlineStack key={p.id} gap="100" blockAlign="center">
-                  {i > 0 ? (
-                    <Text as="span" tone="subdued">
-                      /
-                    </Text>
-                  ) : null}
-                  {i === path.length - 1 ? (
-                    <Text as="span" fontWeight="semibold">
-                      {p.name || t("drive.myDrive")}
-                    </Text>
-                  ) : (
-                    <Button
-                      variant="plain"
-                      onClick={() => setPath(path.slice(0, i + 1))}
-                    >
-                      {p.name || t("drive.myDrive")}
-                    </Button>
-                  )}
-                </InlineStack>
-              ))}
-            </InlineStack>
           ) : (
-            // The switch above already says "All videos"; say how the list
-            // is ordered instead of repeating it.
+            // Say how the list is ordered.
             <InlineStack gap="100" blockAlign="center" wrap={false}>
               <Icon source={ClockIcon} tone="subdued" />
               <Text as="span" tone="subdued">
@@ -454,28 +449,29 @@ export default function CloudBrowser({
             </Box>
           ) : null}
 
-          {browsingFolders && data?.folders?.length ? (
-            <InlineStack gap="200" wrap>
-              {data.folders.map((f) => (
-                <Button
-                  key={f.id}
-                  icon={FolderIcon}
-                  onClick={() => openFolder(f)}
-                >
-                  {f.name}
-                </Button>
-              ))}
-            </InlineStack>
-          ) : null}
-
-          {data &&
-          !data.videos.length &&
-          !(browsingFolders && data.folders.length) &&
-          !loading ? (
+          {data && !data.videos.length && !loading ? (
             <Box padding="600">
-              <Text as="p" alignment="center" tone="subdued">
-                {query ? t("drive.noResults") : t("folder.empty")}
-              </Text>
+              {isDrive && !query ? (
+                // Nothing chosen yet: explain the Picker and offer it.
+                <BlockStack gap="300" inlineAlign="center">
+                  <Box maxWidth="420px">
+                    <Text as="p" alignment="center" tone="subdued">
+                      {t("drive.empty")}
+                    </Text>
+                  </Box>
+                  <Button
+                    icon={PlusIcon}
+                    loading={picking}
+                    onClick={chooseFromDrive}
+                  >
+                    {t("drive.choose")}
+                  </Button>
+                </BlockStack>
+              ) : (
+                <Text as="p" alignment="center" tone="subdued">
+                  {query ? t("drive.noResults") : t("folder.empty")}
+                </Text>
+              )}
             </Box>
           ) : null}
 

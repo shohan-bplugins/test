@@ -42,7 +42,7 @@
   "recent.count_many": "{count} reproductores",
   "recent.count_other": "{count} reproductores",
   "recent.all": "Todos los reproductores",
-  "recent.add": "Agregar reproductor",
+  "recent.add": "Crear reproductor",
   "recent.empty": "Aún no hay reproductores de video.",
   "recent.createFirst": "Crea tu primer reproductor",
   "recent.untitled": "Reproductor sin título",

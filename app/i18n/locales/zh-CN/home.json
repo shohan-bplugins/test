@@ -41,7 +41,7 @@
   "recent.count_one": "{count} 个播放器",
   "recent.count_other": "{count} 个播放器",
   "recent.all": "所有播放器",
-  "recent.add": "添加播放器",
+  "recent.add": "创建播放器",
   "recent.empty": "还没有视频播放器。",
   "recent.createFirst": "创建您的第一个播放器",
   "recent.untitled": "未命名播放器",

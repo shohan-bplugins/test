@@ -1148,6 +1148,80 @@ function svpCssValue(value) {
     .slice(0, 200);
 }
 
+// The password screen's accent colours, taken from the player's brand colour
+// on every player, old and new (the merchant asked for this explicitly). The
+// stock green is only the fallback when no brand colour is set.
+var SVP_PW_STOCK = {
+  accent: "#1a8d5a",
+  hover: "#15734a",
+  tint: "#eef9f3",
+  ring: "rgba(26, 141, 90, 0.15)",
+  shadow: "rgba(26, 141, 90, 0.2)",
+  shadowHover: "rgba(26, 141, 90, 0.3)",
+  text: "#ffffff",
+  icon: "#1a8d5a",
+};
+// [r, g, b] for #rgb / #rrggbb / rgb() / rgba(), else null.
+function svpParseRgb(c) {
+  var s = String(c || "").trim().toLowerCase();
+  var m = s.match(/^#([0-9a-f]{3,8})$/);
+  if (m) {
+    var h = m[1];
+    if (h.length === 3 || h.length === 4)
+      h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length < 6) return null;
+    return [0, 2, 4].map(function (i) {
+      return parseInt(h.slice(i, i + 2), 16);
+    });
+  }
+  m = s.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+  if (m) return [+m[1], +m[2], +m[3]].map(function (v) { return Math.min(255, v); });
+  return null;
+}
+function svpPasswordColors(rec, brand) {
+  var accent = svpCssValue(brand || "");
+  if (!accent) return SVP_PW_STOCK;
+  var rgb = svpParseRgb(accent);
+  if (!rgb) {
+    // A colour we can't parse (a named colour, hsl()…): use it as-is and let
+    // color-mix derive the tints.
+    return {
+      accent: accent,
+      hover: "color-mix(in srgb, " + accent + " 85%, #000)",
+      tint: "color-mix(in srgb, " + accent + " 10%, #fff)",
+      ring: "color-mix(in srgb, " + accent + " 15%, transparent)",
+      shadow: "color-mix(in srgb, " + accent + " 20%, transparent)",
+      shadowHover: "color-mix(in srgb, " + accent + " 30%, transparent)",
+      text: "#ffffff",
+      icon: accent,
+    };
+  }
+  var r = rgb[0], g = rgb[1], b = rgb[2];
+  var lin = function (v) {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  var mix = function (t, w) {
+    return "rgb(" + [r, g, b].map(function (v) {
+      return Math.round(v * (1 - w) + t * w);
+    }).join(", ") + ")";
+  };
+  var a = function (o) { return "rgba(" + r + ", " + g + ", " + b + ", " + o + ")"; };
+  return {
+    accent: "rgb(" + r + ", " + g + ", " + b + ")",
+    hover: mix(0, 0.15),
+    tint: mix(255, 0.9),
+    // A very light brand colour would vanish on the white card's lock disc.
+    icon: lum > 0.6 ? mix(0, 0.45) : "rgb(" + r + ", " + g + ", " + b + ")",
+    ring: a(0.15),
+    shadow: a(0.2),
+    shadowHover: a(0.3),
+    // Pick whichever of white/near-black reads better on the button.
+    text: lum > 0.179 ? "#111827" : "#ffffff",
+  };
+}
+
 function svpCleanSettings(value, key, depth) {
   depth = depth || 0;
   if (depth > 10) return null;
@@ -2228,7 +2302,7 @@ function OverlayInit(index, rawOverlay, playerWrapper, isSmallOverlay = false) {
 //  - the iframe ignores the pointer, so hovering never wakes the provider's
 //    overlays, and clicks fall through to Plyr's own click-to-play;
 //  - once the video ends, Plyr's poster is shown over the end screen.
-// The same CSS is used by the admin preview (app.customize.$id.jsx).
+// The same CSS is used by the admin preview (app.videos_.$id.jsx).
 var SVP_HIDE_EMBED_UI_CSS =
   ".svp-hide-embed-ui .plyr--youtube .plyr__video-embed," +
   ".svp-hide-embed-ui .plyr--vimeo .plyr__video-embed{overflow:hidden;position:relative}" +
@@ -9281,6 +9355,7 @@ window.svpRefresh = function () {
                 }
               }, 8000);
 
+              const svpPw = svpPasswordColors(data, style?.brandColor);
               const passwordOverlayHtml = `<div id="videoPasswordWrapper-${id}-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; animation: vpFadeIn 0.4s ease-out forwards;">
               <style>
                 #starVideoPlayer-${id}-${index} .plyr__control--overlaid {
@@ -9306,13 +9381,13 @@ window.svpRefresh = function () {
                 #videoPasswordWrapper-${id}-${index} .lock-icon {
                   width: 36px;
                   height: 36px;
-                  background: #eef9f3;
+                  background: ${svpPw.tint};
                   border-radius: 50%;
                   display: flex;
                   align-items: center;
                   justify-content: center;
                   margin: 0 auto 10px auto;
-                  color: #1a8d5a;
+                  color: ${svpPw.icon};
                   animation: vpLockPulse 2.5s infinite ease-in-out;
                 }
                 #videoPasswordWrapper-${id}-${index} .password-card h2 {
@@ -9328,16 +9403,16 @@ window.svpRefresh = function () {
                   width: 100%; padding: 8px 12px; font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; outline: none; background: #f9fafb; color: #111827; transition: all 0.3s ease; box-sizing: border-box;
                 }
                 #videoPasswordWrapper-${id}-${index} input:focus {
-                  border-color: #1a8d5a; background: #ffffff; box-shadow: 0 0 0 2.5px rgba(26, 141, 90, 0.15);
+                  border-color: ${svpPw.accent}; background: #ffffff; box-shadow: 0 0 0 2.5px ${svpPw.ring};
                 }
                 #videoPasswordWrapper-${id}-${index} button {
-                  width: 100%; padding: 8px 16px; font-size: 13px; font-weight: 600; background: #1a8d5a; color: #ffffff; border: none; border-radius: 8px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 4px 6px -1px rgba(26, 141, 90, 0.2);
+                  width: 100%; padding: 8px 16px; font-size: 13px; font-weight: 600; background: ${svpPw.accent}; color: ${svpPw.text}; border: none; border-radius: 8px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 4px 6px -1px ${svpPw.shadow};
                 }
                 #videoPasswordWrapper-${id}-${index} button:hover {
-                  background: #15734a; transform: translateY(-1px); box-shadow: 0 6px 10px -3px rgba(26, 141, 90, 0.3);
+                  background: ${svpPw.hover}; transform: translateY(-1px); box-shadow: 0 6px 10px -3px ${svpPw.shadowHover};
                 }
                 #videoPasswordWrapper-${id}-${index} button:active {
-                  transform: translateY(0); box-shadow: 0 2px 4px -1px rgba(26, 141, 90, 0.2);
+                  transform: translateY(0); box-shadow: 0 2px 4px -1px ${svpPw.shadow};
                 }
                 @media (max-width: 480px) {
                   #videoPasswordWrapper-${id}-${index} .password-card {

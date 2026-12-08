@@ -50,6 +50,7 @@ import "../styles/styles.css";
 import { verifyShopPlan } from "../utils/planSync.server";
 import { requestReviewAfterTask } from "../utils/reviewPrompt.client";
 import { useT } from "../i18n";
+import { useGoBack } from "../utils/useGoBack";
 import AppTitleBar from "../components/AppTitleBar/AppTitleBar";
 import { getServerT } from "../i18n/i18n.server";
 
@@ -378,7 +379,7 @@ function AssignedRow({
         </InlineStack>
 
         <InlineStack gap="300" wrap={false}>
-          {/* Nothing to customize — /app/customize/:id would 404 on an id that
+          {/* Nothing to customize — /app/videos/:id would 404 on an id that
               is no longer in the shop's video list. */}
           <Button icon={EditIcon} onClick={onEdit} disabled={missing}>
             {t("assign.customize")}
@@ -474,6 +475,8 @@ export default function ProductVideoAssign() {
     }
   }, [actionData]);
   const navigate = useNavigate();
+  // Previous page; the product list when this page was opened directly.
+  const goBack = useGoBack("/app/product-video");
   const navigation = useNavigation();
   const submit = useSubmit();
 
@@ -637,8 +640,8 @@ export default function ProductVideoAssign() {
     <Page
       title={t("assign.pageTitle")}
       backAction={{
-        content: t("assign.backProducts"),
-        url: "/app/product-video",
+        content: tc("back"),
+        onAction: goBack,
       }}
       primaryAction={
         previewUrl
@@ -755,7 +758,7 @@ export default function ProductVideoAssign() {
                     dragging={dragIndex === i}
                     isOver={overIndex === i && dragIndex !== i}
                     dropPos={dropPos}
-                    onEdit={() => navigate(`/app/customize/${id}`)}
+                    onEdit={() => navigate(`/app/videos/${id}`)}
                     onRemove={() => setRemoveTarget(id)}
                     dnd={dnd}
                   />

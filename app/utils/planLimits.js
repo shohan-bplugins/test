@@ -15,7 +15,7 @@
  *     through to plans[0] and was shown as Free.
  *   - `app.product-video` hardcoded the string "Unlimited" for every shop,
  *     including Free ones limited to 5.
- *   - `app.videos`, `app.customize`, `app.analytics` and `app.api.ticket` each
+ *   - `app.videos`, `app.videos_.$id` (player settings), `app.analytics` and `app.api.ticket` each
  *     inlined the magic number 5 to mean "more than Free".
  *
  * The Plans collection in Mongo is the catalogue of record. Everything here

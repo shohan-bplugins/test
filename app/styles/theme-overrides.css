@@ -12,6 +12,16 @@
   --p-color-bg-fill-brand-active: #115c3b;
   --p-color-bg-fill-brand-selected: #115c3b;
   --p-color-bg-fill-brand-disabled: var(--app-primary-border, #a3d9bc);
+
+  /* Polaris web components (s-select, s-text-field, s-color-field…) draw
+     field borders at --p-border-width-0165, which nothing defines, so they
+     fall back to .04125rem (0.66px). Chrome rounds a sub-pixel border up to
+     1px; Safari on a 1x screen does not, so whole sides of the fields vanish
+     (seen on the Popup & Lightbox selects). Custom properties inherit into
+     shadow roots, so pinning it to 1px here fixes every s-* field. The
+     -f4125 suffix is polaris-1.js's build hash: if Safari borders break
+     again after a Polaris update, check the new suffix in the bundle. */
+  --p-border-width-0165-f4125: 1px;
 }
 
 /* Solid green primary buttons — drop Polaris's default gradient sheen so the

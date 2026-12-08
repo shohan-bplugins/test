@@ -416,7 +416,7 @@ export const action = async ({ request }) => {
         if (formData.get("preventRedirect") === "true") {
           return json({ id: createVideo?.id });
         }
-        return redirect(`/app/customize/${createVideo?.id}`);
+        return redirect(`/app/videos/${createVideo?.id}`);
       } else {
         // A POST with no file metadata isn't an upload — just hand back the
         // file lists, as before (the staged upload used to come back empty).

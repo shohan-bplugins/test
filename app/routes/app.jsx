@@ -8,6 +8,7 @@ import {
   useNavigation,
 } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
+import { useTrackNavHistory } from "../utils/useGoBack";
 import { AppProvider } from "@shopify/shopify-app-remix/react";
 import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 import variablesStyles from "../styles/variables.css?url";
@@ -178,6 +179,8 @@ function AppLayout({ apiKey, shop, planChosen }) {
 
   const navigation = useNavigation();
   const location = useLocation();
+  // Feeds the back buttons (utils/useGoBack) the in-app page history.
+  useTrackNavHistory();
   const loading =
     navigation.state === "loading" || navigation.state === "submitting";
   // Arriving at Pricing from another page: its loader waits on Shopify
