@@ -41,13 +41,10 @@ const BANNER_CSS = `
 .bnp-ctrl{position:absolute;z-index:3;display:flex;gap:8px}
 .bnp-cp-top-right{top:16px;right:16px}.bnp-cp-top-left{top:16px;left:16px}
 .bnp-cp-bottom-right{bottom:16px;right:16px}.bnp-cp-bottom-left{bottom:16px;left:16px}
-.bnp-has-prog .bnp-cp-bottom-right,.bnp-has-prog .bnp-cp-bottom-left{bottom:20px}
 .bnp-cbtn{all:unset;box-sizing:border-box;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .bnp-ct-light .bnp-cbtn{background:rgba(255,255,255,.9);color:#111;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .bnp-ct-dark .bnp-cbtn{background:rgba(0,0,0,.45);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .bnp-cbtn svg{width:18px;height:18px;fill:currentColor}
-.bnp-prog{position:absolute;left:0;right:0;bottom:0;z-index:3;height:3px;background:rgba(255,255,255,.3);border-radius:0 0 var(--bn-r) var(--bn-r);overflow:hidden;pointer-events:none}
-.bnp-prog i{display:block;height:100%;background:#fff}
 .bnp-empty{position:relative;z-index:2;opacity:.6;font-size:13px}
 .bnp-m.bnp{align-items:flex-end}
 .bnp-m .bnp-shade{background:linear-gradient(0deg,rgba(0,0,0,calc(var(--bn-ov) + .2)) 0%,rgba(0,0,0,0) 70%)}
@@ -91,9 +88,6 @@ export default function BannerPreview({ banner, video, shoppable, device = "desk
   const t = useT("customize");
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
-  // How far the video has played (0–100), for the progress line. Uploaded
-  // videos only: an embed's time isn't readable here.
-  const [played, setPlayed] = useState(0);
   const videoRef = useRef(null);
   const boxRef = useRef(null);
   const [box, setBox] = useState({ w: 800, h: 450 });
@@ -130,10 +124,6 @@ export default function BannerPreview({ banner, video, shoppable, device = "desk
         muted
         loop
         playsInline
-        onTimeUpdate={(e) => {
-          const v = e.currentTarget;
-          setPlayed(v.duration > 0 ? Math.min(100, (v.currentTime / v.duration) * 100) : 0);
-        }}
       />
     );
   } else if ((src === "youtube" || src === "shorts") && youTubeId(url)) {
@@ -187,7 +177,7 @@ export default function BannerPreview({ banner, video, shoppable, device = "desk
         <div className="bnp-wrap">
           <div
             ref={boxRef}
-            className={`bnp bnp-a-${banner.align}${c.progress ? " bnp-has-prog" : ""}${banner.size === "ratio" ? " bnp-ratio" : ""}${phone ? " bnp-m" : device === "tablet" ? " bnp-t" : ""}`}
+            className={`bnp bnp-a-${banner.align}${banner.size === "ratio" ? " bnp-ratio" : ""}${phone ? " bnp-m" : device === "tablet" ? " bnp-t" : ""}`}
             style={{
               "--bn-h": `${height}px`,
               "--bn-ar": aspect,
@@ -274,11 +264,6 @@ export default function BannerPreview({ banner, video, shoppable, device = "desk
                     {ICON_FS}
                   </button>
                 )}
-              </div>
-            )}
-            {c.progress && (
-              <div className="bnp-prog" aria-hidden="true">
-                <i style={{ width: `${src === "file" ? played : 35}%` }} />
               </div>
             )}
           </div>

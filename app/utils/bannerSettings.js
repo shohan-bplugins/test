@@ -44,13 +44,12 @@ export const DEFAULT_BANNER = Object.freeze({
   // The player's shoppable product cards, under the text.
   showProducts: true,
   // The banner's own controls. The video always starts muted and looping;
-  // these let shoppers turn the sound on, pause it, watch it full screen
-  // (with the player's usual controls) and see how far it has played.
+  // these let shoppers turn the sound on, pause it and watch it full screen
+  // (with the player's usual controls).
   controls: {
     sound: true,
     play: false,
     fullscreen: false,
-    progress: false,
     position: "top-right",
     theme: "light",
   },
@@ -106,7 +105,6 @@ export function normalizeBanner(raw) {
       sound: bool(c.sound, bool(r.showMute, dc.sound)),
       play: bool(c.play, dc.play),
       fullscreen: bool(c.fullscreen, dc.fullscreen),
-      progress: bool(c.progress, dc.progress),
       position: pick(c.position, BANNER_CONTROL_POSITIONS, dc.position),
       theme: pick(c.theme, BANNER_CONTROL_THEMES, dc.theme),
     },

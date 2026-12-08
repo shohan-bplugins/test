@@ -7226,7 +7226,6 @@ function svpBannerConfig(data) {
         sound: svpPpBool(c.sound, svpPpBool(b.showMute, true)),
         play: svpPpBool(c.play, false),
         fullscreen: svpPpBool(c.fullscreen, false),
-        progress: svpPpBool(c.progress, false),
         position: svpPpPick(c.position, ["top-right", "top-left", "bottom-right", "bottom-left"], "top-right"),
         theme: svpPpPick(c.theme, ["light", "dark"], "light"),
       };
@@ -7262,12 +7261,12 @@ function svpBannerInjectCss() {
     // 16:9 picture inside it, so the provider's title bar and logo sit
     // outside the banner (the same crop "Hide YouTube/Vimeo UI" uses). More
     // specific than that option's rules (top:-50%; height:200%), which pushed
-    // the picture out of the banner. Not in fullscreen: there the player's
-    // own fullscreen rules apply.
-    ".svp-bn .svp-bn-media .plyr:not(.plyr--fullscreen-active):not(.plyr--fullscreen-fallback) .plyr__video-embed__container{position:absolute!important;inset:0!important;padding:0!important;transform:none!important}" +
-    ".svp-bn .svp-bn-media .plyr:not(.plyr--fullscreen-active):not(.plyr--fullscreen-fallback) .plyr__video-embed iframe{position:absolute!important;top:50%!important;left:50%!important;width:var(--svp-bn-ifw,100%)!important;height:var(--svp-bn-ifh,100%)!important;transform:translate(-50%,-50%)!important;max-width:none!important;max-height:none!important;pointer-events:none!important}" +
+    // the picture out of the banner. Not in fullscreen (.svp-bn-fs, set by
+    // svpBannerMount): there the player's own fullscreen rules apply.
+    ".svp-bn:not(.svp-bn-fs) .svp-bn-media .plyr:not(.plyr--fullscreen-fallback) .plyr__video-embed__container{position:absolute!important;inset:0!important;padding:0!important;transform:none!important}" +
+    ".svp-bn:not(.svp-bn-fs) .svp-bn-media .plyr:not(.plyr--fullscreen-fallback) .plyr__video-embed iframe{position:absolute!important;top:50%!important;left:50%!important;width:var(--svp-bn-ifw,100%)!important;height:var(--svp-bn-ifh,100%)!important;transform:translate(-50%,-50%)!important;max-width:none!important;max-height:none!important;pointer-events:none!important}" +
     ".svp-bn-media video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;max-width:none!important}" +
-    ".svp-bn-media .plyr__controls,.svp-bn-media .plyr__control--overlaid,.svp-bn-media .plyr__poster,.svp-bn-media .svp-pp-unmute{display:none!important}" +
+    ".svp-bn:not(.svp-bn-fs) .svp-bn-media .plyr__controls,.svp-bn:not(.svp-bn-fs) .svp-bn-media .plyr__control--overlaid,.svp-bn-media .plyr__poster,.svp-bn-media .svp-pp-unmute{display:none!important}" +
     // The shade that keeps the text readable.
     ".svp-bn-shade{position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,var(--svp-bn-ov,.35)) 0%,rgba(0,0,0,calc(var(--svp-bn-ov,.35) * .5)) 45%,rgba(0,0,0,0) 75%)}" +
     ".svp-bn-a-right .svp-bn-shade{background:linear-gradient(270deg,rgba(0,0,0,var(--svp-bn-ov,.35)) 0%,rgba(0,0,0,calc(var(--svp-bn-ov,.35) * .5)) 45%,rgba(0,0,0,0) 75%)}" +
@@ -7297,7 +7296,6 @@ function svpBannerInjectCss() {
     ".svp-bn-ctrl{position:absolute;z-index:3;display:flex;gap:8px}" +
     ".svp-bn-cp-top-right{top:16px;right:16px}.svp-bn-cp-top-left{top:16px;left:16px}" +
     ".svp-bn-cp-bottom-right{bottom:16px;right:16px}.svp-bn-cp-bottom-left{bottom:16px;left:16px}" +
-    ".svp-bn-has-prog .svp-bn-cp-bottom-right,.svp-bn-has-prog .svp-bn-cp-bottom-left{bottom:20px}" +
     ".svp-bn .svp-bn-cbtn{all:unset;box-sizing:border-box;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s ease}" +
     ".svp-bn-ct-light .svp-bn-cbtn{background:rgba(255,255,255,.9);color:#111;box-shadow:0 2px 8px rgba(0,0,0,.2)}" +
     ".svp-bn-ct-light .svp-bn-cbtn:hover{background:#fff}" +
@@ -7305,13 +7303,17 @@ function svpBannerInjectCss() {
     ".svp-bn-ct-dark .svp-bn-cbtn:hover{background:rgba(0,0,0,.65)}" +
     ".svp-bn .svp-bn-cbtn svg{width:18px;height:18px;fill:currentColor;stroke:none}" +
     ".svp-bn .svp-bn-cbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}" +
-    // How far the video has played: a thin line along the bottom.
-    ".svp-bn-prog{position:absolute;left:0;right:0;bottom:0;z-index:3;height:3px;background:rgba(255,255,255,.3);border-radius:0 0 var(--svp-bn-r,16px) var(--svp-bn-r,16px);overflow:hidden;pointer-events:none}" +
-    ".svp-bn-prog i{display:block;width:0;height:100%;background:#fff}" +
-    // Fullscreen: the player as usual, with its own controls.
-    ".svp-bn-media .plyr--fullscreen-active,.svp-bn-media .plyr--fullscreen-fallback,.svp-bn-media .plyr--fullscreen-active *,.svp-bn-media .plyr--fullscreen-fallback *{pointer-events:auto}" +
-    ".svp-bn-media .plyr--fullscreen-active .plyr__controls,.svp-bn-media .plyr--fullscreen-fallback .plyr__controls{display:flex!important}" +
-    ".svp-bn-media .plyr--fullscreen-active video,.svp-bn-media .plyr--fullscreen-fallback video{object-fit:contain!important}";
+    // Fullscreen: the player as usual, with its own controls (and its
+    // fullscreen button to leave). Plyr marks only the CSS fallback with a
+    // class (native fullscreen is just :fullscreen), so svpBannerMount puts
+    // .svp-bn-fs on the banner while either is on.
+    ".svp-bn.svp-bn-fs .svp-bn-media{pointer-events:auto;overflow:visible;z-index:4}" +
+    ".svp-bn.svp-bn-fs .svp-bn-media .plyr,.svp-bn.svp-bn-fs .svp-bn-media .plyr *{pointer-events:auto}" +
+    ".svp-bn.svp-bn-fs .svp-bn-media .plyr{background:#000!important}" +
+    ".svp-bn.svp-bn-fs .svp-bn-media .plyr.plyr--fullscreen-fallback{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:2147483647!important}" +
+    ".svp-bn.svp-bn-fs .svp-bn-media .plyr__controls{display:flex!important}" +
+    ".svp-bn.svp-bn-fs .svp-bn-media video{object-fit:contain!important}" +
+    ".svp-bn.svp-bn-fs .svp-bn-ctrl{visibility:hidden}";
   var s = document.createElement("style");
   s.id = "svp-bn-css";
   s.textContent = css;
@@ -7395,13 +7397,10 @@ function svpBannerMount(el, data) {
             SVP_PP_ICON.fs +
             "</button>"
           : "");
-      return (
-        (btns
-          ? '<div class="svp-bn-ctrl svp-bn-cp-' + c.position + " svp-bn-ct-" + c.theme + '">' + btns + "</div>"
-          : "") + (c.progress ? '<div class="svp-bn-prog" aria-hidden="true"><i></i></div>' : "")
-      );
+      return btns
+        ? '<div class="svp-bn-ctrl svp-bn-cp-' + c.position + " svp-bn-ct-" + c.theme + '">' + btns + "</div>"
+        : "";
     })();
-  if (cfg.controls.progress) root.classList.add("svp-bn-has-prog");
 
   var media = root.querySelector(".svp-bn-media");
   // The poster shows until the video is playing.
@@ -7440,7 +7439,6 @@ function svpBannerMount(el, data) {
   var sound = root.querySelector(".svp-bn-sound");
   var playBtn = root.querySelector(".svp-bn-play");
   var fsBtn = root.querySelector(".svp-bn-fs");
-  var bar = root.querySelector(".svp-bn-prog i");
   var player = null;
   // The shopper paused: the banner doesn't start the video again by itself.
   var held = false;
@@ -7458,12 +7456,6 @@ function svpBannerMount(el, data) {
     }
   };
   paint();
-  var progress = function () {
-    if (!bar || !player) return;
-    var d = Number(player.duration) || 0;
-    var t = Number(player.currentTime) || 0;
-    bar.style.width = d > 0 ? Math.min(100, (t / d) * 100) + "%" : "0";
-  };
   if (playBtn)
     playBtn.addEventListener("click", function () {
       if (!player) return;
@@ -7529,7 +7521,18 @@ function svpBannerMount(el, data) {
       player.on("volumechange", paint);
       player.on("play", paint);
       player.on("pause", paint);
-      player.on("timeupdate", progress);
+      // Fullscreen shows the player's own controls (see the CSS).
+      player.on("enterfullscreen", function () {
+        root.classList.add("svp-bn-fs");
+      });
+      player.on("exitfullscreen", function () {
+        root.classList.remove("svp-bn-fs");
+        // Back to a background: silent again, and playing unless paused.
+        try {
+          player.muted = true;
+        } catch (e) {}
+        paint();
+      });
       player.on("playing", function () {
         media.style.backgroundImage = "";
         paint();
@@ -7627,6 +7630,36 @@ function svpBannerPrepareInline(data) {
   data.autoPlay = true;
   data.repeat = true;
   data.resetOnEnd = false;
+  // The controls only show in fullscreen (the banner's fullscreen button),
+  // where the shopper needs at least these, and the fullscreen button to
+  // leave again: added to whatever the merchant picked.
+  var need = function (c) {
+    if (typeof c === "string") {
+      try {
+        c = JSON.parse(c);
+      } catch (e) {
+        c = null;
+      }
+    }
+    var out = {};
+    if (c && typeof c === "object")
+      Object.keys(c).forEach(function (k) {
+        out[k] = c[k];
+      });
+    out.play = true;
+    out.progress = true;
+    out.muted = true;
+    out.fullscreen = true;
+    return out;
+  };
+  data.controls = need(data.controls);
+  if (d.controlsByDevice && typeof d.controlsByDevice === "object") {
+    var cbd = {};
+    Object.keys(d.controlsByDevice).forEach(function (k) {
+      cbd[k] = need(d.controlsByDevice[k]);
+    });
+    d.controlsByDevice = cbd;
+  }
   return data;
 }
 

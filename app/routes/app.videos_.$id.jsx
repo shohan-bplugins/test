@@ -1772,7 +1772,7 @@ const Customize = () => {
   const isMultiplePlayer = playerType === "multiple";
 
   const passwordError =
-    !isMultiplePlayer && passwordProtect?.enabled
+    !isMultiplePlayer && passwordProtect?.enabled && !banner.enabled
       ? getPasswordError(passwordProtect?.password)
       : false;
 
@@ -4037,7 +4037,7 @@ const Customize = () => {
 
       // Password protection is only valid with a 4-10 character alphanumeric
       // password, so block the save rather than storing an unusable one.
-      if (passwordProtect?.enabled) {
+      if (passwordProtect?.enabled && !banner.enabled) {
         const passwordIssue = getPasswordError(passwordProtect?.password);
         if (passwordIssue) issues.push(passwordIssue);
       }
@@ -4089,13 +4089,23 @@ const Customize = () => {
       }
 
       if (isPremium) {
-        saveData.passwordProtected = JSON.stringify(passwordProtect);
+        // Never save password protection on alongside the video banner.
+        saveData.passwordProtected = JSON.stringify(
+          !isMultiplePlayer && banner.enabled
+            ? { ...passwordProtect, enabled: false }
+            : passwordProtect,
+        );
         saveData.watermark = JSON.stringify(watermark);
         saveData.overlay = JSON.stringify(overlay);
         saveData.translations = JSON.stringify(translations);
         saveData.captions = JSON.stringify(captions);
         saveData.controlsByDevice = JSON.stringify(controlsByDevice);
-        saveData.popup = JSON.stringify(popup);
+        // The banner never opens in a popup / lightbox.
+        saveData.popup = JSON.stringify(
+          bannerActive && popup.mode !== "inline"
+            ? { ...popup, mode: "inline" }
+            : popup,
+        );
         saveData.shoppable = JSON.stringify(shoppable);
         saveData.banner = JSON.stringify(banner);
       } else {
@@ -4510,30 +4520,47 @@ const Customize = () => {
                 />
                 <Divider />
 
+                {/* The video banner always plays muted, autoplaying and on
+                    loop, and a popup always autoplays when it opens (see
+                    svpBannerPrepareInline / svpPopupMount). Those toggles
+                    show the forced value, locked, without touching the
+                    merchant's own setting, which comes back once the banner
+                    or popup is off. */}
                 <ToggleControl
                   label={t("global.repeat")}
-                  value={repeat}
+                  value={bannerActive ? true : repeat}
+                  disabled={bannerActive}
+                  details={bannerActive ? t("global.bannerPlaybackNote") : ""}
                   onChange={setRepeat}
                 />
                 <ToggleControl
                   label={t("global.autoplay")}
-                  value={autoPlay}
+                  value={bannerActive || popupActive ? true : autoPlay}
+                  disabled={bannerActive || popupActive}
                   onChange={setAutoPlay}
                   details={
-                    isMultiplePlayer
-                      ? t("global.autoplayDetailsMultiple")
-                      : t("global.autoplayDetails")
+                    bannerActive
+                      ? t("global.bannerPlaybackNote")
+                      : popupActive
+                        ? t("global.popupAutoplayNote")
+                        : isMultiplePlayer
+                          ? t("global.autoplayDetailsMultiple")
+                          : t("global.autoplayDetails")
                   }
                   detailsTone="warning"
                 />
                 <ToggleControl
                   label={t("global.muted")}
-                  value={mutedOptions}
+                  value={bannerActive ? true : mutedOptions}
+                  disabled={bannerActive}
+                  details={bannerActive ? t("global.bannerPlaybackNote") : ""}
                   onChange={setMutedOptions}
                 />
                 <ToggleControl
                   label={t("global.resetOnEnd")}
-                  value={resetOnEnd}
+                  value={bannerActive ? false : resetOnEnd}
+                  disabled={bannerActive}
+                  details={bannerActive ? t("global.bannerPlaybackNote") : ""}
                   onChange={setResetOnEnd}
                 />
                 <ToggleControl
@@ -4543,9 +4570,16 @@ const Customize = () => {
                 />
                 <ToggleControl
                   label={t("global.hideEmbedUi")}
-                  value={hideEmbedUi}
+                  value={bannerActive || popupActive ? true : hideEmbedUi}
+                  disabled={bannerActive || popupActive}
                   onChange={setHideEmbedUi}
-                  details={t("global.hideEmbedUiDetails")}
+                  details={
+                    bannerActive
+                      ? t("global.bannerPlaybackNote")
+                      : popupActive
+                        ? t("global.popupEmbedUiNote")
+                        : t("global.hideEmbedUiDetails")
+                  }
                 />
               </Collapse>
 
@@ -4834,6 +4868,11 @@ const Customize = () => {
                   <ToggleControl
                     label={t("password.enable")}
                     value={passwordProtect?.enabled}
+                    // The video banner and password protection can't be on
+                    // together; stays clickable if both are already on so the
+                    // merchant can still switch password protection off.
+                    disabled={banner.enabled && !passwordProtect?.enabled}
+                    details={banner.enabled ? t("banner.offFirstNote") : ""}
                     onChange={(newValue) =>
                       setPasswordProtect((prev) => ({
                         ...prev,
@@ -4915,11 +4954,17 @@ const Customize = () => {
                 keywords={searchWords.popup}
                 pro={!isPremium}
                 leftIcon={<Icon source={PlayCircleIcon} />}
-                activeOption={popup.mode !== "inline" && !storiesView}
+                activeOption={popup.mode !== "inline" && !storiesView && !bannerActive}
               >
                 {storiesView ? (
                   <Text as="p" tone="subdued">
                     {t("popup.storiesNote")}
+                  </Text>
+                ) : bannerActive ? (
+                  // The video banner plays on the page itself, so it can't
+                  // open in a popup or lightbox.
+                  <Text as="p" tone="subdued">
+                    {t("popup.bannerNote")}
                   </Text>
                 ) : (
                   <PopupSettings
@@ -4943,7 +4988,22 @@ const Customize = () => {
                 >
                   <BannerSettings
                     banner={banner}
-                    onChange={setBanner}
+                    onChange={(next) => {
+                      // Turning the banner on switches off what it can't
+                      // show: password protection, the popup / lightbox,
+                      // watermark and overlay.
+                      if (next.enabled && !banner.enabled) {
+                        const off = (prev) =>
+                          prev?.enabled ? { ...prev, enabled: false } : prev;
+                        setPasswordProtect(off);
+                        setPopup((prev) =>
+                          prev.mode === "inline" ? prev : { ...prev, mode: "inline" },
+                        );
+                        setWatermark(off);
+                        setOverlay(off);
+                      }
+                      setBanner(next);
+                    }}
                     hasProducts={shoppable.enabled && shoppable.tags.length > 0}
                     popupOn={popup.mode !== "inline"}
                   />
@@ -4983,6 +5043,10 @@ const Customize = () => {
                 <ToggleControl
                   label={t("watermark.enable")}
                   value={watermark?.enabled}
+                  // The video banner doesn't show a watermark; still clickable
+                  // if it's already on so it can be switched off.
+                  disabled={bannerActive && !watermark?.enabled}
+                  details={bannerActive ? t("banner.offFirstNote") : ""}
                   onChange={(newValue) =>
                     setWatermark((prev) => ({ ...prev, enabled: newValue }))
                   }
@@ -5310,6 +5374,10 @@ const Customize = () => {
                 <ToggleControl
                   label={t("overlay.enable")}
                   value={overlay?.enabled}
+                  // The video banner doesn't show an overlay; still clickable
+                  // if it's already on so it can be switched off.
+                  disabled={bannerActive && !overlay?.enabled}
+                  details={bannerActive ? t("banner.offFirstNote") : ""}
                   onChange={(newValue) =>
                     setOverlay((prev) => ({ ...prev, enabled: newValue }))
                   }

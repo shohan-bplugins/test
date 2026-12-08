@@ -174,11 +174,6 @@ export default function BannerSettings({ banner, onChange, hasProducts = false, 
               value={c.fullscreen}
               onChange={(v) => setControl("fullscreen", v)}
             />
-            <ToggleControl
-              label={t("banner.controls.progress")}
-              value={c.progress}
-              onChange={(v) => setControl("progress", v)}
-            />
             {anyButton && (
               <InlineGrid columns={2} gap="300">
                 <SelectInput
