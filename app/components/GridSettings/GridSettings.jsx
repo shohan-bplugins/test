@@ -181,6 +181,11 @@ const GridSettings = ({
   isPremium = false,
   // The player's brand colour: what the active dot uses until one is picked.
   brandColor = "#202223",
+  // Global settings → Autoplay is on. It plays the first video whatever
+  // Video playback says, so Click to play / Play on hover warn about it and
+  // offer to turn it off (onAutoplayOff) rather than look broken.
+  autoPlayOn = false,
+  onAutoplayOff,
 }) => {
   const t = useT("multiVideo");
   const tControls = useT("controls");
@@ -339,6 +344,19 @@ const GridSettings = ({
           <s-text color="subdued">
             {t(`grid.carouselPlay.${gridSettings.carouselPlay || "click"}Help`)}
           </s-text>
+          {autoPlayOn &&
+            ["click", "hover"].includes(gridSettings.carouselPlay || "click") && (
+              <s-banner tone="info">
+                <s-stack direction="block" gap="small-200">
+                  <s-text>{t("grid.carouselPlay.autoplayConflict")}</s-text>
+                  {typeof onAutoplayOff === "function" && (
+                    <s-button onClick={onAutoplayOff}>
+                      {t("grid.carouselPlay.autoplayOff")}
+                    </s-button>
+                  )}
+                </s-stack>
+              </s-banner>
+            )}
           {(gridSettings.carouselPlay === "active" ||
             gridSettings.carouselPlay === "hover") && (
             <>

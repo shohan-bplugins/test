@@ -46,6 +46,7 @@ import {
   storiesPopup,
 } from "../utils/popupSettings";
 import PopupSettings from "../components/PopupSettings/PopupSettings";
+import SinglePopupSettings from "../components/PopupSettings/SinglePopupSettings";
 import PopupPreview from "../components/PopupSettings/PopupPreview";
 import ShoppableSettings from "../components/ShoppableSettings/ShoppableSettings";
 import ShoppablePreview from "../components/ShoppableSettings/ShoppablePreview";
@@ -4597,6 +4598,8 @@ const Customize = () => {
                     activeDevice={activeDevice}
                     isPremium={isPremium}
                     brandColor={brandColor || "#202223"}
+                    autoPlayOn={!!autoPlay && !bannerActive && !popupActive}
+                    onAutoplayOff={() => setAutoPlay(false)}
                   />
                 </Collapse>
               )}
@@ -4966,13 +4969,23 @@ const Customize = () => {
                   <Text as="p" tone="subdued">
                     {t("popup.bannerNote")}
                   </Text>
-                ) : (
+                ) : isMultiplePlayer ? (
                   <PopupSettings
                     popup={popup}
                     onChange={setPopup}
                     videos={popupVideos}
                     ratio={popupRatio}
-                    isMultiple={isMultiplePlayer}
+                    isMultiple
+                    playerId={loaderData?.video?.id || location?.pathname?.split("/")[3] || ""}
+                  />
+                ) : (
+                  // Single players get the short panel: fewer options,
+                  // grouped into steps.
+                  <SinglePopupSettings
+                    popup={popup}
+                    onChange={setPopup}
+                    videos={popupVideos}
+                    ratio={popupRatio}
                     playerId={loaderData?.video?.id || location?.pathname?.split("/")[3] || ""}
                   />
                 )}

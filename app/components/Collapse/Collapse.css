@@ -52,7 +52,7 @@
 }
 
 /* Locked settings stay visible but inert; the overlay is the only target. */
-.pro-wrapper > *:not(.pro-overlay) {
+.pro-wrapper>*:not(.pro-overlay) {
   pointer-events: none;
 }
 
@@ -79,7 +79,7 @@
 .svp-accordion__search {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 99;
   padding: 12px 12px 10px;
   background: var(--p-color-bg-surface, #fff);
   border-bottom: 1px solid var(--p-color-border-secondary, #ebebeb);
@@ -142,6 +142,7 @@
   color: var(--p-color-text-link, #005bd3);
   cursor: pointer;
 }
+
 .svp-accordion__clear:hover {
   background: var(--p-color-bg-surface-hover, #f1f1f1);
 }
@@ -155,11 +156,14 @@
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
-  scroll-margin-top: 72px; /* clear the sticky search bar */
+  scroll-margin-top: 72px;
+  /* clear the sticky search bar */
 }
+
 .svp-collapse:hover {
   border-color: var(--p-color-border, #d4d4d4);
 }
+
 .svp-collapse.is-open {
   border-color: var(--p-color-border, #d4d4d4);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
@@ -175,13 +179,16 @@
   user-select: none;
   transition: background 0.15s ease;
 }
+
 .svp-collapse__header:hover {
   background: var(--p-color-bg-surface-hover, #f7f7f7);
 }
+
 .svp-collapse.is-open .svp-collapse__header {
   background: var(--p-color-bg-surface-secondary, #f7f7f7);
   border-bottom: 1px solid var(--p-color-border-secondary, #ebebeb);
 }
+
 .svp-collapse__header:focus-visible {
   outline: 2px solid var(--p-color-border-focus, #005bd3);
   outline-offset: -2px;
@@ -208,22 +215,27 @@
     background 0.15s ease,
     color 0.15s ease;
 }
+
 .svp-collapse__icon svg {
   width: 20px !important;
   height: 20px !important;
 }
-.svp-collapse__icon > svg {
+
+.svp-collapse__icon>svg {
   stroke-width: 1.75;
 }
+
 .svp-collapse__icon .Polaris-Icon {
   width: 20px;
   height: 20px;
   margin: 0;
 }
+
 .svp-collapse.is-open .svp-collapse__icon {
   background: var(--app-primary, #303030);
   color: #fff;
 }
+
 .svp-collapse.is-open .svp-collapse__icon .Polaris-Icon svg {
   fill: currentColor;
 }
@@ -251,6 +263,7 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+
 .svp-collapse__hint {
   max-width: 100%;
   padding: 1px 6px;
@@ -263,6 +276,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .svp-collapse__hint.is-more {
   font-weight: 600;
 }
@@ -293,16 +307,19 @@
   color: var(--p-color-text-secondary, #616161);
   background: var(--p-color-bg-surface-secondary, #f3f3f3);
 }
+
 .svp-collapse__status.is-on {
   color: var(--p-color-text-success, #0c5132);
   background: var(--p-color-bg-fill-success-secondary, #cdfed4);
 }
+
 .svp-collapse__dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--p-color-icon-secondary, #a8a8a8);
 }
+
 .svp-collapse__status.is-on .svp-collapse__dot {
   background: var(--p-color-icon-success, #29845a);
 }
@@ -311,6 +328,7 @@
   display: inline-flex;
   transition: transform 0.2s ease;
 }
+
 .svp-collapse.is-open .svp-collapse__chevron {
   transform: rotate(180deg);
 }
@@ -325,6 +343,7 @@
     opacity: 0;
     transform: translateY(-4px);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -332,12 +351,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .svp-collapse,
   .svp-collapse__header,
   .svp-collapse__icon,
   .svp-collapse__chevron {
     transition: none;
   }
+
   .svp-collapse__body {
     animation: none;
   }
@@ -348,6 +369,7 @@
 .svp-accordion__hintkeys {
   color: var(--p-color-text-disabled, #8a8a8a);
 }
+
 @media (hover: none) {
   .svp-accordion__hintkeys {
     display: none;
@@ -359,17 +381,21 @@
   border-radius: 4px;
   animation: svp-search-hit 2.4s ease-out;
 }
+
 @keyframes svp-search-hit {
+
   0%,
   40% {
     background: #fff1a8;
     box-shadow: 0 0 0 4px #fff1a8;
   }
+
   100% {
     background: transparent;
     box-shadow: 0 0 0 4px transparent;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .svp-search-hit {
     animation: none;

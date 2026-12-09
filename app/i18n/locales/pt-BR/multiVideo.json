@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "Um vídeo é reproduzido sem som enquanto o ponteiro está sobre ele. Em telas sensíveis ao toque, os visitantes tocam para reproduzir.",
   "grid.carouselPlay.all": "Reproduzir todos os vídeos",
   "grid.carouselPlay.allHelp": "Cada vídeo na tela é reproduzido sem som e pausa ao sair da tela.",
+  "grid.carouselPlay.autoplayConflict": "A reprodução automática está ativada nas configurações globais, então o primeiro vídeo começa sozinho. Desative para reproduzir apenas com um clique.",
+  "grid.carouselPlay.autoplayOff": "Desativar reprodução automática",
   "grid.slideEffect": "Efeito de transição",
   "grid.slideEffect.slide": "Deslizar",
   "grid.slideEffect.marquee": "Rolagem automática",

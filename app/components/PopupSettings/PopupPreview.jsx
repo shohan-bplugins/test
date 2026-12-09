@@ -18,6 +18,7 @@ import {
   isStoriesView,
   popupShape,
   videoSource,
+  viewerIsStory,
   vimeoId,
   youTubeId,
 } from "../../utils/popupSettings";
@@ -127,19 +128,49 @@ const Lines = ({ widths }) => (
  * Plyr's destroy() swaps the element it was built on, so it is built on a
  * child this component creates itself, never on a React-owned node.
  */
-function PlyrEmbed({ provider, embedId, muted, bare = false, onReady, onEnded, onRatio, onPlayer }) {
+function PlyrEmbed({
+  provider,
+  embedId,
+  // provider "html5": an uploaded file, played from `src` (as the storefront
+  // does, through Plyr rather than the browser's own controls).
+  src,
+  poster,
+  muted,
+  bare = false,
+  onReady,
+  onEnded,
+  onRatio,
+  onPlayer,
+}) {
   const hostRef = useRef(null);
   const cb = useRef({ onReady, onEnded, onRatio, onPlayer });
   cb.current = { onReady, onEnded, onRatio, onPlayer };
+  const html5 = provider === "html5";
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
     let player = null;
     let dead = false;
-    const el = document.createElement("div");
-    el.setAttribute("data-plyr-provider", provider);
-    el.setAttribute("data-plyr-embed-id", embedId);
+    let el;
+    if (html5) {
+      el = document.createElement("video");
+      el.setAttribute("playsinline", "");
+      el.preload = "auto";
+      if (poster) el.setAttribute("data-poster", poster);
+      if (muted) el.muted = true;
+      el.src = src;
+      // The file's real size, so the dialog fits it (learnSize).
+      el.addEventListener("loadedmetadata", () =>
+        cb.current.onRatio?.(el.videoWidth, el.videoHeight),
+      );
+      el.addEventListener("loadeddata", () => cb.current.onReady?.());
+      el.addEventListener("error", () => cb.current.onReady?.());
+    } else {
+      el = document.createElement("div");
+      el.setAttribute("data-plyr-provider", provider);
+      el.setAttribute("data-plyr-embed-id", embedId);
+    }
     host.appendChild(el);
     loadPlyr()
       .then((Plyr) => {
@@ -196,9 +227,9 @@ function PlyrEmbed({ provider, embedId, muted, bare = false, onReady, onEnded, o
       }
       host.innerHTML = "";
     };
-  }, [provider, embedId, muted, bare]);
+  }, [provider, embedId, src, poster, muted, bare, html5]);
 
-  return <div ref={hostRef} className="ppv-plyr svp-hide-embed-ui" />;
+  return <div ref={hostRef} className={`ppv-plyr${html5 ? " ppv-plyr-file" : " svp-hide-embed-ui"}`} />;
 }
 
 // The storefront loader (spinner over the poster), until the media is ready.
@@ -299,7 +330,9 @@ export default function PopupPreview({
   // The story viewer (mirrors ctx.story): story bubbles, and a grid player
   // in lightbox mode, open in it.
   const story =
-    storyTrigger || (isMultiple && popup.mode === "lightbox" && popup.style?.viewer === "story");
+    storyTrigger || (isMultiple && popup.mode === "lightbox" && viewerIsStory(popup.style?.viewer));
+  // Shorts & Reels layout of the same viewer (mirrors ctx.reels).
+  const reels = story && !storyTrigger && popup.style?.viewer === "reels";
   // Story-only options (storiesPopup): swipe direction, where it opens,
   // bubbles that play. A lightbox gallery has only its swipe setting.
   const sOpts = popup.story || {
@@ -894,7 +927,20 @@ export default function PopupPreview({
         className={`svp-pp-media${story ? slide : ""}`}
         style={item.poster ? { backgroundImage: `url("${item.poster}")` } : undefined}
       >
-        {src === "file" ? (
+        {src === "file" && !story ? (
+          // Popup / classic lightbox: the storefront plays uploads in Plyr.
+          <PlyrEmbed
+            key={`html5:${item.url}`}
+            provider="html5"
+            src={item.url}
+            poster={item.poster || ""}
+            muted={!!open.auto}
+            onReady={() => setLoading(false)}
+            onRatio={(w, h) => learnSize(item.url, w, h)}
+            onEnded={onEnded}
+          />
+        ) : src === "file" ? (
+          // The story viewer draws its own controls over a bare <video>.
           <video
             key={item.url}
             src={item.url}
@@ -902,7 +948,6 @@ export default function PopupPreview({
             ref={story ? setPlayer : undefined}
             autoPlay
             muted={open.auto || (story && storyMuted)}
-            controls={!story}
             playsInline
             onLoadedMetadata={(e) => learnSize(item.url, e.currentTarget.videoWidth, e.currentTarget.videoHeight)}
             onLoadedData={() => setLoading(false)}
@@ -988,7 +1033,7 @@ export default function PopupPreview({
       <div
         className={
           story
-            ? `svp-pp-root svp-pp-in svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}`
+            ? `svp-pp-root svp-pp-in svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"}${reels ? " svp-pp-reels" : ""} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}`
             : `svp-pp-root svp-pp-in svp-pp-${lightbox ? "lightbox" : popup.mode} svp-pp-anim-${st.animation}${corner ? ` svp-pp-corner svp-pp-pos-${st.position}` : ""}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}`
         }
         style={{ "--svp-pp-ov": hexToRgba(st.overlayColor, st.overlayOpacity / 100) }}

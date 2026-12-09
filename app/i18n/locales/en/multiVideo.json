@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "A video plays, muted, while the pointer is over it. On touch screens, visitors tap to play.",
   "grid.carouselPlay.all": "All videos play",
   "grid.carouselPlay.allHelp": "Every video on screen plays, muted, and pauses when scrolled out of view.",
+  "grid.carouselPlay.autoplayConflict": "Autoplay is on in Global settings, so the first video still starts by itself. Turn it off for click-to-play only.",
+  "grid.carouselPlay.autoplayOff": "Turn off autoplay",
   "grid.slideEffect": "Slide effect",
   "grid.slideEffect.slide": "Slide",
   "grid.slideEffect.marquee": "Auto scroll",

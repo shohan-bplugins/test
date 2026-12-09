@@ -1968,7 +1968,7 @@ function svpFullBleed(el) {
 // preview. Standard needs nothing; the rest:
 //   masonry  — CSS columns of tiles in mixed heights (ratios cycle every 6)
 //   featured — the first tile spans 2 × 2
-//   mosaic   — every 6th tile spans 2 × 2, alternating left and right
+//   mosaic   — every 3rd tile spans 2 × 2, alternating left and right
 // Spans only apply at breakpoints with 2+ columns: a 2-wide tile in a
 // one-column grid would add a column. Big tiles fill their area and their
 // video covers it; Plyr's pinned ratio is lifted there (not in fullscreen).
@@ -1998,12 +1998,17 @@ function svpGridLayoutCss(id, layout, gap, cd, ct, cm) {
     css += track + " " + wrap + ":not(.svp-is-fs) .plyr__poster{background-size:cover}";
     return css;
   }
-  var big = item + (layout === "featured" ? ":first-child" : ":nth-child(6n+1)");
+  var big = item + (layout === "featured" ? ":first-child" : ":nth-child(3n+1)");
   var spans = function (c) {
     if (c < 2) return "";
-    var r = big + "{grid-column:span 2;grid-row:span 2;align-self:stretch}";
-    if (layout === "mosaic") r += item + ":nth-child(12n+7){grid-column:span 2 / -1}";
+    // The big tile has its own 16:9 shape (about two rows tall) and is
+    // stretched to the rows it spans; its player is pinned inside it, so the
+    // video's own size (a portrait source) can never make the rows taller.
+    // Same as the admin preview (app.videos_.$id.jsx, tile.big).
+    var r = big + "{grid-column:span 2;grid-row:span 2;align-self:stretch;position:relative;aspect-ratio:16/9;min-width:0;min-height:0}";
+    if (layout === "mosaic") r += item + ":nth-child(6n+4){grid-column:span 2 / -1}";
     r += big + " > " + wrap + "{aspect-ratio:auto;height:100%}";
+    r += big + " > " + wrap + ":not(.svp-is-fs){position:absolute;inset:0;width:100%;height:100%}";
     r += big + " > " + wrap + ":not(.svp-is-fs) .plyr__video-wrapper{aspect-ratio:auto!important;height:100%!important}";
     r += big + " > " + wrap + ":not(.svp-is-fs) .plyr__video-wrapper > video{object-fit:cover}";
     r += big + " > " + wrap + ":not(.svp-is-fs) .plyr__poster{background-size:cover}";
@@ -4722,7 +4727,7 @@ function svpPopupConfig(data) {
       showCloseButton: svpPpBool(s.showCloseButton, true),
       closeOnEnd: svpPpBool(s.closeOnEnd, false),
       // Missing on players saved before the story viewer: the old look.
-      viewer: svpPpPick(s.viewer, ["classic", "story"], "classic"),
+      viewer: svpPpPick(s.viewer, ["classic", "story", "reels"], "classic"),
       swipe: svpPpPick(s.swipe, ["horizontal", "vertical"], "horizontal"),
     },
     cta: {
@@ -5080,6 +5085,19 @@ function svpPopupInjectCss() {
     "@keyframes svpPpInD{from{transform:translateY(-18%);opacity:.3}to{transform:none;opacity:1}}" +
     ".svp-pp-media.svp-pp-in-l{animation:svpPpInL .28s ease}.svp-pp-media.svp-pp-in-r{animation:svpPpInR .28s ease}.svp-pp-media.svp-pp-in-u{animation:svpPpInU .28s ease}.svp-pp-media.svp-pp-in-d{animation:svpPpInD .28s ease}" +
     ".svp-pp-story .svp-pp-unmute{bottom:24px;z-index:7}" +
+    // ── Shorts & Reels viewer (style.viewer "reels") ──
+    // The story viewer laid out like YouTube Shorts / Instagram Reels: the
+    // buttons float top right with no header bar, the title (and avatar)
+    // sit bottom left over a soft shade, and the progress is a thin line
+    // along the bottom edge.
+    ".svp-pp-reels .svp-pp-shead{bottom:0;align-items:flex-start;justify-content:flex-end;padding:14px 12px;background:linear-gradient(transparent 62%,rgba(0,0,0,.6));border-radius:20px}" +
+    ".svp-pp-reels .svp-pp-savatar,.svp-pp-reels .svp-pp-stitle{position:absolute;bottom:22px}" +
+    ".svp-pp-reels .svp-pp-savatar{left:16px;width:36px;height:36px}" +
+    ".svp-pp-reels .svp-pp-stitle{left:16px;right:16px;font-size:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}" +
+    ".svp-pp-reels .svp-pp-savatar:not([hidden])+.svp-pp-stitle{left:62px;bottom:24px}" +
+    ".svp-pp-reels .svp-pp-sbar{left:0;right:0;top:auto;bottom:0;padding:0 12px 8px}" +
+    ".svp-pp-reels .svp-pp-seg{height:3px;border-radius:3px;background:rgba(255,255,255,.3);box-shadow:none}" +
+    ".svp-pp-reels .svp-pp-unmute{bottom:auto;top:72px}" +
     ".svp-pp-story .svp-pp-prev{left:-76px!important}.svp-pp-story .svp-pp-next{right:-76px!important}" +
     // Top-to-bottom stories: both arrows on the right, pointing up / down.
     ".svp-pp-sdir-v .svp-pp-prev,.svp-pp-sdir-v .svp-pp-next{left:auto!important;right:-76px!important}" +
@@ -5116,6 +5134,7 @@ function svpPopupInjectCss() {
     ".svp-pp-scorner.svp-pp-anim-slide .svp-pp-dialog,.svp-pp-scorner.svp-pp-anim-zoom .svp-pp-dialog{transform:translateY(16px);opacity:0;transition:opacity .25s ease,transform .25s ease}" +
     ".svp-pp-scorner.svp-pp-in .svp-pp-dialog{transform:none;opacity:1}" +
     "@media(max-width:600px){.svp-pp-scorner .svp-pp-dialog{width:min(var(--svp-pp-cw,340px),62vw,calc((100vh - 90px) * .5625))}.svp-pp-spos-bottom-right .svp-pp-dialog,.svp-pp-spos-top-right .svp-pp-dialog{right:12px}.svp-pp-spos-bottom-left .svp-pp-dialog,.svp-pp-spos-top-left .svp-pp-dialog{left:12px}.svp-pp-spos-bottom-right .svp-pp-dialog,.svp-pp-spos-bottom-left .svp-pp-dialog{bottom:12px}.svp-pp-spos-top-right .svp-pp-dialog,.svp-pp-spos-top-left .svp-pp-dialog{top:12px}}" +
+    "@media(max-width:600px){.svp-pp-reels .svp-pp-shead{padding-top:max(14px,calc(env(safe-area-inset-top,0px) + 10px))}.svp-pp-reels .svp-pp-sbar{padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}.svp-pp-reels .svp-pp-savatar,.svp-pp-reels .svp-pp-stitle{bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 16px))}}" +
     "@media(max-width:600px){.svp-pp-lightbox.svp-pp-story{--svp-pp-side:0px!important}.svp-pp-story .svp-pp-backdrop{background:#000}.svp-pp-story .svp-pp-main{padding:0!important}.svp-pp-story .svp-pp-media,.svp-pp-story .svp-pp-shead{border-radius:0}.svp-pp-story .svp-pp-cta{margin:10px auto}}" +
     "@media(prefers-reduced-motion:reduce){.svp-pp-media{animation:none!important}.svp-pp-backdrop,.svp-pp-dialog,.svp-pp-frame,.svp-pp-thumb img,.svp-pp-ring{transition:none!important;transform:none!important}.svp-pp-pulse:after{animation:none}}";
   var st = document.createElement("style");
@@ -5584,7 +5603,13 @@ function svpPopupMount(el, data, origUrl) {
   // lightbox, so existing players don't change.
   ctx.story =
     ctx.storyTrigger ||
-    (ctx.isMulti && cfg.mode === "lightbox" && cfg.style.viewer === "story");
+    (ctx.isMulti &&
+      cfg.mode === "lightbox" &&
+      (cfg.style.viewer === "story" || cfg.style.viewer === "reels"));
+  // "Shorts & Reels": the same viewer, laid out like YouTube Shorts /
+  // Instagram Reels — title at the bottom, buttons top right with no
+  // header bar, a thin progress line along the bottom edge (.svp-pp-reels).
+  ctx.reels = !ctx.storyTrigger && ctx.story && cfg.style.viewer === "reels";
   ctx.shapeOf = function (item) {
     return svpPopupShape(cfg, item.url, item.videoType, data);
   };
@@ -5966,6 +5991,7 @@ function svpPopupOpen(ctx, index, opts) {
       (storyCorner ? "svp-pp-scorner svp-pp-spos-" + sOpts.open : "svp-pp-lightbox") +
       " svp-pp-sdir-" +
       (sOpts.direction === "vertical" ? "v" : "h") +
+      (ctx.reels ? " svp-pp-reels" : "") +
       " svp-pp-anim-" +
       st.animation +
       (multi ? " svp-pp-multi" : "")

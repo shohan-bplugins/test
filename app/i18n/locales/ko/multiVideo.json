@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "포인터를 올려 둔 동안 동영상이 음소거 상태로 재생됩니다. 터치스크린에서는 탭하여 재생합니다.",
   "grid.carouselPlay.all": "모든 동영상 재생",
   "grid.carouselPlay.allHelp": "화면에 보이는 모든 동영상이 음소거로 재생되고, 화면 밖으로 스크롤하면 일시 정지됩니다.",
+  "grid.carouselPlay.autoplayConflict": "전역 설정에서 자동 재생이 켜져 있어 첫 번째 동영상은 자동으로 시작됩니다. 클릭해서만 재생하려면 끄세요.",
+  "grid.carouselPlay.autoplayOff": "자동 재생 끄기",
   "grid.slideEffect": "슬라이드 효과",
   "grid.slideEffect.slide": "슬라이드",
   "grid.slideEffect.marquee": "자동 스크롤",

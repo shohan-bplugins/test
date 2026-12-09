@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "Un video si riproduce senza audio mentre il puntatore è sopra. Sui touchscreen i visitatori toccano per riprodurre.",
   "grid.carouselPlay.all": "Riproduci tutti i video",
   "grid.carouselPlay.allHelp": "Ogni video sullo schermo parte senza audio e si mette in pausa quando esce dalla vista.",
+  "grid.carouselPlay.autoplayConflict": "La riproduzione automatica è attiva nelle impostazioni globali, quindi il primo video parte da solo. Disattivala per avviare i video solo con un clic.",
+  "grid.carouselPlay.autoplayOff": "Disattiva riproduzione automatica",
   "grid.slideEffect": "Effetto di transizione",
   "grid.slideEffect.slide": "Scorrimento",
   "grid.slideEffect.marquee": "Scorrimento automatico",

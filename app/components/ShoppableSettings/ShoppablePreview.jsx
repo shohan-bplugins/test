@@ -82,6 +82,9 @@ export default function ShoppablePreview({
 }) {
   const t = useT("customize");
   const [time, setTime] = useState(0);
+  // Whether the preview is playing: while it plays, every product follows
+  // its "When to show" times, exactly as on the store.
+  const [playing, setPlaying] = useState(false);
   const [small, setSmall] = useState(false);
   const [maxCards, setMaxCards] = useState(2);
   const layerRef = useRef(null);
@@ -170,13 +173,30 @@ export default function ShoppablePreview({
         // rebuilding
       }
     };
+    const state = () => {
+      try {
+        setPlaying(!player.paused);
+      } catch {
+        // rebuilding
+      }
+    };
     const events = ["timeupdate", "seeked", "loadedmetadata"];
+    const states = ["play", "playing", "pause", "ended"];
     events.forEach((ev) => player.on(ev, tick));
+    states.forEach((ev) => player.on(ev, state));
     tick();
+    state();
     return () => {
       events.forEach((ev) => {
         try {
           player.off(ev, tick);
+        } catch {
+          // already destroyed
+        }
+      });
+      states.forEach((ev) => {
+        try {
+          player.off(ev, state);
         } catch {
           // already destroyed
         }
@@ -222,10 +242,13 @@ export default function ShoppablePreview({
   if (!tags.length) return null;
 
   const layout = shoppable.layout;
-  // The tag being edited is always shown, so the merchant sees what they change.
+  // The tag being edited shows while the video is paused, so the merchant
+  // sees (and can drag) what they change. While it plays, it follows its
+  // "When to show" times like every other tag, as on the store.
   const below = !!belowHost;
+  const pinned = (tag) => tag.id === activeTag && !playing;
   // Below lists every product; a full-width bar swipes through every one on.
-  let active = below ? tags : tags.filter((tag) => tag.id === activeTag || tagActiveAt(tag, time));
+  let active = below ? tags : tags.filter((tag) => pinned(tag) || tagActiveAt(tag, time));
   if (layout === "card" && !below && shoppable.position !== "bottom-full") {
     active = [...active]
       .sort((a, b) => {

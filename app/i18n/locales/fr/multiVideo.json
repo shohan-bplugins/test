@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "Une vidéo se lit sans le son tant que le pointeur la survole. Sur écran tactile, les visiteurs touchent pour lire.",
   "grid.carouselPlay.all": "Lire toutes les vidéos",
   "grid.carouselPlay.allHelp": "Chaque vidéo à l'écran se lit sans son et se met en pause quand elle sort de l'écran.",
+  "grid.carouselPlay.autoplayConflict": "La lecture automatique est activée dans les paramètres globaux : la première vidéo démarre donc toute seule. Désactivez-la pour une lecture au clic uniquement.",
+  "grid.carouselPlay.autoplayOff": "Désactiver la lecture automatique",
   "grid.slideEffect": "Effet de transition",
   "grid.slideEffect.slide": "Glissement",
   "grid.slideEffect.marquee": "Défilement automatique",

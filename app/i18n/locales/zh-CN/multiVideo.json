@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "指针停留在视频上时静音播放。在触摸屏上，访客点按即可播放。",
   "grid.carouselPlay.all": "播放全部视频",
   "grid.carouselPlay.allHelp": "屏幕上可见的每个视频都会静音播放，滚出可视区域时暂停。",
+  "grid.carouselPlay.autoplayConflict": "全局设置中已开启自动播放，因此第一个视频仍会自动开始。关闭后，视频仅在点击时播放。",
+  "grid.carouselPlay.autoplayOff": "关闭自动播放",
   "grid.slideEffect": "切换效果",
   "grid.slideEffect.slide": "滑动",
   "grid.slideEffect.marquee": "自动滚动",

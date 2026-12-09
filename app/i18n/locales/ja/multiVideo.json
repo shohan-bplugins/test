@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "ポインターを重ねている間、動画がミュートで再生されます。タッチ画面ではタップで再生します。",
   "grid.carouselPlay.all": "すべての動画を再生",
   "grid.carouselPlay.allHelp": "画面に表示されている動画はすべてミュートで再生され、画面外にスクロールすると一時停止します。",
+  "grid.carouselPlay.autoplayConflict": "グローバル設定で自動再生がオンのため、最初の動画は自動で再生されます。クリック再生のみにするにはオフにしてください。",
+  "grid.carouselPlay.autoplayOff": "自動再生をオフにする",
   "grid.slideEffect": "スライド効果",
   "grid.slideEffect.slide": "スライド",
   "grid.slideEffect.marquee": "自動スクロール",

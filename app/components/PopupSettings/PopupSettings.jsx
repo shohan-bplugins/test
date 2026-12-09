@@ -27,6 +27,8 @@ import TextInput from "../TextInput/TextInput";
 import {
   POPUP_PRESETS,
   applyPopupPreset,
+  LIGHTBOX_VIEWERS,
+  viewerIsStory,
   cleanSelector,
   matchPopupPreset,
   popupShape,
@@ -34,7 +36,7 @@ import {
 } from "../../utils/popupSettings";
 import "./PopupSettings.css";
 
-const MODE_ART = {
+export const MODE_ART = {
   inline: (
     <svg viewBox="0 0 64 40" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="4" className="pp-page" />
@@ -489,8 +491,20 @@ export default function PopupSettings({
                 <SelectInput
                   label={t("popup.viewer")}
                   value={popup.style.viewer}
-                  onChange={(v) => set("style", "viewer", v)}
-                  options={["classic", "story"].map((v) => ({
+                  onChange={(v) =>
+                    // Shorts & Reels are swiped top to bottom: start it there.
+                    onChange({
+                      ...popup,
+                      style: {
+                        ...popup.style,
+                        viewer: v,
+                        ...(v === "reels" && popup.style.viewer !== "reels"
+                          ? { swipe: "vertical" }
+                          : {}),
+                      },
+                    })
+                  }
+                  options={LIGHTBOX_VIEWERS.map((v) => ({
                     value: v,
                     label: t(`popup.viewer.${v}`),
                   }))}
@@ -502,7 +516,7 @@ export default function PopupSettings({
             )}
             {popup.mode === "lightbox" &&
               isMultiple &&
-              popup.style.viewer === "story" && (
+              viewerIsStory(popup.style.viewer) && (
                 <SelectInput
                   label={t("popup.swipe")}
                   value={popup.style.swipe}

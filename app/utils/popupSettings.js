@@ -26,8 +26,12 @@ export const ANIMATIONS = ["fade", "zoom", "slide"];
 export const SWIPES = ["horizontal", "vertical"];
 // How a grid player's lightbox looks. "classic" (counter, side arrows,
 // thumbnail strip) is the default, so players saved before the story viewer
-// existed keep the look they had; "story" opts into the story viewer.
-export const LIGHTBOX_VIEWERS = ["classic", "story"];
+// existed keep the look they had; "story" opts into the story viewer, and
+// "reels" into the same viewer laid out like YouTube Shorts / Instagram Reels
+// (svp-pp-reels in svp-player.js).
+export const LIGHTBOX_VIEWERS = ["classic", "story", "reels"];
+/** Whether a lightbox viewer style is the full-screen story viewer. */
+export const viewerIsStory = (viewer) => viewer === "story" || viewer === "reels";
 // "auto" picks portrait for YouTube Shorts, TikTok and Instagram Reels, and
 // the player's own aspect ratio for everything else.
 export const SHAPES = ["auto", "landscape", "portrait", "square"];
@@ -96,13 +100,13 @@ export const POPUP_PRESETS = {
     shape: "auto",
     trigger: { type: "thumbnail" },
     autoOpen: { enabled: false },
-    style: { size: "lg", animation: "zoom" },
+    style: { size: "lg", animation: "zoom", viewer: "classic" },
   },
   button: {
     mode: "lightbox",
     trigger: { type: "button", buttonStyle: "filled" },
     autoOpen: { enabled: false },
-    style: { size: "lg", animation: "zoom" },
+    style: { size: "lg", animation: "zoom", viewer: "classic" },
   },
   corner: {
     mode: "popup",
@@ -115,7 +119,8 @@ export const POPUP_PRESETS = {
     shape: "portrait",
     trigger: { type: "thumbnail", thumbnailMaxWidth: 320, thumbnailRadius: 16 },
     autoOpen: { enabled: false },
-    style: { size: "md", animation: "zoom" },
+    // A grid player opens in the Shorts & Reels viewer, swiped top to bottom.
+    style: { size: "md", animation: "zoom", viewer: "reels", swipe: "vertical" },
   },
 };
 
@@ -255,7 +260,7 @@ export const STORY_OPENS = ["lightbox", "bottom-right", "bottom-left", "top-righ
 //   standard — even rows, every tile the player's ratio
 //   masonry  — columns of tiles in mixed heights, Pinterest style
 //   featured — the first video twice the size, the rest around it
-//   mosaic   — a big tile every 6 videos, alternating left and right
+//   mosaic   — a big tile every 3 videos, alternating left and right
 export const GRID_LAYOUTS = ["standard", "masonry", "featured", "mosaic"];
 // Carousel view styles (gridSettings.carouselStyle). Mirrored in svp-player.js
 // (svpCarouselCss / svpCarouselMark) for the storefront.
@@ -316,9 +321,9 @@ export function gridTile(layout, idx, cols) {
     if (layout === "featured" && idx === 0) {
       return { col: "span 2", row: "span 2", ratio: null, big: true };
     }
-    if (layout === "mosaic" && idx % 6 === 0) {
+    if (layout === "mosaic" && idx % 3 === 0) {
       // Every other big tile sits on the right edge.
-      const right = (idx / 6) % 2 === 1;
+      const right = (idx / 3) % 2 === 1;
       return { col: right ? "span 2 / -1" : "span 2", row: "span 2", ratio: null, big: true };
     }
   }

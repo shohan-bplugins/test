@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "يعمل الفيديو دون صوت ما دام المؤشر فوقه. على الشاشات اللمسية، ينقر الزوار للتشغيل.",
   "grid.carouselPlay.all": "تشغيل كل الفيديوهات",
   "grid.carouselPlay.allHelp": "كل فيديو ظاهر على الشاشة يعمل بدون صوت، ويتوقف عند التمرير بعيدًا عنه.",
+  "grid.carouselPlay.autoplayConflict": "التشغيل التلقائي مفعّل في الإعدادات العامة، لذا يبدأ الفيديو الأول تلقائيًا. أوقفه ليعمل التشغيل بالنقر فقط.",
+  "grid.carouselPlay.autoplayOff": "إيقاف التشغيل التلقائي",
   "grid.slideEffect": "تأثير الانتقال",
   "grid.slideEffect.slide": "انزلاق",
   "grid.slideEffect.marquee": "تمرير تلقائي",

@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "Ein Video spielt stumm, solange der Mauszeiger darüber ist. Auf Touchscreens tippen Besucher zum Abspielen.",
   "grid.carouselPlay.all": "Alle Videos abspielen",
   "grid.carouselPlay.allHelp": "Jedes sichtbare Video läuft stumm und pausiert, sobald es aus dem Bild gescrollt wird.",
+  "grid.carouselPlay.autoplayConflict": "Autoplay ist in den globalen Einstellungen aktiviert, daher startet das erste Video trotzdem von selbst. Deaktiviere es, damit Videos nur per Klick starten.",
+  "grid.carouselPlay.autoplayOff": "Autoplay deaktivieren",
   "grid.slideEffect": "Übergangseffekt",
   "grid.slideEffect.slide": "Schieben",
   "grid.slideEffect.marquee": "Automatisch scrollen",

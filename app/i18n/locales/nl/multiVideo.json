@@ -41,6 +41,8 @@
   "grid.carouselPlay.hoverHelp": "Een video speelt zonder geluid af zolang de aanwijzer erboven is. Op touchscreens tikken bezoekers om af te spelen.",
   "grid.carouselPlay.all": "Alle video's afspelen",
   "grid.carouselPlay.allHelp": "Elke zichtbare video speelt zonder geluid en pauzeert zodra hij uit beeld scrolt.",
+  "grid.carouselPlay.autoplayConflict": "Automatisch afspelen staat aan in de algemene instellingen, dus de eerste video start vanzelf. Zet het uit om alleen met een klik af te spelen.",
+  "grid.carouselPlay.autoplayOff": "Automatisch afspelen uitzetten",
   "grid.slideEffect": "Overgangseffect",
   "grid.slideEffect.slide": "Schuiven",
   "grid.slideEffect.marquee": "Automatisch scrollen",

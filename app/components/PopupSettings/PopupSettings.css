@@ -254,6 +254,12 @@
 .ppv-stage .svp-pp-lightbox.svp-pp-story { --svp-pp-side: 200px !important; }
 .ppv-stage .svp-pp-story .svp-pp-prev { left: -76px !important; }
 .ppv-stage .svp-pp-story .svp-pp-next { right: -76px !important; }
+/* Top to bottom (Shorts & Reels): both arrows stacked on the right, as on
+   the storefront (.svp-pp-sdir-v) — the two rules above outrank its own. */
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-prev,
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-next { left: auto !important; right: -76px !important; }
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-prev { top: calc(50% - 34px) !important; }
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-next { top: calc(50% + 34px) !important; }
 .ppv-stage .svp-pp-grid { max-width: var(--svp-pp-gd, none) !important; grid-template-columns: repeat(var(--svp-pp-cd, 3), minmax(0, 1fr)) !important; }
 /* The storefront's viewport media queries, against the device screen. */
 @container ppv (min-width: 900px) {
@@ -304,3 +310,26 @@
 .ppv-plyr.svp-hide-embed-ui .plyr__video-embed { overflow: hidden; position: relative; }
 .ppv-plyr.svp-hide-embed-ui .plyr__video-embed iframe { top: -50% !important; height: 200% !important; pointer-events: none !important; }
 .ppv-plyr .plyr.svp-embed-ended .plyr__poster { opacity: 1 !important; pointer-events: none; }
+
+/* Numbered step headings in the single-player panel (SinglePopupSettings.jsx). */
+.pp-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pp-step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--p-color-bg-fill-brand, #303030);
+  color: var(--p-color-text-brand-on-bg-fill, #fff);
+  font-size: 11px;
+  font-weight: 650;
+}
+.pp-modes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* An uploaded file in the preview dialog: Plyr, letterboxed like the store. */
+.ppv-plyr-file video { width: 100%; height: 100%; object-fit: contain; background: #000; }
