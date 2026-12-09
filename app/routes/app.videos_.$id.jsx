@@ -4984,8 +4984,6 @@ const Customize = () => {
                   <SinglePopupSettings
                     popup={popup}
                     onChange={setPopup}
-                    videos={popupVideos}
-                    ratio={popupRatio}
                     playerId={loaderData?.video?.id || location?.pathname?.split("/")[3] || ""}
                   />
                 )}

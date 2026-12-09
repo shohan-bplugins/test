@@ -3,10 +3,10 @@
  * players. A short version of PopupSettings (still used by grid players),
  * in four steps:
  *
- *   –  Display mode     Inline, or Popup / Lightbox (one choice)
+ *   –  Display mode     Inline, or Lightbox
  *   1. Open with        Thumbnail or Button, and its alignment
- *   2. Window           position, size and video shape. Center opens a
- *                       lightbox, a corner a floating popup.
+ *   2. Window           size. It always opens as a lightbox: in the
+ *                       center, over a dark background.
  *   3. Extras           open automatically, button under the video
  *
  * Everything else (presets, animation, backdrop, close behaviour, finer
@@ -18,7 +18,7 @@
  * `popup` is the full normalised object from utils/popupSettings.js and
  * `onChange` receives the next full object.
  */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { BlockStack, Button, ButtonGroup, Divider, Text } from "@shopify/polaris";
 import { useT } from "../../i18n";
 import { ToggleControl } from "../ToggleControl/ToggleControl";
@@ -26,7 +26,7 @@ import SelectInput from "../SelectInput/SelectInput";
 import ColorController from "../ColorController/ColorController";
 import RangeSlider from "../RangeSlider/RangeSlider";
 import TextInput from "../TextInput/TextInput";
-import { cleanSelector, popupShape, videoSource } from "../../utils/popupSettings";
+import { cleanSelector } from "../../utils/popupSettings";
 import { MODE_ART } from "./PopupSettings";
 import "./PopupSettings.css";
 
@@ -50,15 +50,11 @@ function Step({ n, title, children }) {
  * @param {object}   props
  * @param {object}   props.popup     full popup settings
  * @param {Function} props.onChange  receives the next popup settings
- * @param {Array}    props.videos    [{ url, videoType }] the player's video
- * @param {Array}    props.ratio     the player's desktop ratio [w, h]
  * @param {string}   props.playerId  for the copy-paste link snippet
  */
 export default function SinglePopupSettings({
   popup,
   onChange,
-  videos = [],
-  ratio,
   playerId = "",
 }) {
   const t = useT("customize");
@@ -73,25 +69,10 @@ export default function SinglePopupSettings({
     );
 
   const on = popup.mode !== "inline";
-  // Lightbox always opens in the center; a popup can sit in a corner.
-  const placement =
-    popup.mode === "lightbox" ? "center" : popup.style.position;
   const isSelector = popup.trigger.type === "selector";
   const triggers = isSelector
     ? ["thumbnail", "button", "selector"]
     : ["thumbnail", "button"];
-
-  // What "Automatic" shape will do for this video.
-  const detected = useMemo(() => {
-    const first = videos.find((v) => v?.url);
-    if (!first) return null;
-    const [w, h] = popupShape("auto", first.url, first.videoType, ratio);
-    const shape = w < h ? "portrait" : w === h ? "square" : "landscape";
-    return {
-      source: t(`popup.source.${videoSource(first.url, first.videoType)}`),
-      shape: t(`popup.shapeName.${shape}`),
-    };
-  }, [videos, ratio, t]);
 
   const snippet = `<a href="#svp-${playerId}">${popup.trigger.buttonText || t("popup.button.defaultText")}</a>`;
   const copySnippet = async () => {
@@ -113,8 +94,8 @@ export default function SinglePopupSettings({
         {t("popup.intro")}
       </Text>
 
-      {/* Display mode: Popup and Lightbox are one choice here; where the
-          window opens (step 2) decides which one it is. */}
+      {/* Display mode: Inline or Lightbox. Single players only offer the
+          centered lightbox, no floating corner popup. */}
       <div
         className="pp-modes pp-modes--two"
         role="radiogroup"
@@ -243,22 +224,6 @@ export default function SinglePopupSettings({
 
           {/* 2 — Window */}
           <Step n={2} title={t("popup.window")}>
-            {/* Center = lightbox (dark background); a corner = floating popup. */}
-            <SelectInput
-              label={t("popup.position")}
-              value={placement}
-              onChange={(v) =>
-                onChange({
-                  ...popup,
-                  mode: v === "center" ? "lightbox" : "popup",
-                  style: { ...popup.style, position: v },
-                })
-              }
-              options={["center", "bottom-right", "bottom-left"].map((v) => ({
-                value: v,
-                label: t(`popup.single.position.${v}`),
-              }))}
-            />
             <SelectInput
               label={t("popup.size")}
               value={popup.style.size}
@@ -268,21 +233,6 @@ export default function SinglePopupSettings({
                 label: t(`popup.size.${v}`),
               }))}
             />
-            <BlockStack gap="100">
-              <SelectInput
-                label={t("popup.shape")}
-                value={popup.shape}
-                onChange={(v) => set(null, "shape", v)}
-                options={["auto", "landscape", "portrait", "square"].map(
-                  (v) => ({ value: v, label: t(`popup.shape.${v}`) }),
-                )}
-              />
-              {popup.shape === "auto" && detected && (
-                <Text as="p" variant="bodySm" tone="subdued">
-                  {t("popup.shape.detected", detected)}
-                </Text>
-              )}
-            </BlockStack>
           </Step>
 
           <Divider />
