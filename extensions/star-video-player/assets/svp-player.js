@@ -2552,7 +2552,7 @@ function OverlayInit(index, rawOverlay, playerWrapper, isSmallOverlay = false) {
             .overlay_item_${index} p:hover a,
             .overlay_item_${index} a:hover {
               background-color: ${overlay?.color || "rgba(255, 255, 255, 0.7)"};
-              color: ${overlay?.backgroundColor || "#000000"};
+              color: ${overlay?.backgroundColor || "#000000"} !important;
             }
             
         .h5vp_overlay {
@@ -2627,13 +2627,192 @@ function OverlayInit(index, rawOverlay, playerWrapper, isSmallOverlay = false) {
   const plyrEl = playerWrapper.querySelector(".plyr");
 
   if (plyrEl && htmlToElement(overlayElement) instanceof Node) {
-    plyrEl.appendChild(htmlToElement(overlayElement));
+    const node = htmlToElement(overlayElement);
+    plyrEl.appendChild(node);
+    const badge = node.querySelector(".h5vp_overlay");
+    if (badge) svpGuardOverlay(badge, plyrEl, overlay.position || "top_right");
   } else {
     console.error(
       "overlayElement is not a DOM node!",
       htmlToElement(overlayElement),
     );
   }
+}
+
+// ── Overlay collision guard ──
+// The overlay badge is pinned to a corner, and so is the rest of our UI that
+// can share a player with it: the shop button, product cards and bag, the
+// popup/lightbox close button, story header and progress bar, the unmute pill.
+// None of them know about each other, so with two on the same corner one
+// covers the other. After any of that UI changes, measure it, and if it
+// covers the badge, keep the badge in the corner the merchant chose and
+// slide it inward (down from a top corner, up from a bottom one) until it
+// clears whatever is in the way. It never switches corners.
+// Only the badge moves; the other UI stays put.
+// With nothing in the way the badge stays exactly where it was set, so
+// players without shop/popup UI look the same as before.
+//
+// Elements that carry data-svp-avoid are avoided too; add it to new UI that
+// sits on the video.
+var SVP_OVERLAY_OBSTACLES = [
+  ".svp-shop-cards > *",
+  ".svp-shop-bag",
+  ".svp-shop-dot",
+  ".svp-pp-close",
+  ".svp-pp-unmute",
+  ".svp-pp-nav",
+  ".svp-pp-top",
+  ".svp-pp-shead",
+  ".svp-pp-sbar",
+  ".svp-pp-stitle",
+  "[data-svp-avoid]",
+].join(",");
+var SVP_OVERLAY_GAP = 10; // matches the 10px corner offset in OverlayInit
+var SVP_OVERLAY_ORDER = {
+  top_right: 1,
+  top_left: 1,
+  bottom_right: 1,
+  bottom_left: 1,
+};
+var __svpGuarded = [];
+var __svpGuardQueued = false;
+
+function svpRectsHit(a, b) {
+  return (
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  );
+}
+
+// Seen = laid out, not visibility:hidden, and no faded-out ancestor (the shop
+// layer hides its cards by fading the whole layer).
+function svpSeen(el, stop) {
+  if (window.getComputedStyle(el).visibility === "hidden") return false;
+  for (var n = el; n && n !== stop && n !== document.body; n = n.parentElement)
+    if (Number(window.getComputedStyle(n).opacity) === 0) return false;
+  return true;
+}
+
+function svpObstacleRects(badge, area) {
+  var out = [];
+  // A badge in a popup only avoids that popup's UI; a badge on the page
+  // ignores popup UI (the open popup covers it anyway).
+  var pop = badge.closest(".svp-pp-root");
+  var nodes = (pop || document).querySelectorAll(SVP_OVERLAY_OBSTACLES);
+  for (var i = 0; i < nodes.length; i++) {
+    var el = nodes[i];
+    if (el === badge || badge.contains(el) || el.contains(badge)) continue;
+    if (!pop && el.closest(".svp-pp-root")) continue;
+    var r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || !svpRectsHit(r, area)) continue;
+    if (!svpSeen(el, pop)) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+function svpPlaceOverlay(g) {
+  var badge = g.badge;
+  var area = g.plyr.getBoundingClientRect();
+  // Back to the merchant's corner before measuring, so a badge moved earlier
+  // returns once its corner is free again.
+  badge.style.top = badge.style.bottom = badge.style.left = badge.style.right =
+    "";
+  if (area.width < 1 || area.height < 1) return;
+  var w = badge.offsetWidth;
+  var h = badge.offsetHeight;
+  if (!w || !h) return;
+  var obstacles = svpObstacleRects(badge, area);
+  if (!obstacles.length) return;
+
+  var gap = SVP_OVERLAY_GAP;
+  var rectAt = function (corner, inset) {
+    var top = corner.indexOf("top") === 0;
+    var left = corner.indexOf("left") > 0;
+    var y = top ? area.top + inset : area.bottom - inset - h;
+    var x = left ? area.left + gap : area.right - gap - w;
+    return { left: x, right: x + w, top: y, bottom: y + h };
+  };
+  var free = function (r) {
+    for (var i = 0; i < obstacles.length; i++)
+      if (svpRectsHit(r, obstacles[i])) return false;
+    return true;
+  };
+  var apply = function (corner, inset) {
+    var top = corner.indexOf("top") === 0;
+    var left = corner.indexOf("left") > 0;
+    badge.style[top ? "top" : "bottom"] = inset + "px";
+    badge.style[top ? "bottom" : "top"] = "auto";
+    badge.style[left ? "left" : "right"] = gap + "px";
+    badge.style[left ? "right" : "left"] = "auto";
+  };
+
+  // Never leave the corner the merchant picked: slide inward along it (down
+  // from a top corner, up from a bottom one), past each obstacle in turn,
+  // while the badge still fits inside the player.
+  var order = [SVP_OVERLAY_ORDER[g.corner] ? g.corner : "top_right"];
+  if (free(rectAt(order[0], gap))) return;
+  var inset = gap;
+  var maxInset = area.height - h - gap;
+  var top = order[0].indexOf("top") === 0;
+  for (var guard = 0; guard < obstacles.length + 1 && inset <= maxInset; guard++) {
+    var r = rectAt(order[0], inset);
+    var hit = null;
+    for (var j = 0; j < obstacles.length; j++)
+      if (svpRectsHit(r, obstacles[j])) {
+        hit = obstacles[j];
+        break;
+      }
+    if (!hit) return apply(order[0], inset);
+    inset = top
+      ? hit.bottom - area.top + gap
+      : area.bottom - hit.top + gap;
+  }
+  // No clear spot at all (tiny player, busy UI): leave the merchant's corner.
+}
+
+function svpRunOverlayGuards() {
+  __svpGuardQueued = false;
+  __svpGuarded = __svpGuarded.filter(function (g) {
+    return g.badge.isConnected;
+  });
+  __svpGuarded.forEach(svpPlaceOverlay);
+}
+
+function svpQueueOverlayGuards() {
+  if (__svpGuardQueued || !__svpGuarded.length) return;
+  __svpGuardQueued = true;
+  // A short timer, not rAF: it batches bursts of changes, and still runs
+  // for a player that loads while its tab is in the background.
+  setTimeout(svpRunOverlayGuards, 50);
+}
+
+function svpGuardOverlay(badge, plyr, corner) {
+  __svpGuarded.push({ badge: badge, plyr: plyr, corner: corner });
+  if (!window.__svpOverlayWatch) {
+    window.__svpOverlayWatch = true;
+    // Shop cards come and go on a timeline and popups open and close, so
+    // re-check whenever our UI changes. Plyr's own control bar updates
+    // constantly (time, progress) and never holds an obstacle: skip it.
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(function (list) {
+        for (var i = 0; i < list.length; i++) {
+          var t = list[i].target;
+          var el = t.nodeType === 1 ? t : t.parentElement;
+          if (el && el.closest && el.closest(".plyr__controls, .h5vp_overlay"))
+            continue;
+          return svpQueueOverlayGuards();
+        }
+      }).observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden"],
+      });
+    }
+    window.addEventListener("resize", svpQueueOverlayGuards);
+    document.addEventListener("transitionend", svpQueueOverlayGuards, true);
+  }
+  svpQueueOverlayGuards();
 }
 
 // "Hide YouTube/Vimeo UI" (options.hideEmbedUi). Plyr already turns the

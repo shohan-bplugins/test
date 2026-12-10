@@ -51,6 +51,7 @@ import SinglePopupSettings from "../components/PopupSettings/SinglePopupSettings
 import PopupPreview from "../components/PopupSettings/PopupPreview";
 import ShoppableSettings from "../components/ShoppableSettings/ShoppableSettings";
 import ShoppablePreview from "../components/ShoppableSettings/ShoppablePreview";
+import { guardOverlay } from "../utils/overlayGuard";
 import { DEFAULT_SHOPPABLE, normalizeShoppable } from "../utils/shoppable";
 import { DEFAULT_BANNER, normalizeBanner } from "../utils/bannerSettings";
 import BannerSettings from "../components/BannerSettings/BannerSettings";
@@ -1914,6 +1915,34 @@ const Customize = () => {
     return () => controller.abort();
   }, [url]);
 
+  // A WebM with H.264 inside (most screen recordings) plays in Chrome and
+  // Firefox but not in Safari or on any iPhone. One click fixes it, all in
+  // this browser: copy the video into an MP4, upload it to Shopify, and use
+  // Shopify's copy from then on (utils/safariFix.client.js). null = idle,
+  // a number = percent done.
+  const [safariFix, setSafariFix] = useState(null);
+  const [safariFixFailed, setSafariFixFailed] = useState(false);
+  const fixForSafari = async () => {
+    const from = url;
+    setSafariFixFailed(false);
+    setSafariFix(0);
+    try {
+      const { makeSafariFriendly } = await import("../utils/safariFix.client");
+      const mp4 = await makeSafariFriendly(from, {
+        name: title,
+        onProgress: (percent) => setSafariFix(percent),
+      });
+      setUrl(mp4);
+      setVideoType(detectVideoType(mp4));
+      showToast(t("codec.webmDone"));
+    } catch (err) {
+      console.error("[safari fix]", err);
+      setSafariFixFailed(true);
+    } finally {
+      setSafariFix(null);
+    }
+  };
+
   // Captions render from <track> elements inside an HTML5 <video>. YouTube and
   // Vimeo play through their own iframe embeds, which have no <video> to attach
   // tracks to (they serve their own captions), so the feature doesn't apply to
@@ -2728,6 +2757,9 @@ const Customize = () => {
       `;
 
       wrapper.innerHTML = innerContent;
+      // Same collision guard as the storefront: slide the badge clear of the
+      // shop button/cards instead of sitting under them.
+      guardOverlay(playerContainer);
     };
 
     // Guarantee injection survives Plyr's asynchronous DOM wipe
@@ -4482,7 +4514,33 @@ const Customize = () => {
                       }}
                     />
 
-                    {codecWarning && (
+                    {codecWarning?.fixable && (
+                      <Box paddingBlockEnd="300">
+                        <Banner
+                          tone="warning"
+                          title={t("codec.webmTitle")}
+                          action={{
+                            content:
+                              safariFix === null
+                                ? t("codec.webmFix")
+                                : t("codec.webmWorking", { percent: safariFix }),
+                            onAction: fixForSafari,
+                            disabled: safariFix !== null,
+                          }}
+                        >
+                          <BlockStack gap="200">
+                            <Text as="p">{t("codec.webmBody")}</Text>
+                            {safariFixFailed && (
+                              <Text as="p" tone="critical">
+                                {t("codec.webmFailed")}
+                              </Text>
+                            )}
+                          </BlockStack>
+                        </Banner>
+                      </Box>
+                    )}
+
+                    {codecWarning && !codecWarning.fixable && (
                       <Box paddingBlockEnd="300">
                         <Banner
                           tone="warning"

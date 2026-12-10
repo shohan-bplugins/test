@@ -1,5 +1,5 @@
 /**
- * Which video codec is inside an MP4/MOV, read from the file itself.
+ * Which video codec is inside an MP4/MOV or a WebM, read from the file itself.
  *
  * Why this exists: a merchant uploads a clip, it plays perfectly in the admin
  * preview, and it is blank for a large share of their customers. The cause is
@@ -60,8 +60,38 @@ async function range(url, header, signal) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
+// WebM / Matroska. Safari plays WebM only with VP8, VP9 or AV1 video. Screen
+// recorders built on Chrome save H.264 inside WebM instead: Chrome and Firefox
+// play it, Safari and every iPhone show an empty player. That one is
+// `fixable`: its video can be copied into an MP4 as is
+// (utils/videoConvert.client.js). The codec ID sits in the Tracks element,
+// near the start of the file.
+const WEBM_CODECS = [
+  ["V_MPEG4/ISO/AVC", { fourcc: "webm-avc", name: "H.264 in WebM", universal: false, fixable: true }],
+  ["V_MPEGH/ISO/HEVC", { fourcc: "webm-hevc", name: "H.265 / HEVC", universal: false }],
+  ["V_AV1", { fourcc: "webm-av1", name: "AV1", universal: false }],
+  ["V_VP9", { fourcc: "webm-vp9", name: "VP9", universal: true }],
+  ["V_VP8", { fourcc: "webm-vp8", name: "VP8", universal: true }],
+];
+
+function isWebm(bytes) {
+  return (
+    bytes.length > 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  );
+}
+
+function findWebmCodec(bytes) {
+  const text = new TextDecoder("latin1").decode(bytes);
+  for (const [id, codec] of WEBM_CODECS) if (text.includes(id)) return codec;
+  return null;
+}
+
 /**
- * @returns {Promise<{fourcc: string, name: string, universal: boolean}|null>}
+ * @returns {Promise<{fourcc: string, name: string, universal: boolean, fixable?: boolean}|null>}
  */
 export async function detectVideoCodec(url, { signal } = {}) {
   if (!url || !/^https?:/i.test(url)) return null;
@@ -73,6 +103,7 @@ export async function detectVideoCodec(url, { signal } = {}) {
     // web-optimised file and at the END of everything else — iPhone
     // recordings included. Try the front first, then the tail.
     const head = await range(url, "bytes=0-524287", signal);
+    if (head && isWebm(head)) return findWebmCodec(head);
     let fourcc = head && findCodec(head);
     if (!fourcc) {
       const tail = await range(url, "bytes=-524288", signal);

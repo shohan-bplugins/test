@@ -73,6 +73,62 @@ export function validateVideo(file) {
   return null;
 }
 
+/**
+ * Upload one video to the store's Shopify files (steps 1–4 above) and wait
+ * until Shopify has processed it. Resolves with the file's node, whose
+ * `sources` hold the MP4s Shopify made.
+ *
+ * `onStage({ status, progress })` reports "uploading" / "processing" with a
+ * 0–100 progress; `onCreated(fileId)` fires once the file exists in Shopify.
+ */
+export async function uploadVideoToShopify(file, { onStage, onCreated } = {}) {
+  const stage = (status, progress) => onStage?.({ status, progress });
+  stage("uploading", 8);
+  const staged = await withRetry(() =>
+    formRequest("POST", { name: file.name, type: file.type, size: String(file.size) }),
+  );
+  const target = staged?.stagedUpload;
+  if (!target?.url) throw new Error(staged?.error || "staging failed");
+
+  const body = new FormData();
+  for (const { name, value } of target.parameters || []) body.append(name, value);
+  body.append("file", file);
+  stage("uploading", 25);
+  // no-cors: Shopify's storage doesn't send CORS headers; the upload
+  // still lands, and fileCreate below fails loudly if it didn't.
+  await fetch(target.url, { method: "POST", mode: "no-cors", body });
+
+  stage("processing", 65);
+  const created = await withRetry(() =>
+    formRequest("PUT", { name: file.name, type: file.type, resourceUrl: target.resourceUrl }),
+  );
+  const fileId = created?.createFileResult?.id;
+  if (!fileId) throw new Error("fileCreate failed");
+  onCreated?.(fileId);
+
+  let pollErrors = 0;
+  for (let i = 0; i < POLL_LIMIT; i += 1) {
+    await wait(POLL_MS);
+    let node;
+    try {
+      const res = await formRequest("PUT", { ids: fileId });
+      node = res?.status?.[0];
+      pollErrors = 0;
+    } catch (err) {
+      // A busy or rate-limited status check isn't a failed upload.
+      pollErrors += 1;
+      if (pollErrors >= MAX_POLL_ERRORS) throw err;
+      continue;
+    }
+    if (node?.fileStatus === "FAILED" || node?.fileErrors?.length) {
+      throw new Error(node?.fileErrors?.[0]?.code || "processing failed");
+    }
+    if (node?.fileStatus === "READY") return { fileId, node };
+    stage("processing", Math.min(95, 65 + i * 2));
+  }
+  throw new Error("timeout");
+}
+
 export default function useShopifyUploads({ enabled, onUploaded }) {
   const [queue, setQueue] = useState([]); // { id, name, size, status, progress, error }
   const [syncedFiles, setSyncedFiles] = useState(null);
@@ -115,56 +171,15 @@ export default function useShopifyUploads({ enabled, onUploaded }) {
         return;
       }
       try {
-        patch(item.id, { status: "uploading", progress: 8, error: null });
-        const staged = await withRetry(() =>
-          formRequest("POST", { name: file.name, type: file.type, size: String(file.size) }),
-        );
-        const target = staged?.stagedUpload;
-        if (!target?.url) throw new Error(staged?.error || "staging failed");
-
-        const body = new FormData();
-        for (const { name, value } of target.parameters || []) body.append(name, value);
-        body.append("file", file);
-        patch(item.id, { progress: 25 });
-        // no-cors: Shopify's storage doesn't send CORS headers; the upload
-        // still lands, and fileCreate below fails loudly if it didn't.
-        await fetch(target.url, { method: "POST", mode: "no-cors", body });
-
-        patch(item.id, { status: "processing", progress: 65 });
-        const created = await withRetry(() =>
-          formRequest("PUT", { name: file.name, type: file.type, resourceUrl: target.resourceUrl }),
-        );
-        const fileId = created?.createFileResult?.id;
-        if (!fileId) throw new Error("fileCreate failed");
-        sync(); // show the "Processing" tile in the grid right away
-
-        let pollErrors = 0;
-        for (let i = 0; i < POLL_LIMIT; i += 1) {
-          await wait(POLL_MS);
-          let node;
-          try {
-            const res = await formRequest("PUT", { ids: fileId });
-            node = res?.status?.[0];
-            pollErrors = 0;
-          } catch (err) {
-            // A busy or rate-limited status check isn't a failed upload.
-            pollErrors += 1;
-            if (pollErrors >= MAX_POLL_ERRORS) throw err;
-            continue;
-          }
-          if (node?.fileStatus === "FAILED" || node?.fileErrors?.length) {
-            throw new Error(node?.fileErrors?.[0]?.code || "processing failed");
-          }
-          if (node?.fileStatus === "READY") {
-            patch(item.id, { status: "done", progress: 100, fileId });
-            filesRef.current.delete(item.id);
-            onUploadedRef.current?.(fileId);
-            sync();
-            return;
-          }
-          patch(item.id, { progress: Math.min(95, 65 + i * 2) });
-        }
-        throw new Error("timeout");
+        patch(item.id, { error: null });
+        const { fileId } = await uploadVideoToShopify(file, {
+          onStage: ({ status, progress }) => patch(item.id, { status, progress }),
+          onCreated: () => sync(), // show the "Processing" tile in the grid right away
+        });
+        patch(item.id, { status: "done", progress: 100, fileId });
+        filesRef.current.delete(item.id);
+        onUploadedRef.current?.(fileId);
+        sync();
       } catch (err) {
         console.error("[bulk upload]", file?.name, err);
         // The File stays in filesRef so "Retry" can send it again.

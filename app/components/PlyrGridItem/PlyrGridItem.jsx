@@ -4,6 +4,7 @@ import { loadPlyr } from "../../utils/loadPlyr";
 import { tileCtrls } from "../../utils/tileControls";
 import { CustomBox } from "../../utils/polarisWebComponents";
 import { cssValue, escapeHtml, safeUrl } from "../../utils/sanitize";
+import { guardOverlay } from "../../utils/overlayGuard";
 
 /**
  * A single Plyr.io player for use in the multiple-video grid preview.
@@ -305,6 +306,7 @@ const PlyrGridItem = ({
             const temp = document.createElement("template");
             temp.innerHTML = overlayHtml.trim();
             container.appendChild(temp.content.firstChild);
+            guardOverlay(container);
           }
         });
 
