@@ -344,7 +344,7 @@ window.__svpVisitorId = (function () {
 // stores that don't have the app proxy yet.
 window.__svpTrackUrls = [
   "/apps/svp-player/play",
-  "https://shohans-mac-mini.tail9fe507.ts.net/app/api/track",
+  "https://shopify-video-app-test.bplugins.com/app/api/track",
 ];
 // The /apps/... path is a Shopify app proxy, which only exists on a
 // storefront domain. In the iframe embed the player runs on the app's own
@@ -916,7 +916,11 @@ window.__svpTapToPause = function (player) {
               v = v.replace(/-play$/, "-pause");
               if (attr === "href") use.setAttribute("href", v);
               else
-                use.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", v);
+                use.setAttributeNS(
+                  "http://www.w3.org/1999/xlink",
+                  "xlink:href",
+                  v,
+                );
             });
             playSvg.classList.add("svp-icon-play");
             pauseSvg.classList.add("svp-icon-pause");
@@ -925,7 +929,9 @@ window.__svpTapToPause = function (player) {
             var i18n = (player.config && player.config.i18n) || {};
             var label = big.querySelector(".plyr__sr-only");
             var syncLabel = function () {
-              var txt = player.playing ? i18n.pause || "Pause" : i18n.play || "Play";
+              var txt = player.playing
+                ? i18n.pause || "Pause"
+                : i18n.play || "Play";
               big.setAttribute("aria-label", txt);
               if (label) label.textContent = txt;
             };
@@ -967,10 +973,13 @@ window.__svpTapToPause = function (player) {
         function (e) {
           if (!player.playing) return;
           var t = e.target;
-          if (!(t === container || t === wrapper || wrapper.contains(t))) return;
+          if (!(t === container || t === wrapper || wrapper.contains(t)))
+            return;
           if (
             t.closest &&
-            t.closest("button, a, input, textarea, select, label, .plyr__controls")
+            t.closest(
+              "button, a, input, textarea, select, label, .plyr__controls",
+            )
           )
             return;
           // Capture phase: stops Plyr's click handler (bubble phase, same
@@ -1163,7 +1172,9 @@ var SVP_PW_STOCK = {
 };
 // [r, g, b] for #rgb / #rrggbb / rgb() / rgba(), else null.
 function svpParseRgb(c) {
-  var s = String(c || "").trim().toLowerCase();
+  var s = String(c || "")
+    .trim()
+    .toLowerCase();
   var m = s.match(/^#([0-9a-f]{3,8})$/);
   if (m) {
     var h = m[1];
@@ -1175,7 +1186,10 @@ function svpParseRgb(c) {
     });
   }
   m = s.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
-  if (m) return [+m[1], +m[2], +m[3]].map(function (v) { return Math.min(255, v); });
+  if (m)
+    return [+m[1], +m[2], +m[3]].map(function (v) {
+      return Math.min(255, v);
+    });
   return null;
 }
 function svpPasswordColors(rec, brand) {
@@ -1196,18 +1210,28 @@ function svpPasswordColors(rec, brand) {
       icon: accent,
     };
   }
-  var r = rgb[0], g = rgb[1], b = rgb[2];
+  var r = rgb[0],
+    g = rgb[1],
+    b = rgb[2];
   var lin = function (v) {
     v /= 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   };
   var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   var mix = function (t, w) {
-    return "rgb(" + [r, g, b].map(function (v) {
-      return Math.round(v * (1 - w) + t * w);
-    }).join(", ") + ")";
+    return (
+      "rgb(" +
+      [r, g, b]
+        .map(function (v) {
+          return Math.round(v * (1 - w) + t * w);
+        })
+        .join(", ") +
+      ")"
+    );
   };
-  var a = function (o) { return "rgba(" + r + ", " + g + ", " + b + ", " + o + ")"; };
+  var a = function (o) {
+    return "rgba(" + r + ", " + g + ", " + b + ", " + o + ")";
+  };
   return {
     accent: "rgb(" + r + ", " + g + ", " + b + ")",
     hover: mix(0, 0.15),
@@ -1251,14 +1275,28 @@ function svpPasswordButtonCss(sel, pp) {
   var radius = { square: "0", rounded: "8px", pill: "999px" }[shape];
   var btn = sel + " .password-form button";
   var base =
-    "padding:" + pad + ";font-size:" + font + ";border-radius:" + radius + ";color:" + fg + ";" +
-    (width === "auto" ? "width:auto;min-width:96px;align-self:center;" : "width:100%;");
+    "padding:" +
+    pad +
+    ";font-size:" +
+    font +
+    ";border-radius:" +
+    radius +
+    ";color:" +
+    fg +
+    ";" +
+    (width === "auto"
+      ? "width:auto;min-width:96px;align-self:center;"
+      : "width:100%;");
   var hover = "color:" + hfg + ";";
   if (style === "outline") {
-    base += "background:transparent;border:1.5px solid " + border + ";box-shadow:none;";
+    base +=
+      "background:transparent;border:1.5px solid " +
+      border +
+      ";box-shadow:none;";
     hover += "background:" + hbg + ";border-color:" + hbg + ";box-shadow:none;";
   } else if (style === "gradient") {
-    base += "background:linear-gradient(135deg," + bg + "," + to + ");border:none;";
+    base +=
+      "background:linear-gradient(135deg," + bg + "," + to + ");border:none;";
     hover += "background:linear-gradient(135deg," + hbg + "," + to + ");";
   } else {
     base += "background:" + bg + ";border:none;";
@@ -1326,36 +1364,68 @@ function svpCarouselInView(style, cols) {
   return c;
 }
 function svpCarouselCss(id, style, gap, cd, ct, cm) {
-  var item = ".multi-player-track-" + id + ".carousel-view > .multi-player-item-" + id;
+  var item =
+    ".multi-player-track-" + id + ".carousel-view > .multi-player-item-" + id;
   var track = ".multi-player-track-" + id + ".carousel-view";
   var tile = function (cols) {
     var n = svpCarouselInView(style, cols);
     return "calc((100% - " + (n - 1) * gap + "px) / " + n + ")";
   };
   var sized = function (cols) {
-    return track + " { --svp-cs-tile: " + tile(cols) + "; } " +
-      item + " { flex: 0 0 " + tile(cols) + "; }";
+    return (
+      track +
+      " { --svp-cs-tile: " +
+      tile(cols) +
+      "; } " +
+      item +
+      " { flex: 0 0 " +
+      tile(cols) +
+      "; }"
+    );
   };
-  var css = sized(cd) +
-    " @media (min-width: 768px) and (max-width: 1023px) { " + sized(ct) + " }" +
-    " @media (max-width: 767px) { " + sized(cm) + " }";
+  var css =
+    sized(cd) +
+    " @media (min-width: 768px) and (max-width: 1023px) { " +
+    sized(ct) +
+    " }" +
+    " @media (max-width: 767px) { " +
+    sized(cm) +
+    " }";
   if (!svpCarouselCentred(style)) return css;
   var t = track + ".svp-cs-" + style;
   var it = t + " > .multi-player-item-" + id;
-  css += t + " { padding-top: 10px; padding-bottom: 14px; }" +
-    t + "::before, " + t + "::after { content: \"\"; flex: 0 0 max(0px, calc((100% - var(--svp-cs-tile)) / 2 - " + gap + "px)); }" +
-    it + " { scroll-snap-align: center; transition: transform .45s ease, opacity .45s ease; }" +
-    t + "::after { order: 2147483647; }";
+  css +=
+    t +
+    " { padding-top: 10px; padding-bottom: 14px; }" +
+    t +
+    "::before, " +
+    t +
+    '::after { content: ""; flex: 0 0 max(0px, calc((100% - var(--svp-cs-tile)) / 2 - ' +
+    gap +
+    "px)); }" +
+    it +
+    " { scroll-snap-align: center; transition: transform .45s ease, opacity .45s ease; }" +
+    t +
+    "::after { order: 2147483647; }";
   if (style === "center") {
     css += it + " { transform: scale(.84); opacity: .55; }";
   } else {
-    css += t + " { perspective: 1200px; }" +
-      it + " { transform: scale(.86); opacity: .7; }" +
-      it + ".svp-cs-before { transform: rotateY(38deg) scale(.86); transform-origin: right center; }" +
-      it + ".svp-cs-after { transform: rotateY(-38deg) scale(.86); transform-origin: left center; }";
+    css +=
+      t +
+      " { perspective: 1200px; }" +
+      it +
+      " { transform: scale(.86); opacity: .7; }" +
+      it +
+      ".svp-cs-before { transform: rotateY(38deg) scale(.86); transform-origin: right center; }" +
+      it +
+      ".svp-cs-after { transform: rotateY(-38deg) scale(.86); transform-origin: left center; }";
   }
-  css += it + ".svp-cs-active { transform: none; opacity: 1; z-index: 1; }" +
-    "@media (prefers-reduced-motion: reduce) { " + it + " { transition: none; } }";
+  css +=
+    it +
+    ".svp-cs-active { transform: none; opacity: 1; z-index: 1; }" +
+    "@media (prefers-reduced-motion: reduce) { " +
+    it +
+    " { transition: none; } }";
   return css;
 }
 // Index of the carousel tile nearest the middle of its track.
@@ -1409,7 +1479,8 @@ function svpCarouselLoop(track, style) {
     return ((v % n) + n) % n;
   };
   var apply = function () {
-    for (var i = 0; i < n; i++) track.children[i].style.order = String(1 + mod(i - k));
+    for (var i = 0; i < n; i++)
+      track.children[i].style.order = String(1 + mod(i - k));
   };
   var step = function () {
     var first = track.children[0];
@@ -1510,15 +1581,27 @@ function svpNavConfig(raw) {
   };
   return {
     arrows: bool(r.arrows, true),
-    arrowPosition: pick(r.arrowPosition, ["sides", "inside", "outside", "below", "below-center"], "sides"),
+    arrowPosition: pick(
+      r.arrowPosition,
+      ["sides", "inside", "outside", "below", "below-center"],
+      "sides",
+    ),
     arrowIcon: pick(r.arrowIcon, ["chevron", "arrow", "thin"], "chevron"),
-    arrowShape: pick(r.arrowShape, ["circle", "rounded", "square", "none"], "circle"),
+    arrowShape: pick(
+      r.arrowShape,
+      ["circle", "rounded", "square", "none"],
+      "circle",
+    ),
     arrowSize: num(r.arrowSize, 24, 64, 32),
     arrowBg: hex(r.arrowBg, "#ffffff"),
     arrowColor: hex(r.arrowColor, "#202223"),
     dots: bool(r.dots, true),
     dotsPosition: pick(r.dotsPosition, ["below", "inside"], "below"),
-    dotStyle: pick(r.dotStyle, ["dots", "lines", "numbers", "progress"], "dots"),
+    dotStyle: pick(
+      r.dotStyle,
+      ["dots", "lines", "numbers", "progress"],
+      "dots",
+    ),
     dotSize: num(r.dotSize, 4, 20, 10),
     dotColor: hex(r.dotColor, "#dfe3e8"),
     dotActiveColor: r.dotActiveColor === "" ? "" : hex(r.dotActiveColor, ""),
@@ -1533,63 +1616,160 @@ function svpNavIcon(icon, dir) {
       : dir < 0
         ? "M15 18l-6-6 6-6"
         : "M9 6l6 6-6 6";
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
+  return (
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'
+  );
 }
 function svpNavCss(R, n, brand) {
   var S = n.arrowSize;
   var ds = n.dotSize;
   var active = n.dotActiveColor || svpCssValue(brand || "") || "#202223";
   var radius =
-    n.arrowShape === "circle" ? "50%" : n.arrowShape === "rounded" ? Math.round(S * 0.28) + "px" : "0";
+    n.arrowShape === "circle"
+      ? "50%"
+      : n.arrowShape === "rounded"
+        ? Math.round(S * 0.28) + "px"
+        : "0";
   var below = n.arrowPosition === "below" && n.arrows;
   var belowC = n.arrowPosition === "below-center" && n.arrows;
   var rowH = Math.max(n.dotStyle === "numbers" ? 26 : ds, below ? S : 0, 12);
-  var rowTaken = n.dotsPosition === "below" && (n.dots || below) ? 12 + rowH : 0;
+  var rowTaken =
+    n.dotsPosition === "below" && (n.dots || below) ? 12 + rowH : 0;
   var bar = Math.max(3, Math.round(ds / 3));
   var c = "";
   c += R + "{position:relative}";
-  c += R + " .svp-nav-arrow{position:absolute;z-index:5;top:calc((100% - " + rowTaken + "px) / 2);transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:" + S + "px;height:" + S + "px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid rgba(0,0,0,.08);border-radius:" + radius + ";background:" + n.arrowBg + ";color:" + n.arrowColor + ";cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15);box-sizing:border-box;transition:filter .15s ease,opacity .2s ease}";
+  c +=
+    R +
+    " .svp-nav-arrow{position:absolute;z-index:5;top:calc((100% - " +
+    rowTaken +
+    "px) / 2);transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:" +
+    S +
+    "px;height:" +
+    S +
+    "px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid rgba(0,0,0,.08);border-radius:" +
+    radius +
+    ";background:" +
+    n.arrowBg +
+    ";color:" +
+    n.arrowColor +
+    ";cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15);box-sizing:border-box;transition:filter .15s ease,opacity .2s ease}";
   c += R + " .svp-nav-arrow:hover{filter:brightness(.94)}";
-  c += R + " .svp-nav-arrow:focus-visible{outline:2px solid " + active + ";outline-offset:2px}";
-  c += R + " .svp-nav-arrow svg{width:" + Math.round(S * 0.5) + "px;height:" + Math.round(S * 0.5) + "px;fill:none;stroke:currentColor;stroke-width:" + (n.arrowIcon === "thin" ? 1.4 : 2.4) + ";stroke-linecap:round;stroke-linejoin:round;display:block}";
+  c +=
+    R +
+    " .svp-nav-arrow:focus-visible{outline:2px solid " +
+    active +
+    ";outline-offset:2px}";
+  c +=
+    R +
+    " .svp-nav-arrow svg{width:" +
+    Math.round(S * 0.5) +
+    "px;height:" +
+    Math.round(S * 0.5) +
+    "px;fill:none;stroke:currentColor;stroke-width:" +
+    (n.arrowIcon === "thin" ? 1.4 : 2.4) +
+    ";stroke-linecap:round;stroke-linejoin:round;display:block}";
   if (!n.arrows) c += R + " .svp-nav-arrow{display:none!important}";
-  else if (n.arrowPosition === "inside") c += R + " .svp-nav-prev{left:10px}" + R + " .svp-nav-next{right:10px}";
+  else if (n.arrowPosition === "inside")
+    c += R + " .svp-nav-prev{left:10px}" + R + " .svp-nav-next{right:10px}";
   else if (n.arrowPosition === "outside") {
     c += R + " .svp-nav-prev{left:0}" + R + " .svp-nav-next{right:0}";
-    c += R + " .svp-nav-track{width:calc(100% - " + 2 * (S + 10) + "px)!important;margin-left:auto!important;margin-right:auto!important}";
+    c +=
+      R +
+      " .svp-nav-track{width:calc(100% - " +
+      2 * (S + 10) +
+      "px)!important;margin-left:auto!important;margin-right:auto!important}";
   } else if (below) {
     c += R + " .svp-nav-arrow{top:auto;bottom:0;transform:none}";
     c += R + " .svp-nav-prev{left:0}" + R + " .svp-nav-next{right:0}";
   } else if (belowC) {
     c += R + " .svp-nav-arrow{top:auto;bottom:0;transform:none}";
-    c += R + " .svp-nav-prev{left:calc(50% - " + (S + 6) + "px)}" + R + " .svp-nav-next{left:calc(50% + 6px);right:auto}";
-  } else c += R + " .svp-nav-prev{left:" + -Math.round(S / 2) + "px}" + R + " .svp-nav-next{right:" + -Math.round(S / 2) + "px}";
+    c +=
+      R +
+      " .svp-nav-prev{left:calc(50% - " +
+      (S + 6) +
+      "px)}" +
+      R +
+      " .svp-nav-next{left:calc(50% + 6px);right:auto}";
+  } else
+    c +=
+      R +
+      " .svp-nav-prev{left:" +
+      -Math.round(S / 2) +
+      "px}" +
+      R +
+      " .svp-nav-next{right:" +
+      -Math.round(S / 2) +
+      "px}";
   if (n.arrowShape === "none") {
     c += R + " .svp-nav-arrow{background:transparent;border:0;box-shadow:none}";
     c += R + " .svp-nav-arrow:hover{filter:none;opacity:.6}";
   }
-  c += R + " .svp-nav-dots{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;width:100%;min-height:" + (belowC && !n.dots ? 0 : rowH) + "px;margin:12px auto 0;padding:" + (belowC ? "0 0 " + (S + 10) + "px" : "0 " + (below ? S + 12 : 0) + "px") + ";box-sizing:border-box}";
+  c +=
+    R +
+    " .svp-nav-dots{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;width:100%;min-height:" +
+    (belowC && !n.dots ? 0 : rowH) +
+    "px;margin:12px auto 0;padding:" +
+    (belowC ? "0 0 " + (S + 10) + "px" : "0 " + (below ? S + 12 : 0) + "px") +
+    ";box-sizing:border-box}";
   if (n.dotsPosition === "inside") {
-    c += R + " .svp-nav-dots{position:absolute;left:0;right:0;bottom:14px;margin:0;z-index:5;pointer-events:none}";
+    c +=
+      R +
+      " .svp-nav-dots{position:absolute;left:0;right:0;bottom:14px;margin:0;z-index:5;pointer-events:none}";
     c += R + " .svp-nav-dots>*{pointer-events:auto}";
   }
-  if (!n.dots) c += below || belowC ? R + " .svp-nav-dots>*{visibility:hidden}" : R + " .svp-nav-dots{display:none!important}";
-  c += R + " .svp-nav-dot{all:unset;box-sizing:border-box;display:block;flex:0 0 auto;cursor:pointer;background:" + n.dotColor + ";transition:background .3s ease,transform .3s ease,width .3s ease}";
-  c += R + " .svp-nav-dot:focus-visible{outline:2px solid " + active + ";outline-offset:2px}";
+  if (!n.dots)
+    c +=
+      below || belowC
+        ? R + " .svp-nav-dots>*{visibility:hidden}"
+        : R + " .svp-nav-dots{display:none!important}";
+  c +=
+    R +
+    " .svp-nav-dot{all:unset;box-sizing:border-box;display:block;flex:0 0 auto;cursor:pointer;background:" +
+    n.dotColor +
+    ";transition:background .3s ease,transform .3s ease,width .3s ease}";
+  c +=
+    R +
+    " .svp-nav-dot:focus-visible{outline:2px solid " +
+    active +
+    ";outline-offset:2px}";
   c += R + " .svp-nav-dot.active{background:" + active + "}";
   c += R + " .svp-nav-count{display:none}";
   if (n.dotStyle === "lines") {
-    c += R + " .svp-nav-dot{width:" + ds * 2 + "px;height:" + bar + "px;border-radius:99px}";
+    c +=
+      R +
+      " .svp-nav-dot{width:" +
+      ds * 2 +
+      "px;height:" +
+      bar +
+      "px;border-radius:99px}";
     c += R + " .svp-nav-dot.active{width:" + ds * 4 + "px}";
   } else if (n.dotStyle === "progress") {
     c += R + " .svp-nav-dots{flex-wrap:nowrap;gap:4px}";
-    c += R + " .svp-nav-dot{flex:1 1 0;max-width:" + Math.max(24, ds * 6) + "px;min-width:6px;height:" + bar + "px;border-radius:99px}";
+    c +=
+      R +
+      " .svp-nav-dot{flex:1 1 0;max-width:" +
+      Math.max(24, ds * 6) +
+      "px;min-width:6px;height:" +
+      bar +
+      "px;border-radius:99px}";
     c += R + " .svp-nav-dot.is-done{background:" + active + "}";
   } else if (n.dotStyle === "numbers") {
     c += R + " .svp-nav-dot{display:none!important}";
-    c += R + " .svp-nav-count{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:99px;font:600 13px/1 inherit;letter-spacing:.02em;color:" + (n.dotsPosition === "inside" ? "#fff" : active) + ";background:" + (n.dotsPosition === "inside" ? "rgba(0,0,0,.55)" : n.dotColor) + "}";
+    c +=
+      R +
+      " .svp-nav-count{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:99px;font:600 13px/1 inherit;letter-spacing:.02em;color:" +
+      (n.dotsPosition === "inside" ? "#fff" : active) +
+      ";background:" +
+      (n.dotsPosition === "inside" ? "rgba(0,0,0,.55)" : n.dotColor) +
+      "}";
   } else {
-    c += R + " .svp-nav-dot{width:" + ds + "px;height:" + ds + "px;border-radius:50%}";
+    c +=
+      R +
+      " .svp-nav-dot{width:" +
+      ds +
+      "px;height:" +
+      ds +
+      "px;border-radius:50%}";
     c += R + " .svp-nav-dot.active{transform:scale(1.25)}";
   }
   return c;
@@ -1604,12 +1784,18 @@ var SVP_NAV_LEGACY_NEXT =
 function svpNavLegacyCss(R, brand) {
   var active = svpCssValue(brand || "") || "#202223";
   var c = "";
-  c += R + " .svp-nav-arrow{top:44.5%;border:1px solid #dfe3e8;box-shadow:0 1px 4px rgba(0,0,0,0.12);transition:none}";
+  c +=
+    R +
+    " .svp-nav-arrow{top:44.5%;border:1px solid #dfe3e8;box-shadow:0 1px 4px rgba(0,0,0,0.12);transition:none}";
   c += R + " .svp-nav-arrow:hover{filter:none}";
-  c += R + " .svp-nav-arrow svg{width:14px;height:14px;fill:#202223;stroke:none}";
+  c +=
+    R + " .svp-nav-arrow svg{width:14px;height:14px;fill:#202223;stroke:none}";
   c += R + " .svp-nav-dots{min-height:0;margin:6px auto 14px auto;padding:0}";
-  c += R + " .svp-nav-dot{width:10px;height:10px;min-width:10px;min-height:10px;border-radius:50%;background:#dfe3e8;transition:transform .3s ease,background .3s ease}";
-  c += R + " .svp-nav-dot.active{background:" + active + ";transform:scale(1.2)}";
+  c +=
+    R +
+    " .svp-nav-dot{width:10px;height:10px;min-width:10px;min-height:10px;border-radius:50%;background:#dfe3e8;transition:transform .3s ease,background .3s ease}";
+  c +=
+    R + " .svp-nav-dot.active{background:" + active + ";transform:scale(1.2)}";
   return c;
 }
 
@@ -1624,7 +1810,8 @@ function svpNavMark(dotsEl, active) {
     d.setAttribute("aria-current", i === active ? "true" : "false");
   });
   var count = dotsEl.querySelector(".svp-nav-count");
-  if (count && dots.length) count.textContent = Math.min(dots.length, active + 1) + " / " + dots.length;
+  if (count && dots.length)
+    count.textContent = Math.min(dots.length, active + 1) + " / " + dots.length;
 }
 
 // ── Carousel / slider motion (gridSettings.slideEffect / slideSpeed) ──
@@ -1653,7 +1840,10 @@ function svpTrackMotion(track, effect, speed) {
   var saved = null;
   var hold = function () {
     if (saved) return;
-    saved = { snap: track.style.scrollSnapType, behavior: track.style.scrollBehavior };
+    saved = {
+      snap: track.style.scrollSnapType,
+      behavior: track.style.scrollBehavior,
+    };
     track.style.scrollSnapType = "none";
     track.style.scrollBehavior = "auto";
   };
@@ -1668,7 +1858,9 @@ function svpTrackMotion(track, effect, speed) {
   };
   var clamp = function (left) {
     var max = Math.max(0, track.scrollWidth - track.clientWidth);
-    return svpTrackRtl(track) ? Math.min(0, Math.max(-max, left)) : Math.max(0, Math.min(max, left));
+    return svpTrackRtl(track)
+      ? Math.min(0, Math.max(-max, left))
+      : Math.max(0, Math.min(max, left));
   };
   var go = function (target) {
     target = clamp(target);
@@ -1677,12 +1869,15 @@ function svpTrackMotion(track, effect, speed) {
     if (fade) {
       track.style.transition = "opacity " + Math.round(ms / 2) + "ms ease";
       track.style.opacity = "0";
-      timer = setTimeout(function () {
-        hold();
-        track.scrollLeft = target;
-        release();
-        track.style.opacity = "1";
-      }, Math.round(ms / 2));
+      timer = setTimeout(
+        function () {
+          hold();
+          track.scrollLeft = target;
+          release();
+          track.style.opacity = "1";
+        },
+        Math.round(ms / 2),
+      );
       return;
     }
     var from = track.scrollLeft;
@@ -1699,7 +1894,12 @@ function svpTrackMotion(track, effect, speed) {
     raf = requestAnimationFrame(step);
   };
   var smooth = function (a) {
-    return a && typeof a === "object" && a.behavior === "smooth" && typeof a.left === "number";
+    return (
+      a &&
+      typeof a === "object" &&
+      a.behavior === "smooth" &&
+      typeof a.left === "number"
+    );
   };
   var origTo = track.scrollTo;
   var origBy = track.scrollBy;
@@ -1743,9 +1943,13 @@ function svpMarquee(track, speed, isHeld) {
   };
   var apply = function () {
     var n = track.children.length;
-    for (var i = 0; i < n; i++) track.children[i].style.order = String(1 + mod(i - k, n));
+    for (var i = 0; i < n; i++)
+      track.children[i].style.order = String(1 + mod(i - k, n));
   };
-  var saved = { snap: track.style.scrollSnapType, behavior: track.style.scrollBehavior };
+  var saved = {
+    snap: track.style.scrollSnapType,
+    behavior: track.style.scrollBehavior,
+  };
   track.style.scrollSnapType = "none";
   track.style.scrollBehavior = "auto";
   apply();
@@ -1777,7 +1981,8 @@ function svpMarquee(track, speed, isHeld) {
     }
     var n = track.children.length;
     var first = null;
-    for (var i = 0; i < n; i++) if (track.children[i].style.order === "1") first = track.children[i];
+    for (var i = 0; i < n; i++)
+      if (track.children[i].style.order === "1") first = track.children[i];
     var gap = parseFloat(getComputedStyle(track).columnGap) || 0;
     var step = first ? first.offsetWidth + gap : 0;
     var max = track.scrollWidth - track.clientWidth;
@@ -1836,7 +2041,8 @@ function svpMarquee(track, speed, isHeld) {
     io.observe(track);
   }
   // Tiles rebuilt by someone else (the admin preview remounts them).
-  var mo = typeof MutationObserver === "function" ? new MutationObserver(apply) : null;
+  var mo =
+    typeof MutationObserver === "function" ? new MutationObserver(apply) : null;
   if (mo) mo.observe(track, { childList: true });
   raf = requestAnimationFrame(tick);
   return {
@@ -1847,7 +2053,8 @@ function svpMarquee(track, speed, isHeld) {
       });
       if (io) io.disconnect();
       if (mo) mo.disconnect();
-      for (var i = 0; i < track.children.length; i++) track.children[i].style.order = "";
+      for (var i = 0; i < track.children.length; i++)
+        track.children[i].style.order = "";
       track.style.scrollSnapType = saved.snap;
       track.style.scrollBehavior = saved.behavior;
     },
@@ -1870,14 +2077,14 @@ var SVP_TC_ICON = {
     '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 5 6.5 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.5L11 19V5z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.4 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   pause:
     '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/></svg>',
-  play:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 6.2v11.6a1 1 0 0 0 1.5.86l9.4-5.8a1 1 0 0 0 0-1.72L10 5.34a1 1 0 0 0-1.5.86z" fill="currentColor"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 6.2v11.6a1 1 0 0 0 1.5.86l9.4-5.8a1 1 0 0 0 0-1.72L10 5.34a1 1 0 0 0-1.5.86z" fill="currentColor"/></svg>',
 };
 // Plyr (".plyr button { width: auto }") and many themes restyle buttons and
 // SVGs, so every rule here is scoped under .plyr and the sizes are pinned.
 function svpTileCtrlsCss() {
   if (document.getElementById("svp-tc-css")) return;
-  var live = ".plyr.svp-tc-live:not(.plyr--fullscreen-active):not(.plyr--fullscreen-fallback)";
+  var live =
+    ".plyr.svp-tc-live:not(.plyr--fullscreen-active):not(.plyr--fullscreen-fallback)";
   var B = ".plyr .svp-tc .svp-tc-btn";
   var st = document.createElement("style");
   st.id = "svp-tc-css";
@@ -1887,17 +2094,33 @@ function svpTileCtrlsCss() {
     ".plyr .svp-tc{position:absolute!important;right:12px;left:auto;bottom:auto;z-index:6;display:none;margin:0;padding:0;border-radius:50%;line-height:0}" +
     ".plyr .svp-tc-top{top:12px}" +
     ".plyr .svp-tc-bottom{top:56px}" +
-    live + " .svp-tc{display:flex}" +
-    live + " .plyr__controls," + live + " .plyr__control--overlaid{display:none!important}" +
-    B + "{all:unset;box-sizing:border-box!important;display:flex!important;align-items:center;justify-content:center;flex:0 0 auto;width:36px!important;height:36px!important;min-width:36px!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.82)!important;color:#111!important;box-shadow:0 1px 6px rgba(0,0,0,.18)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s ease,transform .15s ease}" +
-    B + ":hover{background:#fff!important}" +
-    B + ":active{transform:scale(.92)}" +
-    B + ":focus-visible{outline:2px solid #111;outline-offset:2px}" +
-    B + " svg{display:block!important;width:18px!important;height:18px!important;min-width:0;max-width:none;margin:0!important;padding:0;pointer-events:none;overflow:visible}" +
+    live +
+    " .svp-tc{display:flex}" +
+    live +
+    " .plyr__controls," +
+    live +
+    " .plyr__control--overlaid{display:none!important}" +
+    B +
+    "{all:unset;box-sizing:border-box!important;display:flex!important;align-items:center;justify-content:center;flex:0 0 auto;width:36px!important;height:36px!important;min-width:36px!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.82)!important;color:#111!important;box-shadow:0 1px 6px rgba(0,0,0,.18)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s ease,transform .15s ease}" +
+    B +
+    ":hover{background:#fff!important}" +
+    B +
+    ":active{transform:scale(.92)}" +
+    B +
+    ":focus-visible{outline:2px solid #111;outline-offset:2px}" +
+    B +
+    " svg{display:block!important;width:18px!important;height:18px!important;min-width:0;max-width:none;margin:0!important;padding:0;pointer-events:none;overflow:visible}" +
     // Small tiles (the tile is a size container): smaller circles.
-    "@container (max-width:260px){.plyr .svp-tc{right:8px}.plyr .svp-tc-top{top:8px}.plyr .svp-tc-bottom{top:44px}" + B + "{width:30px!important;height:30px!important;min-width:30px!important}" + B + " svg{width:15px!important;height:15px!important}}" +
+    "@container (max-width:260px){.plyr .svp-tc{right:8px}.plyr .svp-tc-top{top:8px}.plyr .svp-tc-bottom{top:44px}" +
+    B +
+    "{width:30px!important;height:30px!important;min-width:30px!important}" +
+    B +
+    " svg{width:15px!important;height:15px!important}}" +
     // Products at the top right move below the two circles.
-    live + " .svp-shop-bag," + live + " .svp-shop-pos-top-right .svp-shop-cards{top:calc(var(--svp-shop-t,12px) + 88px)}";
+    live +
+    " .svp-shop-bag," +
+    live +
+    " .svp-shop-pos-top-right .svp-shop-cards{top:calc(var(--svp-shop-t,12px) + 88px)}";
   document.head.appendChild(st);
 }
 function svpTileCtrls(player) {
@@ -1907,7 +2130,8 @@ function svpTileCtrls(player) {
   var pill = function (where, cls) {
     var el = document.createElement("div");
     el.className = "svp-tc svp-tc-" + where;
-    el.innerHTML = '<button type="button" class="svp-tc-btn ' + cls + '"></button>';
+    el.innerHTML =
+      '<button type="button" class="svp-tc-btn ' + cls + '"></button>';
     return el;
   };
   var top = pill("top", "svp-tc-mute");
@@ -1930,11 +2154,17 @@ function svpTileCtrls(player) {
   // Our buttons sit on the video (and over the popup opener): keep their
   // taps from toggling play underneath or opening anything.
   [top, bottom].forEach(function (box) {
-    ["click", "pointerdown", "mousedown", "touchstart", "dblclick"].forEach(function (ev) {
-      box.addEventListener(ev, function (e) {
-        e.stopPropagation();
-      }, ev === "touchstart" ? { passive: true } : false);
-    });
+    ["click", "pointerdown", "mousedown", "touchstart", "dblclick"].forEach(
+      function (ev) {
+        box.addEventListener(
+          ev,
+          function (e) {
+            e.stopPropagation();
+          },
+          ev === "touchstart" ? { passive: true } : false,
+        );
+      },
+    );
   });
   mute.addEventListener("click", function (e) {
     e.preventDefault();
@@ -1960,11 +2190,13 @@ function svpTileCtrls(player) {
     } catch (err) {}
     sync();
   });
-  ["play", "playing", "pause", "ended", "volumechange", "ready"].forEach(function (ev) {
-    try {
-      player.on(ev, sync);
-    } catch (e) {}
-  });
+  ["play", "playing", "pause", "ended", "volumechange", "ready"].forEach(
+    function (ev) {
+      try {
+        player.on(ev, sync);
+      } catch (e) {}
+    },
+  );
   c.appendChild(top);
   c.appendChild(bottom);
   sync();
@@ -2019,7 +2251,8 @@ function svpFullBleed(el) {
 // video covers it; Plyr's pinned ratio is lifted there (not in fullscreen).
 var SVP_MASONRY_RATIOS = ["4/5", "16/9", "1/1", "3/4", "16/10", "4/3"];
 function svpGridLayoutCss(id, layout, gap, cd, ct, cm) {
-  if (layout !== "masonry" && layout !== "featured" && layout !== "mosaic") return "";
+  if (layout !== "masonry" && layout !== "featured" && layout !== "mosaic")
+    return "";
   var track = ".multi-player-track-" + id + ".grid-view.svp-gl-" + layout;
   var item = track + " > .multi-player-item-" + id;
   var wrap = ".multi-item-plyr-wrap-" + id;
@@ -2029,40 +2262,102 @@ function svpGridLayoutCss(id, layout, gap, cd, ct, cm) {
   var css = "";
   if (layout === "masonry") {
     var colsCss = function (c) {
-      return track + "{display:block;column-count:" + c + ";column-gap:" + gap + "px}";
+      return (
+        track +
+        "{display:block;column-count:" +
+        c +
+        ";column-gap:" +
+        gap +
+        "px}"
+      );
     };
     css += colsCss(cd);
     css += media("(min-width:768px) and (max-width:1023px)", colsCss(ct));
     css += media("(max-width:767px)", colsCss(cm));
-    css += item + "{break-inside:avoid;display:block;margin-bottom:" + gap + "px}";
+    css +=
+      item + "{break-inside:avoid;display:block;margin-bottom:" + gap + "px}";
     SVP_MASONRY_RATIOS.forEach(function (r, i) {
-      css += item + ":nth-child(6n+" + (i + 1) + ") > " + wrap + "{--svp-ratio:" + r + "}";
+      css +=
+        item +
+        ":nth-child(6n+" +
+        (i + 1) +
+        ") > " +
+        wrap +
+        "{--svp-ratio:" +
+        r +
+        "}";
     });
     // Mixed shapes: fill each tile rather than letterbox in it.
-    css += track + " " + wrap + ":not(.svp-is-fs) .plyr__video-wrapper > video{object-fit:cover}";
-    css += track + " " + wrap + ":not(.svp-is-fs) .plyr__poster{background-size:cover}";
+    css +=
+      track +
+      " " +
+      wrap +
+      ":not(.svp-is-fs) .plyr__video-wrapper > video{object-fit:cover}";
+    css +=
+      track +
+      " " +
+      wrap +
+      ":not(.svp-is-fs) .plyr__poster{background-size:cover}";
     return css;
   }
-  var big = item + (layout === "featured" ? ":first-child" : ":nth-child(3n+1)");
+  var big =
+    item + (layout === "featured" ? ":first-child" : ":nth-child(3n+1)");
   var spans = function (c) {
     if (c < 2) return "";
     // The big tile has its own 16:9 shape (about two rows tall) and is
     // stretched to the rows it spans; its player is pinned inside it, so the
     // video's own size (a portrait source) can never make the rows taller.
     // Same as the admin preview (app.videos_.$id.jsx, tile.big).
-    var r = big + "{grid-column:span 2;grid-row:span 2;align-self:stretch;position:relative;aspect-ratio:16/9;min-width:0;min-height:0}";
-    if (layout === "mosaic") r += item + ":nth-child(6n+4){grid-column:span 2 / -1}";
+    var r =
+      big +
+      "{grid-column:span 2;grid-row:span 2;align-self:stretch;position:relative;aspect-ratio:16/9;min-width:0;min-height:0}";
+    if (layout === "mosaic")
+      r += item + ":nth-child(6n+4){grid-column:span 2 / -1}";
     r += big + " > " + wrap + "{aspect-ratio:auto;height:100%}";
-    r += big + " > " + wrap + ":not(.svp-is-fs){position:absolute;inset:0;width:100%;height:100%}";
-    r += big + " > " + wrap + ":not(.svp-is-fs) .plyr__video-wrapper{aspect-ratio:auto!important;height:100%!important}";
-    r += big + " > " + wrap + ":not(.svp-is-fs) .plyr__video-wrapper > video{object-fit:cover}";
-    r += big + " > " + wrap + ":not(.svp-is-fs) .plyr__poster{background-size:cover}";
+    r +=
+      big +
+      " > " +
+      wrap +
+      ":not(.svp-is-fs){position:absolute;inset:0;width:100%;height:100%}";
+    r +=
+      big +
+      " > " +
+      wrap +
+      ":not(.svp-is-fs) .plyr__video-wrapper{aspect-ratio:auto!important;height:100%!important}";
+    r +=
+      big +
+      " > " +
+      wrap +
+      ":not(.svp-is-fs) .plyr__video-wrapper > video{object-fit:cover}";
+    r +=
+      big +
+      " > " +
+      wrap +
+      ":not(.svp-is-fs) .plyr__poster{background-size:cover}";
     return r;
   };
-  css += track + "{grid-auto-flow:row dense;grid-template-columns:repeat(" + cd + ",minmax(0,1fr))}";
+  css +=
+    track +
+    "{grid-auto-flow:row dense;grid-template-columns:repeat(" +
+    cd +
+    ",minmax(0,1fr))}";
   css += media("(min-width:1024px)", spans(cd));
-  css += media("(min-width:768px) and (max-width:1023px)", track + "{grid-template-columns:repeat(" + ct + ",minmax(0,1fr))}" + spans(ct));
-  css += media("(max-width:767px)", track + "{grid-template-columns:repeat(" + cm + ",minmax(0,1fr))}" + spans(cm));
+  css += media(
+    "(min-width:768px) and (max-width:1023px)",
+    track +
+      "{grid-template-columns:repeat(" +
+      ct +
+      ",minmax(0,1fr))}" +
+      spans(ct),
+  );
+  css += media(
+    "(max-width:767px)",
+    track +
+      "{grid-template-columns:repeat(" +
+      cm +
+      ",minmax(0,1fr))}" +
+      spans(cm),
+  );
   return css;
 }
 
@@ -2563,7 +2858,10 @@ function svpWatchMedia(media, mount, videoId) {
     // the Drive API carry no file extension), else the URL's extension.
     function codecAdvice(contentType) {
       if (!playsH264) return "No supported video format was found.";
-      var ct = String(contentType || "").split(";")[0].trim().toLowerCase();
+      var ct = String(contentType || "")
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
       var ext = "";
       try {
         var m = /\.([a-z0-9]{2,5})$/i.exec(
@@ -2579,26 +2877,35 @@ function svpWatchMedia(media, mount, videoId) {
           "The file is WebM. H.264/MP4 plays in this browser, so the codec " +
           "inside this WebM is not supported here \u2014 often VP9 with " +
           "transparency or AV1, which Safari and older browsers cannot " +
-          "decode." + fix
+          "decode." +
+          fix
         );
       }
       if (ct === "video/quicktime" || ext === "mov") {
         return (
           "The file is a QuickTime .mov. H.264/MP4 plays in this browser, so " +
           "the codec inside is not supported here \u2014 most often " +
-          "H.265/HEVC (an iPhone's default) or ProRes." + fix
+          "H.265/HEVC (an iPhone's default) or ProRes." +
+          fix
         );
       }
-      if (ct && ct.indexOf("video/") !== 0 && ct !== "application/octet-stream") {
+      if (
+        ct &&
+        ct.indexOf("video/") !== 0 &&
+        ct !== "application/octet-stream"
+      ) {
         return (
-          "The server sent " + ct + ", not a video \u2014 the URL may point " +
+          "The server sent " +
+          ct +
+          ", not a video \u2014 the URL may point " +
           "to a web page or an error page instead of the video file itself."
         );
       }
       return (
         "H.264/MP4 plays in this browser, so the file is in a format it does " +
         "not support \u2014 most often H.265/HEVC, which plays in Safari but " +
-        "not in Chrome or Firefox." + fix
+        "not in Chrome or Firefox." +
+        fix
       );
     }
 
@@ -2699,9 +3006,12 @@ var SVP_SHOP_HANDLE_BAD = /[\s\/\\?#%"'<>`{}|^]/;
 var SVP_SHOP_ICON = {
   bag: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-  minus: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
-  check: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  minus:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  check:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  close:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
 };
@@ -2715,7 +3025,10 @@ function svpShopCanSell() {
 // The storefront's locale-aware root ("/", "/fr/", "/en-ca/").
 function svpShopRoot() {
   var r = window.Shopify && window.Shopify.routes && window.Shopify.routes.root;
-  r = typeof r === "string" && r.charAt(0) === "/" && r.indexOf("//") === -1 ? r : "/";
+  r =
+    typeof r === "string" && r.charAt(0) === "/" && r.indexOf("//") === -1
+      ? r
+      : "/";
   return r.charAt(r.length - 1) === "/" ? r : r + "/";
 }
 
@@ -2795,7 +3108,9 @@ function svpShopProduct(handle) {
         return r.json();
       })
       .then(function (p) {
-        return p && p.id && Array.isArray(p.variants) && p.variants.length ? p : null;
+        return p && p.id && Array.isArray(p.variants) && p.variants.length
+          ? p
+          : null;
       })
       .catch(function () {
         return null;
@@ -2809,7 +3124,10 @@ function svpShopMoney(cents) {
   var n = Number(cents) / 100;
   if (!isFinite(n)) return "";
   var cur =
-    (window.Shopify && window.Shopify.currency && window.Shopify.currency.active) || "";
+    (window.Shopify &&
+      window.Shopify.currency &&
+      window.Shopify.currency.active) ||
+    "";
   if (cur) {
     try {
       return new Intl.NumberFormat(svpLocale() || undefined, {
@@ -2860,7 +3178,8 @@ function svpShopTrack(ctx, type, handle, value) {
       visitorId: window.__svpVisitorId,
       pageUrl: window.__svpEmbedParent || window.location.href,
     };
-    if (typeof value === "number" && isFinite(value) && value >= 0) payload.value = value;
+    if (typeof value === "number" && isFinite(value) && value >= 0)
+      payload.value = value;
     __svpSend(payload, true);
   } catch (e) {}
 }
@@ -2872,10 +3191,14 @@ function svpShopTrack(ctx, type, handle, value) {
 // `quantity` is the merged cart total, so the added `qty` is used instead.
 function svpShopLineValue(line, qty) {
   try {
-    var unit = Number(line && (line.final_price != null ? line.final_price : line.price));
+    var unit = Number(
+      line && (line.final_price != null ? line.final_price : line.price),
+    );
     var n = Number(qty) || 1;
     if (!isFinite(unit) || unit < 0) return null;
-    var rate = Number(window.Shopify && window.Shopify.currency && window.Shopify.currency.rate);
+    var rate = Number(
+      window.Shopify && window.Shopify.currency && window.Shopify.currency.rate,
+    );
     if (!isFinite(rate) || rate <= 0) rate = 1;
     return Math.round((unit * n) / rate) / 100;
   } catch (e) {
@@ -2897,16 +3220,28 @@ function svpShopAttach(player, data, itemId, host) {
       return;
     }
     // In the story viewer a tap surface covers the video; the tags go above it.
-    var stage = !host && container.closest && container.closest(".svp-pp-story .svp-pp-stage");
+    var stage =
+      !host &&
+      container.closest &&
+      container.closest(".svp-pp-story .svp-pp-stage");
     if (stage) container = stage;
     var bare = !!host || !!stage;
     // "Below": the layer sits under the player — after a grid tile's video,
     // or after a single player's box (which clips what overflows it).
     var belowHost = null;
     var belowAfter = null;
-    if (!bare && svpShopConfig(data, itemId) && data.data.shoppable.layout !== "hotspot" && data.data.shoppable.position === "below") {
-      var tileEl = container.closest && container.closest('[class*="multi-player-item-"]');
-      var single = !tileEl && container.closest && container.closest('[id^="starVideoPlayer-"]');
+    if (
+      !bare &&
+      svpShopConfig(data, itemId) &&
+      data.data.shoppable.layout !== "hotspot" &&
+      data.data.shoppable.position === "below"
+    ) {
+      var tileEl =
+        container.closest && container.closest('[class*="multi-player-item-"]');
+      var single =
+        !tileEl &&
+        container.closest &&
+        container.closest('[id^="starVideoPlayer-"]');
       if (tileEl) belowHost = tileEl;
       else if (single && single.parentNode) {
         belowHost = single.parentNode;
@@ -3049,11 +3384,14 @@ function svpShopAttach(player, data, itemId, host) {
       // to be forced into the wide bar, so every style looked the same
       // there). Only "Below", which has no room under the video inside the
       // dialog, still turns into the bar.
-      var inDialog = !!(container.closest && container.closest(".svp-pp-dialog"));
+      var inDialog = !!(
+        container.closest && container.closest(".svp-pp-dialog")
+      );
       ctx.inDialog = inDialog;
       // The banner (a host element beside its text) keeps the chosen style
       // too; the story viewer stays the bar.
-      var on = (bare && !host) || fs || (inDialog && ctx.cfg.position === "below");
+      var on =
+        (bare && !host) || fs || (inDialog && ctx.cfg.position === "below");
       if (on !== ctx.full) {
         ctx.full = on;
         layer.classList.toggle("svp-shop-full", on);
@@ -3065,7 +3403,11 @@ function svpShopAttach(player, data, itemId, host) {
       if (out !== !!ctx.below) {
         ctx.below = out;
         layer.classList.toggle("svp-shop-below", out);
-        if (out) belowHost.insertBefore(layer, belowAfter ? belowAfter.nextSibling : null);
+        if (out)
+          belowHost.insertBefore(
+            layer,
+            belowAfter ? belowAfter.nextSibling : null,
+          );
         else container.appendChild(layer);
         update();
       }
@@ -3095,7 +3437,9 @@ function svpShopAttach(player, data, itemId, host) {
         if (ctx.dead || !p) return;
         ctx.products[tag.id] = p;
         var el =
-          cfg.layout === "hotspot" ? svpShopDotEl(ctx, tag, p) : svpShopCardEl(ctx, tag, p);
+          cfg.layout === "hotspot"
+            ? svpShopDotEl(ctx, tag, p)
+            : svpShopCardEl(ctx, tag, p);
         el.style.order = tag.order;
         ctx.els[tag.id] = el;
         (cfg.layout === "hotspot" ? layer : ctx.cards).appendChild(el);
@@ -3124,7 +3468,11 @@ function svpShopCurrentTag(ctx, t) {
   var best = null;
   ctx.cfg.tags.forEach(function (tag) {
     if (!ctx.products[tag.id] || !svpShopActive(tag, t)) return;
-    if (!best || tag.start > best.start || (tag.start === best.start && tag.order < best.order))
+    if (
+      !best ||
+      tag.start > best.start ||
+      (tag.start === best.start && tag.order < best.order)
+    )
       best = tag;
   });
   return best;
@@ -3159,11 +3507,13 @@ function svpShopFollow(ctx, t) {
   var changed = id !== ctx.sideCur;
   ctx.sideCur = id;
   if (!cur) {
-    if (sh && sh.side && !sh.busy && (sh.byVideo || sh.ctx !== ctx)) svpShopClose(true);
+    if (sh && sh.side && !sh.busy && (sh.byVideo || sh.ctx !== ctx))
+      svpShopClose(true);
     return;
   }
   if (!sh) {
-    if (docked || ctx.sideDismissed !== id) svpShopOpen(ctx, id, null, { side: true, auto: true });
+    if (docked || ctx.sideDismissed !== id)
+      svpShopOpen(ctx, id, null, { side: true, auto: true });
   } else if (sh.side && (changed || sh.ctx !== ctx) && !sh.busy) {
     svpShopOpen(ctx, id, null, { side: true, auto: true });
   }
@@ -3179,7 +3529,10 @@ function svpShopDockAuto(pp) {
   var f = pp.__svpShopFollow;
   if (f === true || f === false) return f;
   if (window.innerWidth < 600) return false;
-  return !pp.classList.contains("svp-pp-scorner") || pp.classList.contains("svp-pp-sexp");
+  return (
+    !pp.classList.contains("svp-pp-scorner") ||
+    pp.classList.contains("svp-pp-sexp")
+  );
 }
 
 // A docked panel in a popup: the popup swaps players as the shopper moves
@@ -3200,10 +3553,13 @@ function svpShopDockWatch(sh) {
     var c = sh.ctx;
     if (!c.dead && c.layer.isConnected) return;
     var live = null;
-    Array.prototype.forEach.call(sh.pp.querySelectorAll(".svp-shop"), function (l) {
-      var x = l.parentNode && l.parentNode.__svpShop;
-      if (!live && x && x !== c && !x.dead && x.layer === l) live = x;
-    });
+    Array.prototype.forEach.call(
+      sh.pp.querySelectorAll(".svp-shop"),
+      function (l) {
+        var x = l.parentNode && l.parentNode.__svpShop;
+        if (!live && x && x !== c && !x.dead && x.layer === l) live = x;
+      },
+    );
     if (live) {
       var t = 0;
       try {
@@ -3239,7 +3595,11 @@ function svpShopUpdate(ctx) {
     active = ctx.cfg.tags.filter(function (tag) {
       return ctx.els[tag.id];
     });
-  } else if (ctx.cfg.layout === "card" && !ctx.full && ctx.cfg.position !== "bottom-full") {
+  } else if (
+    ctx.cfg.layout === "card" &&
+    !ctx.full &&
+    ctx.cfg.position !== "bottom-full"
+  ) {
     active = active
       .slice()
       .sort(function (a, b) {
@@ -3286,22 +3646,31 @@ function svpShopCardEl(ctx, tag, p) {
     '<button type="button" class="svp-shop-card-main" aria-label="' +
     svpEsc(svpT("shop_view", { title: p.title })) +
     '">' +
-    (img ? '<img src="' + img + '" alt="" loading="lazy">' : '<span class="svp-shop-card-noimg">' + SVP_SHOP_ICON.bag + "</span>") +
+    (img
+      ? '<img src="' + img + '" alt="" loading="lazy">'
+      : '<span class="svp-shop-card-noimg">' + SVP_SHOP_ICON.bag + "</span>") +
     '<span class="svp-shop-card-text"><span class="svp-shop-card-title">' +
     svpEsc(p.title) +
     '</span><span class="svp-shop-card-price">' +
     svpEsc(soldOut ? svpT("shop_sold_out") : svpShopPriceText(p)) +
     "</span></span></button>" +
     '<button type="button" class="svp-shop-card-add" aria-label="' +
-    svpEsc((quick ? svpT("shop_add_to_cart") : svpT("shop_options")) + ": " + p.title) +
+    svpEsc(
+      (quick ? svpT("shop_add_to_cart") : svpT("shop_options")) +
+        ": " +
+        p.title,
+    ) +
     '">' +
     (quick ? SVP_SHOP_ICON.plus : SVP_SHOP_ICON.bag) +
     '<span class="svp-shop-card-add-t">' +
     svpEsc(quick ? svpT("shop_add") : svpT("shop_bag")) +
     "</span></button>";
-  el.querySelector(".svp-shop-card-main").addEventListener("click", function (e) {
-    svpShopOpen(ctx, tag.id, e.currentTarget);
-  });
+  el.querySelector(".svp-shop-card-main").addEventListener(
+    "click",
+    function (e) {
+      svpShopOpen(ctx, tag.id, e.currentTarget);
+    },
+  );
   var add = el.querySelector(".svp-shop-card-add");
   add.addEventListener("click", function () {
     if (!svpShopQuick(p)) {
@@ -3320,7 +3689,10 @@ function svpShopDotEl(ctx, tag, p) {
   el.style.display = "none";
   el.style.left = tag.x + "%";
   el.style.top = tag.y + "%";
-  var label = p.title + " · " + (p.available ? svpShopPriceText(p) : svpT("shop_sold_out"));
+  var label =
+    p.title +
+    " · " +
+    (p.available ? svpShopPriceText(p) : svpT("shop_sold_out"));
   el.setAttribute("aria-label", svpT("shop_view", { title: label }));
   el.innerHTML =
     '<span class="svp-shop-dot-label' +
@@ -3347,7 +3719,11 @@ function svpShopQuickAdd(ctx, p, btn) {
     .then(function (res) {
       btn.classList.remove("svp-shop-busy");
       btn.classList.add("svp-shop-ok");
-      btn.innerHTML = SVP_SHOP_ICON.check + '<span class="svp-shop-card-add-t">' + svpEsc(svpT("shop_added")) + "</span>";
+      btn.innerHTML =
+        SVP_SHOP_ICON.check +
+        '<span class="svp-shop-card-add-t">' +
+        svpEsc(svpT("shop_added")) +
+        "</span>";
       svpShopAnnounce(ctx, svpT("shop_added"));
       svpShopAfterAdd(ctx, res, null);
       setTimeout(function () {
@@ -3389,10 +3765,17 @@ function svpShopAnnounce(ctx, msg) {
 // Dawn and the themes built on it: a <cart-drawer> / <cart-notification>
 // that can render the sections /cart/add.js returns, and opens itself.
 function svpShopThemeDrawer() {
-  var els = [document.querySelector("cart-drawer"), document.querySelector("cart-notification")];
+  var els = [
+    document.querySelector("cart-drawer"),
+    document.querySelector("cart-notification"),
+  ];
   for (var i = 0; i < els.length; i++) {
     var d = els[i];
-    if (d && typeof d.renderContents === "function" && typeof d.getSectionsToRender === "function")
+    if (
+      d &&
+      typeof d.renderContents === "function" &&
+      typeof d.getSectionsToRender === "function"
+    )
       return d;
   }
   return null;
@@ -3431,7 +3814,12 @@ function svpShopAdd(ctx, variantId, qty) {
           err.detail = (j && (j.description || j.message)) || "";
           throw err;
         }
-        svpShopTrack(ctx, "add_to_cart", j && j.handle, svpShopLineValue(j, qty));
+        svpShopTrack(
+          ctx,
+          "add_to_cart",
+          j && j.handle,
+          svpShopLineValue(j, qty),
+        );
         return j;
       });
   });
@@ -3476,12 +3864,16 @@ function svpShopRefreshTheme(line, ctx) {
     typeof window.publish === "function" &&
     window.PUB_SUB_EVENTS &&
     window.PUB_SUB_EVENTS.cartUpdate;
-  fetch(root + "cart.js", { credentials: "same-origin", headers: { Accept: "application/json" } })
+  fetch(root + "cart.js", {
+    credentials: "same-origin",
+    headers: { Accept: "application/json" },
+  })
     .then(function (r) {
       return r.json();
     })
     .then(function (cart) {
-      var n = cart && typeof cart.item_count === "number" ? cart.item_count : null;
+      var n =
+        cart && typeof cart.item_count === "number" ? cart.item_count : null;
       if (n !== null) {
         // Counters that only hold a number are safe to rewrite.
         Array.prototype.forEach.call(
@@ -3491,7 +3883,8 @@ function svpShopRefreshTheme(line, ctx) {
               "#CartCount span,#CartCount,.cart-link__bubble-num,.header-cart-count,.cart-item-count",
           ),
           function (el) {
-            if (/^\s*\d*\s*$/.test(el.textContent || "") && !el.children.length) el.textContent = String(n);
+            if (/^\s*\d*\s*$/.test(el.textContent || "") && !el.children.length)
+              el.textContent = String(n);
           },
         );
       }
@@ -3517,7 +3910,11 @@ function svpShopRefreshTheme(line, ctx) {
       fire("cart:update", {
         resource: cart,
         sourceId: "svp-player",
-        data: { source: "svp-player", itemCount: n, productId: line && line.product_id },
+        data: {
+          source: "svp-player",
+          itemCount: n,
+          productId: line && line.product_id,
+        },
       });
     })
     .catch(function () {});
@@ -3577,11 +3974,18 @@ var SVP_CART_SELECTORS = [
   "a[href$='/cart/']",
 ];
 // Live classes / attributes the theme's JS sets for state: never removed.
-var SVP_STATE_CLASS = /open|active|show|visible|animat|transition|enter|leave|expanded|loaded|ready|focus|sticky|fixed|scroll/i;
-var SVP_STATE_ATTR = /^(style|open|inert|tabindex|aria-hidden|aria-expanded|aria-busy|aria-modal|data-open|data-active|data-state)$/i;
+var SVP_STATE_CLASS =
+  /open|active|show|visible|animat|transition|enter|leave|expanded|loaded|ready|focus|sticky|fixed|scroll/i;
+var SVP_STATE_ATTR =
+  /^(style|open|inert|tabindex|aria-hidden|aria-expanded|aria-busy|aria-modal|data-open|data-active|data-state)$/i;
 
 function svpCartOwn(el) {
-  return !!(el.closest && el.closest(".svp-shop,.svp-shop-sheet,.plyr,[class^='svp-'],[class*=' svp-']"));
+  return !!(
+    el.closest &&
+    el.closest(
+      ".svp-shop,.svp-shop-sheet,.plyr,[class^='svp-'],[class*=' svp-']",
+    )
+  );
 }
 
 // The page's cart parts, outermost only (a count inside a drawer is morphed
@@ -3596,7 +4000,12 @@ function svpCartTargets() {
       return; // a selector this browser doesn't support
     }
     Array.prototype.forEach.call(list, function (el) {
-      if (el === document.body || el === document.documentElement || svpCartOwn(el)) return;
+      if (
+        el === document.body ||
+        el === document.documentElement ||
+        svpCartOwn(el)
+      )
+        return;
       for (var i = 0; i < found.length; i++) if (found[i].el === el) return;
       found.push({ el: el, sel: sel });
     });
@@ -3628,8 +4037,14 @@ function svpCartCounterpart(t, fresh) {
     var notOwn = function (n) {
       return !svpCartOwn(n);
     };
-    var liveList = Array.prototype.filter.call(liveScope.querySelectorAll(t.sel), notOwn);
-    var freshList = Array.prototype.filter.call(freshScope.querySelectorAll(t.sel), notOwn);
+    var liveList = Array.prototype.filter.call(
+      liveScope.querySelectorAll(t.sel),
+      notOwn,
+    );
+    var freshList = Array.prototype.filter.call(
+      freshScope.querySelectorAll(t.sel),
+      notOwn,
+    );
     var idx = liveList.indexOf(el);
     return idx < 0 ? null : freshList[idx] || null;
   } catch (e) {
@@ -3643,16 +4058,22 @@ function svpCartSyncAttrs(live, fresh, root) {
   var fc = (fresh.getAttribute("class") || "").split(/\s+/).filter(Boolean);
   var lc = (live.getAttribute("class") || "").split(/\s+/).filter(Boolean);
   var next = root
-    ? lc.filter(function (c) {
-        return !/empty/i.test(c);
-      }).concat(
-        fc.filter(function (c) {
-          return /empty/i.test(c) && lc.indexOf(c) === -1;
-        }),
-      )
+    ? lc
+        .filter(function (c) {
+          return !/empty/i.test(c);
+        })
+        .concat(
+          fc.filter(function (c) {
+            return /empty/i.test(c) && lc.indexOf(c) === -1;
+          }),
+        )
     : fc.concat(
         lc.filter(function (c) {
-          return fc.indexOf(c) === -1 && SVP_STATE_CLASS.test(c) && !/empty|hidden/i.test(c);
+          return (
+            fc.indexOf(c) === -1 &&
+            SVP_STATE_CLASS.test(c) &&
+            !/empty|hidden/i.test(c)
+          );
         }),
       );
   var cls = next.join(" ");
@@ -3663,21 +4084,30 @@ function svpCartSyncAttrs(live, fresh, root) {
   if (root) return; // the cart part itself: only its "empty" state follows
   Array.prototype.slice.call(fresh.attributes).forEach(function (a) {
     if (a.name === "class" || SVP_STATE_ATTR.test(a.name)) return;
-    if (live.getAttribute(a.name) !== a.value) live.setAttribute(a.name, a.value);
+    if (live.getAttribute(a.name) !== a.value)
+      live.setAttribute(a.name, a.value);
   });
   Array.prototype.slice.call(live.attributes).forEach(function (a) {
     if (a.name === "class" || SVP_STATE_ATTR.test(a.name)) return;
     if (!fresh.hasAttribute(a.name)) live.removeAttribute(a.name);
   });
   // A quantity box shows its value property, not the attribute.
-  if (live.tagName === "INPUT" && document.activeElement !== live && "value" in live) {
+  if (
+    live.tagName === "INPUT" &&
+    document.activeElement !== live &&
+    "value" in live
+  ) {
     var v = fresh.getAttribute("value");
     if (v !== null && live.value !== v) live.value = v;
   }
 }
 
 function svpCartSame(a, b) {
-  return a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || (a.id || "") === (b.id || ""));
+  return (
+    a.nodeType === b.nodeType &&
+    a.nodeName === b.nodeName &&
+    (a.nodeType !== 1 || (a.id || "") === (b.id || ""))
+  );
 }
 
 function svpCartMorph(live, fresh, root) {
@@ -3697,7 +4127,8 @@ function svpCartMorph(live, fresh, root) {
     } else if (l.nodeType === 1) {
       // <script> / <template> content is the theme's business: swap whole.
       if (/^(SCRIPT|TEMPLATE|STYLE)$/.test(l.nodeName)) {
-        if (!l.isEqualNode(f)) live.replaceChild(document.importNode(f, true), l);
+        if (!l.isEqualNode(f))
+          live.replaceChild(document.importNode(f, true), l);
       } else {
         svpCartMorph(l, f, false);
       }
@@ -3725,7 +4156,11 @@ function svpShopSyncCartDom() {
     var useSections = allInSections && ids.length <= 5;
     var sep = location.search ? "&" : "?";
     var url = useSections
-      ? location.pathname + location.search + sep + "sections=" + encodeURIComponent(ids.join(","))
+      ? location.pathname +
+        location.search +
+        sep +
+        "sections=" +
+        encodeURIComponent(ids.join(","))
       : location.pathname + location.search;
     fetch(url, {
       credentials: "same-origin",
@@ -3764,7 +4199,8 @@ function svpShopAfterAdd(ctx, line, sh) {
   svpShopRefreshTheme(line, ctx);
   var mode = ctx.cfg.afterAdd;
   if (mode === "cart" || mode === "checkout") {
-    window.location.href = mode === "cart" ? svpShopRoot() + "cart" : "/checkout";
+    window.location.href =
+      mode === "cart" ? svpShopRoot() + "cart" : "/checkout";
     return true;
   }
   if (mode === "drawer") {
@@ -3777,9 +4213,11 @@ function svpShopAfterAdd(ctx, line, sh) {
       } catch (e) {}
       if (sh) svpShopClose(true);
       try {
-        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+        if (document.fullscreenElement && document.exitFullscreen)
+          document.exitFullscreen();
       } catch (e) {}
-      if (window.__svpPopupOpenCtx && typeof svpPopupClose === "function") svpPopupClose(true);
+      if (window.__svpPopupOpenCtx && typeof svpPopupClose === "function")
+        svpPopupClose(true);
       try {
         drawer.classList.remove("is-empty");
         drawer.renderContents(line);
@@ -3849,7 +4287,8 @@ function svpShopOpen(ctx, tagId, opener, opts) {
   var host =
     document.fullscreenElement ||
     document.webkitFullscreenElement ||
-    (ctx.container.closest && ctx.container.closest(".plyr--fullscreen-fallback")) ||
+    (ctx.container.closest &&
+      ctx.container.closest(".plyr--fullscreen-fallback")) ||
     document.body;
   if (!host || /^(VIDEO|IFRAME)$/.test(host.tagName)) host = document.body;
 
@@ -3857,7 +4296,11 @@ function svpShopOpen(ctx, tagId, opener, opts) {
   // Over a full-screen video the panel floats beside it, without dimming it.
   root.className =
     "svp-shop-sheet" +
-    (sh.side ? " svp-shop-side" + (pp ? " svp-shop-dock" : "") : ctx.full || ctx.inDialog ? " svp-shop-over" : "");
+    (sh.side
+      ? " svp-shop-side" + (pp ? " svp-shop-dock" : "")
+      : ctx.full || ctx.inDialog
+        ? " svp-shop-over"
+        : "");
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", sh.side ? "false" : "true");
   if (sh.side && !pp) ctx.container.classList.add("svp-shop-side-on");
@@ -3887,9 +4330,11 @@ function svpShopOpen(ctx, tagId, opener, opts) {
     '<div class="svp-shop-body"></div><div class="svp-shop-foot"></div>' +
     '<span class="svp-shop-live" aria-live="polite"></span></div>';
   sh.root = root;
-  root.querySelector(".svp-shop-backdrop").addEventListener("click", function () {
-    svpShopClose();
-  });
+  root
+    .querySelector(".svp-shop-backdrop")
+    .addEventListener("click", function () {
+      svpShopClose();
+    });
   root.querySelector(".svp-shop-x").addEventListener("click", function () {
     svpShopClose();
   });
@@ -3903,7 +4348,14 @@ function svpShopOpen(ctx, tagId, opener, opts) {
     sh.auto = false;
   });
   // Keep the player (and a story viewer) from reacting to taps in here.
-  ["click", "pointerdown", "pointerup", "touchstart", "touchend", "wheel"].forEach(function (ev) {
+  [
+    "click",
+    "pointerdown",
+    "pointerup",
+    "touchstart",
+    "touchend",
+    "wheel",
+  ].forEach(function (ev) {
     root.addEventListener(ev, function (e) {
       e.stopPropagation();
     });
@@ -3922,7 +4374,9 @@ function svpShopOpen(ctx, tagId, opener, opts) {
   setTimeout(function () {
     var f = tagId ? null : root.querySelector(".svp-shop-row");
     try {
-      (f || root.querySelector(".svp-shop-panel")).focus({ preventScroll: true });
+      (f || root.querySelector(".svp-shop-panel")).focus({
+        preventScroll: true,
+      });
     } catch (e) {}
   }, 60);
 }
@@ -3990,7 +4444,11 @@ function svpShopRenderList(sh) {
           '<li><button type="button" class="svp-shop-row" data-tag="' +
           svpEsc(tag.id) +
           '">' +
-          (img ? '<img src="' + img + '" alt="" loading="lazy">' : '<span class="svp-shop-card-noimg">' + SVP_SHOP_ICON.bag + "</span>") +
+          (img
+            ? '<img src="' + img + '" alt="" loading="lazy">'
+            : '<span class="svp-shop-card-noimg">' +
+              SVP_SHOP_ICON.bag +
+              "</span>") +
           '<span class="svp-shop-row-text"><span class="svp-shop-row-title">' +
           svpEsc(p.title) +
           '</span><span class="svp-shop-row-price">' +
@@ -4002,12 +4460,15 @@ function svpShopRenderList(sh) {
       })
       .join("") +
     "</ul>";
-  Array.prototype.forEach.call(body.querySelectorAll(".svp-shop-row"), function (b) {
-    b.addEventListener("click", function () {
-      sh.fromList = true;
-      svpShopRenderProduct(sh, b.getAttribute("data-tag"));
-    });
-  });
+  Array.prototype.forEach.call(
+    body.querySelectorAll(".svp-shop-row"),
+    function (b) {
+      b.addEventListener("click", function () {
+        sh.fromList = true;
+        svpShopRenderProduct(sh, b.getAttribute("data-tag"));
+      });
+    },
+  );
   var first = body.querySelector(".svp-shop-row");
   if (first && sh.root.classList.contains("svp-shop-open")) {
     try {
@@ -4020,7 +4481,8 @@ function svpShopRenderList(sh) {
 // shapes over the years).
 function svpShopOptions(p) {
   return (p.options || []).map(function (o, i) {
-    if (o && typeof o === "object") return { name: o.name, values: o.values || [] };
+    if (o && typeof o === "object")
+      return { name: o.name, values: o.values || [] };
     var values = [];
     p.variants.forEach(function (v) {
       var val = v.options ? v.options[i] : v["option" + (i + 1)];
@@ -4031,9 +4493,12 @@ function svpShopOptions(p) {
 }
 
 function svpShopVariantOpts(v) {
-  return v.options || [v.option1, v.option2, v.option3].filter(function (x) {
-    return x != null;
-  });
+  return (
+    v.options ||
+    [v.option1, v.option2, v.option3].filter(function (x) {
+      return x != null;
+    })
+  );
 }
 
 function svpShopFindVariant(p, sel) {
@@ -4055,19 +4520,29 @@ function svpShopDescription(p) {
   var text = "";
   try {
     var doc = new DOMParser().parseFromString(html, "text/html");
-    Array.prototype.forEach.call(doc.querySelectorAll("script,style,iframe"), function (n) {
-      n.remove();
-    });
-    Array.prototype.forEach.call(doc.querySelectorAll("br,p,li,div,h1,h2,h3,h4,h5,h6"), function (n) {
-      n.insertAdjacentText("afterend", "\n");
-    });
+    Array.prototype.forEach.call(
+      doc.querySelectorAll("script,style,iframe"),
+      function (n) {
+        n.remove();
+      },
+    );
+    Array.prototype.forEach.call(
+      doc.querySelectorAll("br,p,li,div,h1,h2,h3,h4,h5,h6"),
+      function (n) {
+        n.insertAdjacentText("afterend", "\n");
+      },
+    );
     text = (doc.body && doc.body.textContent) || "";
   } catch (e) {
     text = html.replace(/<[^>]*>/g, " ");
   }
-  text = text.replace(/[ \t\u00a0]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+  text = text
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .trim();
   if (!text) return "";
-  if (text.length > 1200) text = text.slice(0, 1200).replace(/\s+\S*$/, "") + "…";
+  if (text.length > 1200)
+    text = text.slice(0, 1200).replace(/\s+\S*$/, "") + "…";
   return (
     '<div class="svp-shop-desc"><p class="svp-shop-opt-name">' +
     svpEsc(svpT("shop_description")) +
@@ -4093,7 +4568,8 @@ function svpShopRenderProduct(sh, tagId, opts) {
   var foot = sh.root.querySelector(".svp-shop-foot");
   foot.style.display = "";
   if (!p) {
-    body.innerHTML = '<p class="svp-shop-msg">' + svpEsc(svpT("shop_unavailable")) + "</p>";
+    body.innerHTML =
+      '<p class="svp-shop-msg">' + svpEsc(svpT("shop_unavailable")) + "</p>";
     foot.innerHTML = "";
     return;
   }
@@ -4179,46 +4655,54 @@ function svpShopRenderProduct(sh, tagId, opts) {
     '<p class="svp-shop-status" role="status"></p>' +
     '<button type="button" class="svp-shop-add"></button>' +
     '<a class="svp-shop-link" href="' +
-    svpEsc(svpSafeUrl(svpShopRoot() + "products/" + encodeURIComponent(p.handle))) +
+    svpEsc(
+      svpSafeUrl(svpShopRoot() + "products/" + encodeURIComponent(p.handle)),
+    ) +
     '">' +
     svpEsc(svpT("shop_details")) +
     "</a>";
 
-  Array.prototype.forEach.call(body.querySelectorAll(".svp-shop-pill"), function (b) {
-    b.addEventListener("click", function () {
-      var i = Number(b.getAttribute("data-i"));
-      var val = b.getAttribute("data-v");
-      var sel = sh.sel.slice();
-      sel[i] = val;
-      var v = svpShopFindVariant(p, sel);
-      if (!v) {
-        // That combination doesn't exist: the closest one with this value,
-        // preferring one in stock.
-        var withVal = p.variants.filter(function (x) {
-          return svpShopVariantOpts(x)[i] === val;
-        });
-        v =
-          withVal.filter(function (x) {
-            return x.available;
-          })[0] || withVal[0];
-        if (!v) return;
-        sel = svpShopVariantOpts(v).slice();
-      }
-      sh.sel = sel;
-      sh.variant = v;
-      svpShopSyncProduct(sh, p, true);
-    });
-  });
+  Array.prototype.forEach.call(
+    body.querySelectorAll(".svp-shop-pill"),
+    function (b) {
+      b.addEventListener("click", function () {
+        var i = Number(b.getAttribute("data-i"));
+        var val = b.getAttribute("data-v");
+        var sel = sh.sel.slice();
+        sel[i] = val;
+        var v = svpShopFindVariant(p, sel);
+        if (!v) {
+          // That combination doesn't exist: the closest one with this value,
+          // preferring one in stock.
+          var withVal = p.variants.filter(function (x) {
+            return svpShopVariantOpts(x)[i] === val;
+          });
+          v =
+            withVal.filter(function (x) {
+              return x.available;
+            })[0] || withVal[0];
+          if (!v) return;
+          sel = svpShopVariantOpts(v).slice();
+        }
+        sh.sel = sel;
+        sh.variant = v;
+        svpShopSyncProduct(sh, p, true);
+      });
+    },
+  );
   var qIn = body.querySelector(".svp-shop-qty input");
   var setQty = function (n) {
     sh.qty = Math.max(1, Math.min(99, Math.round(Number(n) || 1)));
     qIn.value = String(sh.qty);
   };
-  Array.prototype.forEach.call(body.querySelectorAll(".svp-shop-qbtn"), function (b) {
-    b.addEventListener("click", function () {
-      setQty(sh.qty + Number(b.getAttribute("data-d")));
-    });
-  });
+  Array.prototype.forEach.call(
+    body.querySelectorAll(".svp-shop-qbtn"),
+    function (b) {
+      b.addEventListener("click", function () {
+        setQty(sh.qty + Number(b.getAttribute("data-d")));
+      });
+    },
+  );
   qIn.addEventListener("change", function () {
     setQty(qIn.value);
   });
@@ -4240,38 +4724,51 @@ function svpShopSyncProduct(sh, p, scrollToImage) {
   var root = sh.root;
   var v = sh.variant;
   var sel = sh.sel;
-  Array.prototype.forEach.call(root.querySelectorAll(".svp-shop-pill"), function (b) {
-    var i = Number(b.getAttribute("data-i"));
-    var val = b.getAttribute("data-v");
-    var on = sel[i] === val;
-    b.setAttribute("aria-checked", on ? "true" : "false");
-    b.tabIndex = on ? 0 : -1;
-    var test = sel.slice();
-    test[i] = val;
-    var cand = svpShopFindVariant(p, test);
-    b.classList.toggle("svp-shop-na", !cand || !cand.available);
-  });
-  Array.prototype.forEach.call(root.querySelectorAll(".svp-shop-opt-val"), function (s, i) {
-    s.textContent = sel[i] != null ? sel[i] : "";
-  });
+  Array.prototype.forEach.call(
+    root.querySelectorAll(".svp-shop-pill"),
+    function (b) {
+      var i = Number(b.getAttribute("data-i"));
+      var val = b.getAttribute("data-v");
+      var on = sel[i] === val;
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      var test = sel.slice();
+      test[i] = val;
+      var cand = svpShopFindVariant(p, test);
+      b.classList.toggle("svp-shop-na", !cand || !cand.available);
+    },
+  );
+  Array.prototype.forEach.call(
+    root.querySelectorAll(".svp-shop-opt-val"),
+    function (s, i) {
+      s.textContent = sel[i] != null ? sel[i] : "";
+    },
+  );
   // Every option group keeps at least one tab stop.
-  Array.prototype.forEach.call(root.querySelectorAll(".svp-shop-pills"), function (g) {
-    if (!g.querySelector('[tabindex="0"]')) {
-      var f = g.querySelector(".svp-shop-pill");
-      if (f) f.tabIndex = 0;
-    }
-  });
+  Array.prototype.forEach.call(
+    root.querySelectorAll(".svp-shop-pills"),
+    function (g) {
+      if (!g.querySelector('[tabindex="0"]')) {
+        var f = g.querySelector(".svp-shop-pill");
+        if (f) f.tabIndex = 0;
+      }
+    },
+  );
   var price = root.querySelector(".svp-shop-price");
   price.innerHTML =
     '<span class="svp-shop-now">' +
     svpEsc(svpShopMoney(v.price)) +
     "</span>" +
     (v.compare_at_price && v.compare_at_price > v.price
-      ? ' <s class="svp-shop-was">' + svpEsc(svpShopMoney(v.compare_at_price)) + "</s>"
+      ? ' <s class="svp-shop-was">' +
+        svpEsc(svpShopMoney(v.compare_at_price)) +
+        "</s>"
       : "");
   var add = root.querySelector(".svp-shop-add");
   add.disabled = !v.available;
-  add.innerHTML = svpEsc(v.available ? svpT("shop_add_to_cart") : svpT("shop_sold_out"));
+  add.innerHTML = svpEsc(
+    v.available ? svpT("shop_add_to_cart") : svpT("shop_sold_out"),
+  );
   svpShopStatus(sh, "", false);
   if (scrollToImage && v.featured_image && v.featured_image.src) {
     var g = root.querySelector(".svp-shop-gallery");
@@ -4281,7 +4778,10 @@ function svpShopSyncProduct(sh, p, scrollToImage) {
       for (var k = 0; k < imgs.length; k++) {
         if (imgs[k].getAttribute("src").indexOf(key) > -1) {
           try {
-            g.scrollTo({ left: imgs[k].offsetLeft - g.offsetLeft, behavior: "smooth" });
+            g.scrollTo({
+              left: imgs[k].offsetLeft - g.offsetLeft,
+              behavior: "smooth",
+            });
           } catch (e) {}
           break;
         }
@@ -4293,7 +4793,9 @@ function svpShopSyncProduct(sh, p, scrollToImage) {
 function svpShopStatus(sh, msg, isError, html) {
   var s = sh.root.querySelector(".svp-shop-status");
   if (!s) return;
-  s.className = "svp-shop-status" + (isError ? " svp-shop-err" : msg || html ? " svp-shop-okmsg" : "");
+  s.className =
+    "svp-shop-status" +
+    (isError ? " svp-shop-err" : msg || html ? " svp-shop-okmsg" : "");
   if (html) s.innerHTML = html;
   else s.textContent = msg || "";
 }
@@ -4304,7 +4806,9 @@ function svpShopPanelAdd(sh, p) {
   sh.busy = true;
   add.classList.add("svp-shop-busy");
   add.setAttribute("aria-busy", "true");
-  add.innerHTML = '<span class="svp-shop-spin" aria-hidden="true"></span>' + svpEsc(svpT("shop_adding"));
+  add.innerHTML =
+    '<span class="svp-shop-spin" aria-hidden="true"></span>' +
+    svpEsc(svpT("shop_adding"));
   svpShopStatus(sh, "", false);
   var ctx = sh.ctx;
   svpShopAdd(ctx, sh.variant.id, sh.qty)
@@ -4372,7 +4876,9 @@ if (!window.__svpShopKeysBound) {
       }
       if (e.key === "Tab") {
         var f = Array.prototype.filter.call(
-          sh.root.querySelectorAll("button:not([disabled]),a[href],input,[tabindex='0']"),
+          sh.root.querySelectorAll(
+            "button:not([disabled]),a[href],input,[tabindex='0']",
+          ),
           function (el) {
             return el.offsetParent !== null || el === document.activeElement;
           },
@@ -4384,7 +4890,10 @@ if (!window.__svpShopKeysBound) {
           if (e.shiftKey && (!inside || document.activeElement === first)) {
             e.preventDefault();
             last.focus();
-          } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+          } else if (
+            !e.shiftKey &&
+            (!inside || document.activeElement === last)
+          ) {
             e.preventDefault();
             first.focus();
           }
@@ -4393,10 +4902,13 @@ if (!window.__svpShopKeysBound) {
         return;
       }
       // Arrow keys move between an option group's values (radio pattern).
-      var pill = e.target && e.target.closest && e.target.closest(".svp-shop-pill");
+      var pill =
+        e.target && e.target.closest && e.target.closest(".svp-shop-pill");
       if (pill && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
         e.preventDefault();
-        var group = Array.prototype.slice.call(pill.parentNode.querySelectorAll(".svp-shop-pill"));
+        var group = Array.prototype.slice.call(
+          pill.parentNode.querySelectorAll(".svp-shop-pill"),
+        );
         var i = group.indexOf(pill) + (/Left|Up/.test(e.key) ? -1 : 1);
         var next = group[(i + group.length) % group.length];
         next.focus();
@@ -4666,7 +5178,7 @@ function svpFetchSettings(ids) {
     });
   }
   return fetch(
-    `https://shohans-mac-mini.tail9fe507.ts.net/app/api/video?ids=${JSON.stringify(ids)}`,
+    `https://shopify-video-app-test.bplugins.com/app/api/video?ids=${JSON.stringify(ids)}`,
     {
       method: "GET",
       headers: {
@@ -4676,7 +5188,8 @@ function svpFetchSettings(ids) {
     },
   )
     .then(function (res) {
-      if (!res.ok) throw new Error("settings request failed: HTTP " + res.status);
+      if (!res.ok)
+        throw new Error("settings request failed: HTTP " + res.status);
       return res.json();
     })
     .then(function (json) {
@@ -4717,7 +5230,11 @@ function svpPpColor(v, d) {
 }
 function svpPpText(v, max, d) {
   return typeof v === "string"
-    ? v.replace(/<[^>]*>?/g, "").replace(/[<>]/g, "").trim().slice(0, max)
+    ? v
+        .replace(/<[^>]*>?/g, "")
+        .replace(/[<>]/g, "")
+        .trim()
+        .slice(0, max)
     : d;
 }
 
@@ -4729,7 +5246,9 @@ function svpStoriesConfig(data) {
   var d = (data && data.data) || {};
   var multi =
     data &&
-    (data.isMultiplePlayer || d.isMultiplePlayer || d.playerType === "multiple");
+    (data.isMultiplePlayer ||
+      d.isMultiplePlayer ||
+      d.playerType === "multiple");
   var gs = d.gridSettings || (data && data.gridSettings) || {};
   if (!multi || gs.viewMode !== "stories") return null;
   var st = gs.stories || {};
@@ -4763,19 +5282,31 @@ function svpStoriesConfig(data) {
 // The story-only options (mirrors normalizeStories in popupSettings.js):
 // bubbles that play their video, the swipe direction, and where the viewer
 // opens (full screen, or a small video-only card in a corner).
-var SVP_STORY_OPENS = ["lightbox", "bottom-right", "bottom-left", "top-right", "top-left"];
+var SVP_STORY_OPENS = [
+  "lightbox",
+  "bottom-right",
+  "bottom-left",
+  "top-right",
+  "top-left",
+];
 function svpStoryOptions(st) {
   st = st || {};
   return {
     bubblePlay: svpPpBool(st.bubblePlay, false),
-    direction: svpPpPick(st.direction, ["horizontal", "vertical"], "horizontal"),
+    direction: svpPpPick(
+      st.direction,
+      ["horizontal", "vertical"],
+      "horizontal",
+    ),
     open: svpPpPick(st.open, SVP_STORY_OPENS, "lightbox"),
   };
 }
 function svpStoryOpts(ctx) {
   if (ctx && ctx.cfg && ctx.cfg.story) return ctx.cfg.story;
   // A lightbox gallery in the story viewer: its own swipe setting, full screen.
-  return svpStoryOptions({ direction: ctx && ctx.cfg && ctx.cfg.style && ctx.cfg.style.swipe });
+  return svpStoryOptions({
+    direction: ctx && ctx.cfg && ctx.cfg.style && ctx.cfg.style.swipe,
+  });
 }
 
 // The player's popup settings, every field whitelisted. null = inline.
@@ -4790,13 +5321,18 @@ function svpPopupConfig(data) {
   // A single player opens only as a lightbox in the center, never as a
   // corner popup (mirrors singlePlayerPopup in app/utils/popupSettings.js).
   var dd = data.data;
-  var single = !(data.isMultiplePlayer || dd.isMultiplePlayer || dd.playerType === "multiple");
+  var single = !(
+    data.isMultiplePlayer ||
+    dd.isMultiplePlayer ||
+    dd.playerType === "multiple"
+  );
   if (single) mode = "lightbox";
   var t = r.trigger || {},
     a = r.autoOpen || {},
     s = r.style || {},
     c = r.cta || {};
-  var sel = typeof t.selector === "string" ? t.selector.trim().slice(0, 200) : "";
+  var sel =
+    typeof t.selector === "string" ? t.selector.trim().slice(0, 200) : "";
   if (/[<>{}"'`;\\]/.test(sel)) sel = "";
   return {
     mode: mode,
@@ -4836,7 +5372,9 @@ function svpPopupConfig(data) {
     },
     style: {
       size: svpPpPick(s.size, SVP_PP.sizes, "lg"),
-      position: single ? "center" : svpPpPick(s.position, SVP_PP.positions, "center"),
+      position: single
+        ? "center"
+        : svpPpPick(s.position, SVP_PP.positions, "center"),
       overlayColor: svpPpColor(s.overlayColor, "#000000"),
       overlayOpacity: svpPpNum(s.overlayOpacity, 0, 100, 50),
       animation: svpPpPick(s.animation, SVP_PP.anims, "zoom"),
@@ -4849,7 +5387,7 @@ function svpPopupConfig(data) {
       // The story / Shorts & Reels viewer's buttons (Customize → Popup →
       // Viewer controls). Missing on players saved before the option: all on.
       controls: (function () {
-        var vc = (s.controls && typeof s.controls === "object") ? s.controls : {};
+        var vc = s.controls && typeof s.controls === "object" ? s.controls : {};
         return {
           playPause: svpPpBool(vc.playPause, true),
           sound: svpPpBool(vc.sound, true),
@@ -4881,7 +5419,8 @@ function svpPopupSource(url, videoType) {
   var u = String(url || "");
   var vt = String(videoType || "").toLowerCase();
   if (vt === "tiktok" || /(^|\.)tiktok\.com\//i.test(u)) return "tiktok";
-  if (vt === "instagram" || /(^|\.)instagram\.com\//i.test(u)) return "instagram";
+  if (vt === "instagram" || /(^|\.)instagram\.com\//i.test(u))
+    return "instagram";
   if (/youtube(?:-nocookie)?\.com\/shorts\//i.test(u)) return "shorts";
   if (vt === "youtube" || /youtu\.?be/i.test(u)) return "youtube";
   if (vt === "vimeo" || /vimeo\.com/i.test(u)) return "vimeo";
@@ -4895,7 +5434,8 @@ function svpPopupShape(cfg, url, videoType, data) {
   if (cfg.shape === "square") return [1, 1];
   if (cfg.shape === "landscape") return [16, 9];
   var src = svpPopupSource(url, videoType);
-  if (src === "shorts" || src === "tiktok" || src === "instagram") return [9, 16];
+  if (src === "shorts" || src === "tiktok" || src === "instagram")
+    return [9, 16];
   var r = String(svpRatio(data, "desktop")).split("/");
   var w = parseFloat(r[0]),
     h = parseFloat(r[1]);
@@ -4969,7 +5509,7 @@ function svpPopupInjectCss() {
     ".svp-pp-cap{position:absolute;left:12px;right:12px;bottom:10px;text-align:left;font-weight:600;font-size:14px;line-height:1.3;text-shadow:0 1px 4px rgba(0,0,0,.7)}" +
     ".svp-pp-thumb:has(.svp-pp-cap):before{content:'';position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(transparent,rgba(0,0,0,.55));z-index:0}" +
     ".svp-pp-thumb>*{z-index:1}.svp-pp-thumb img{z-index:0}" +
-        // The merchant's columns per device; the grid is at most cols × the card
+    // The merchant's columns per device; the grid is at most cols × the card
     // cap wide (--svp-pp-g*), centred unless aligned left/right.
     ".svp-pp-grid{display:grid;width:100%;margin:0 auto!important;gap:var(--svp-pp-gap,16px);max-width:var(--svp-pp-gd,none);grid-template-columns:repeat(var(--svp-pp-cd,3),minmax(0,1fr))}" +
     ".svp-pp-grid.svp-pp-gal-left{margin-left:0!important}.svp-pp-grid.svp-pp-gal-right{margin-right:0!important}" +
@@ -5243,7 +5783,7 @@ function svpPopupInjectCss() {
     ".svp-pp-scorner.svp-pp-sexp .svp-pp-sv,.svp-pp-scorner.svp-pp-sexp .svp-pp-media video{object-fit:cover}}" +
     // Slide the next video in from the swipe direction.
     ".svp-pp-sv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;opacity:0;pointer-events:none}.svp-pp-sv.svp-pp-sv-on{opacity:1}" +
-    ".svp-pp-media.svp-pp-sbuf:after{content:\"\";position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:svpPpSpin .8s linear infinite;z-index:3;pointer-events:none}" +
+    '.svp-pp-media.svp-pp-sbuf:after{content:"";position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:svpPpSpin .8s linear infinite;z-index:3;pointer-events:none}' +
     ".svp-pp-story .svp-pp-media .video-loader,.svp-pp-story .svp-pp-media .vl-media{background:transparent!important}.svp-pp-story .svp-pp-media .vl-play-btn{opacity:0;animation:svpPpSpin .8s linear infinite,svpPpShow .2s .9s forwards!important}@keyframes svpPpShow{to{opacity:1}}" +
     "@keyframes svpPpInL{from{transform:translateX(18%);opacity:.3}to{transform:none;opacity:1}}" +
     "@keyframes svpPpInR{from{transform:translateX(-18%);opacity:.3}to{transform:none;opacity:1}}" +
@@ -5316,19 +5856,25 @@ var SVP_PP_ICON = {
   fwd10:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="6.6" font-weight="700" font-family="Arial,Helvetica,sans-serif">10</text></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  close:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>',
-  resume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+  pause:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>',
+  resume:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
   // Solid rounded icons (filled, see .svp-pp-ssound / .svp-pp-sfs svg):
   // speaker with sound waves / with a slash, fullscreen corners out / in.
-  sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L7 9H4c-.55 0-1 .45-1 1zm13.5 2A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.45v.2c0 .38.25.71.6.85C17.18 6.53 19 9.06 19 12s-1.82 5.47-4.4 6.5c-.36.14-.6.47-.6.85v.2c0 .63.63 1.07 1.21.85C18.6 19.11 21 15.84 21 12s-2.4-7.11-5.79-8.4c-.58-.23-1.21.22-1.21.85z"/></svg>',
-  muted: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.63 3.63a.996.996 0 0 0 0 1.41L7.29 8.7 7 9H4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71v-4.17l4.18 4.18c-.49.37-1.02.68-1.6.91-.36.15-.58.53-.58.92 0 .72.73 1.18 1.39.91.8-.33 1.55-.77 2.22-1.31l1.34 1.34a.996.996 0 1 0 1.41-1.41L5.05 3.63c-.39-.39-1.02-.39-1.42 0zM19 12c0 .82-.15 1.61-.41 2.34l1.53 1.53c.56-1.17.88-2.48.88-3.87 0-3.83-2.4-7.11-5.78-8.4-.59-.23-1.22.23-1.22.86v.19c0 .38.25.71.61.85C17.18 6.54 19 9.06 19 12zm-8.71-6.29-.17.17L12 7.76V6.41c0-.89-1.08-1.33-1.71-.7zM16.5 12A4.5 4.5 0 0 0 14 7.97v1.79l2.48 2.48c.01-.08.02-.16.02-.24z"/></svg>',
+  sound:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L7 9H4c-.55 0-1 .45-1 1zm13.5 2A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.45v.2c0 .38.25.71.6.85C17.18 6.53 19 9.06 19 12s-1.82 5.47-4.4 6.5c-.36.14-.6.47-.6.85v.2c0 .63.63 1.07 1.21.85C18.6 19.11 21 15.84 21 12s-2.4-7.11-5.79-8.4c-.58-.23-1.21.22-1.21.85z"/></svg>',
+  muted:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.63 3.63a.996.996 0 0 0 0 1.41L7.29 8.7 7 9H4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71v-4.17l4.18 4.18c-.49.37-1.02.68-1.6.91-.36.15-.58.53-.58.92 0 .72.73 1.18 1.39.91.8-.33 1.55-.77 2.22-1.31l1.34 1.34a.996.996 0 1 0 1.41-1.41L5.05 3.63c-.39-.39-1.02-.39-1.42 0zM19 12c0 .82-.15 1.61-.41 2.34l1.53 1.53c.56-1.17.88-2.48.88-3.87 0-3.83-2.4-7.11-5.78-8.4-.59-.23-1.22.23-1.22.86v.19c0 .38.25.71.61.85C17.18 6.54 19 9.06 19 12zm-8.71-6.29-.17.17L12 7.76V6.41c0-.89-1.08-1.33-1.71-.7zM16.5 12A4.5 4.5 0 0 0 14 7.97v1.79l2.48 2.48c.01-.08.02-.16.02-.24z"/></svg>',
   // A finger on the screen, for the swipe hint.
   hand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74a4.5 4.5 0 0 0-9 0c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26a1.4 1.4 0 0 0-.54-.11H13v-6a1.5 1.5 0 0 0-3 0v10.74l-3.43-.72a1.1 1.1 0 0 0-1.03.3l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z"/></svg>',
   fs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1H7v-2c0-.55-.45-1-1-1zm0-4c.55 0 1-.45 1-1V7h2c.55 0 1-.45 1-1s-.45-1-1-1H6c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm11 7h-2c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1v-3c0-.55-.45-1-1-1s-1 .45-1 1v2zM14 6c0 .55.45 1 1 1h2v2c0 .55.45 1 1 1s1-.45 1-1V6c0-.55-.45-1-1-1h-3c-.55 0-1 .45-1 1z"/></svg>',
-  fsExit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16h2v2c0 .55.45 1 1 1s1-.45 1-1v-3c0-.55-.45-1-1-1H6c-.55 0-1 .45-1 1s.45 1 1 1zm2-8H6c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1V6c0-.55-.45-1-1-1s-1 .45-1 1v2zm7 11c.55 0 1-.45 1-1v-2h2c.55 0 1-.45 1-1s-.45-1-1-1h-3c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm1-11V6c0-.55-.45-1-1-1s-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1h-2z"/></svg>',
+  fsExit:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16h2v2c0 .55.45 1 1 1s1-.45 1-1v-3c0-.55-.45-1-1-1H6c-.55 0-1 .45-1 1s.45 1 1 1zm2-8H6c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1V6c0-.55-.45-1-1-1s-1 .45-1 1v2zm7 11c.55 0 1-.45 1-1v-2h2c.55 0 1-.45 1-1s-.45-1-1-1h-3c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm1-11V6c0-.55-.45-1-1-1s-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1h-2z"/></svg>',
 };
 
 // Frame widths (px) by size, for each shape. Corner popups are smaller.
@@ -5339,23 +5885,24 @@ function svpPopupWidth(cfg, shape) {
   var corner = cfg.mode === "popup" && cfg.style.position !== "center";
   // The lightbox is a full-screen viewer: much larger caps (the screen's
   // height still limits it), "Full" fills the screen.
-  var table = cfg.mode === "lightbox"
-    ? portrait
-      ? [420, 540, 680, 4000]
-      : square
-        ? [600, 800, 1000, 4000]
-        : [860, 1180, 1520, 4000]
-    : corner
-    ? portrait
-      ? [200, 240, 280, 320]
-      : square
-        ? [260, 300, 340, 400]
-        : [320, 400, 480, 560]
-    : portrait
-      ? [300, 360, 420, 520]
-      : square
-        ? [380, 520, 680, 900]
-        : [520, 760, 1000, 4000];
+  var table =
+    cfg.mode === "lightbox"
+      ? portrait
+        ? [420, 540, 680, 4000]
+        : square
+          ? [600, 800, 1000, 4000]
+          : [860, 1180, 1520, 4000]
+      : corner
+        ? portrait
+          ? [200, 240, 280, 320]
+          : square
+            ? [260, 300, 340, 400]
+            : [320, 400, 480, 560]
+        : portrait
+          ? [300, 360, 420, 520]
+          : square
+            ? [380, 520, 680, 900]
+            : [520, 760, 1000, 4000];
   return table[i < 0 ? 2 : i];
 }
 
@@ -5394,7 +5941,9 @@ function svpPopupThumbHtml(ctx, item, small) {
     t.playIconColor +
     '">' +
     (item.poster
-      ? '<img src="' + svpEsc(item.poster) + '" alt="" loading="lazy" decoding="async">'
+      ? '<img src="' +
+        svpEsc(item.poster) +
+        '" alt="" loading="lazy" decoding="async">'
       : "") +
     '<span class="svp-pp-play' +
     (t.pulse ? " svp-pp-pulse" : "") +
@@ -5432,7 +5981,9 @@ function svpStoryMarkSeen(ctx, item) {
       localStorage.setItem(svpStoryKey(ctx), JSON.stringify(seen.slice(-200)));
     } catch (e) {}
   }
-  var b = ctx.el.querySelector('.svp-pp-bubble[data-svp-pp-open="' + ctx.items.indexOf(item) + '"]');
+  var b = ctx.el.querySelector(
+    '.svp-pp-bubble[data-svp-pp-open="' + ctx.items.indexOf(item) + '"]',
+  );
   if (b) b.classList.add("svp-pp-seen");
 }
 
@@ -5466,25 +6017,29 @@ function svpStoryBubblesHtml(ctx) {
         var label =
           svpT("play_video") +
           ": " +
-          (it.title || svpT("gallery_count", { n: k + 1, total: ctx.items.length }));
+          (it.title ||
+            svpT("gallery_count", { n: k + 1, total: ctx.items.length }));
         var isFile = svpPopupSource(it.url, it.videoType) === "file";
         // "Play videos in the bubbles": an uploaded file loops inside its
         // circle, muted (svpStoryBubbleVideos starts it while on screen).
         // YouTube / Vimeo can't, so they keep their picture.
         // No poster on an uploaded file: its first frame stands in.
-        var pic = live && isFile && it.url
-          ? '<video class="svp-pp-blive" src="' +
-            svpEsc(it.url) +
-            '" muted loop playsinline preload="metadata" tabindex="-1" aria-hidden="true"' +
-            (it.poster ? ' poster="' + svpEsc(it.poster) + '"' : "") +
-            "></video>"
-          : it.poster
-          ? '<img src="' + svpEsc(it.poster) + '" alt="" loading="lazy" decoding="async">'
-          : isFile
-            ? '<video src="' +
+        var pic =
+          live && isFile && it.url
+            ? '<video class="svp-pp-blive" src="' +
               svpEsc(it.url) +
-              '#t=0.5" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>'
-            : SVP_PP_ICON.play;
+              '" muted loop playsinline preload="metadata" tabindex="-1" aria-hidden="true"' +
+              (it.poster ? ' poster="' + svpEsc(it.poster) + '"' : "") +
+              "></video>"
+            : it.poster
+              ? '<img src="' +
+                svpEsc(it.poster) +
+                '" alt="" loading="lazy" decoding="async">'
+              : isFile
+                ? '<video src="' +
+                  svpEsc(it.url) +
+                  '#t=0.5" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>'
+                : SVP_PP_ICON.play;
         return (
           '<button type="button" role="listitem" class="svp-pp-bubble' +
           (seen.indexOf(it.url) !== -1 ? " svp-pp-seen" : "") +
@@ -5519,7 +6074,8 @@ function svpStoryBubbleVideos(el) {
   var vids = el.querySelectorAll("video.svp-pp-blive");
   if (!vids.length) return;
   var still =
-    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   Array.prototype.forEach.call(vids, function (v) {
     v.muted = true;
     v.defaultMuted = true;
@@ -5568,13 +6124,16 @@ function svpStoryScroller(wrap) {
   row.addEventListener("scroll", update, { passive: true });
   if (window.ResizeObserver) new ResizeObserver(update).observe(row);
   else window.addEventListener("resize", update);
-  Array.prototype.forEach.call(wrap.querySelectorAll(".svp-pp-sarrow"), function (b) {
-    var dir = b.classList.contains("svp-pp-sarrow-prev") ? -1 : 1;
-    b.addEventListener("click", function (e) {
-      e.preventDefault();
-      row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: "smooth" });
-    });
-  });
+  Array.prototype.forEach.call(
+    wrap.querySelectorAll(".svp-pp-sarrow"),
+    function (b) {
+      var dir = b.classList.contains("svp-pp-sarrow-prev") ? -1 : 1;
+      b.addEventListener("click", function (e) {
+        e.preventDefault();
+        row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: "smooth" });
+      });
+    },
+  );
   update();
 }
 
@@ -5617,11 +6176,24 @@ function svpPopupRenderTrigger(el, ctx) {
     // the grid is at most cols × max wide and sits per the alignment.
     var colStyle = function (key, c) {
       c = Math.min(n, c);
-      return ";--svp-pp-c" + key + ":" + c + ";--svp-pp-g" + key + ":" + (c * max + (c - 1) * gap) + "px";
+      return (
+        ";--svp-pp-c" +
+        key +
+        ":" +
+        c +
+        ";--svp-pp-g" +
+        key +
+        ":" +
+        (c * max + (c - 1) * gap) +
+        "px"
+      );
     };
     // The player's View mode: a grid, or a carousel / slider — a row the
     // shopper swipes (or steps with the arrows) through.
-    var mode = gs.viewMode === "carousel" || gs.viewMode === "slider" ? gs.viewMode : "grid";
+    var mode =
+      gs.viewMode === "carousel" || gs.viewMode === "slider"
+        ? gs.viewMode
+        : "grid";
     var slider = mode === "slider";
     var vars =
       "--svp-pp-gap:" +
@@ -5637,7 +6209,13 @@ function svpPopupRenderTrigger(el, ctx) {
       .join("");
     html =
       mode === "grid"
-        ? '<div class="svp-pp-grid svp-pp-gal-' + t.align + '" style="' + vars + '">' + thumbs + "</div>"
+        ? '<div class="svp-pp-grid svp-pp-gal-' +
+          t.align +
+          '" style="' +
+          vars +
+          '">' +
+          thumbs +
+          "</div>"
         : '<div class="svp-pp-car svp-pp-gal-' +
           t.align +
           '" style="' +
@@ -5701,7 +6279,10 @@ function svpPopupCarousel(car, gs) {
   };
   var step = function (dir) {
     var gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-    track.scrollBy({ left: dir * (rtl() ? -1 : 1) * (track.clientWidth + gap), behavior: "smooth" });
+    track.scrollBy({
+      left: dir * (rtl() ? -1 : 1) * (track.clientWidth + gap),
+      behavior: "smooth",
+    });
   };
   prev.addEventListener("click", function () {
     step(-1);
@@ -5710,7 +6291,8 @@ function svpPopupCarousel(car, gs) {
     step(1);
   });
   track.addEventListener("scroll", sync, { passive: true });
-  if (typeof ResizeObserver === "function") new ResizeObserver(sync).observe(track);
+  if (typeof ResizeObserver === "function")
+    new ResizeObserver(sync).observe(track);
   sync();
   if (gs.autoplay) {
     var held = false;
@@ -5725,12 +6307,15 @@ function svpPopupCarousel(car, gs) {
     car.addEventListener("touchstart", on, { passive: true });
     car.addEventListener("focusin", on);
     car.addEventListener("focusout", off);
-    var timer = setInterval(function () {
-      if (!car.isConnected) return clearInterval(timer);
-      if (held || document.hidden || window.__svpPopupOpenCtx) return;
-      if (next.disabled) track.scrollTo({ left: 0, behavior: "smooth" });
-      else step(1);
-    }, Math.max(1, svpPpNum(gs.autoplaySpeed, 1, 30, 3)) * 1000);
+    var timer = setInterval(
+      function () {
+        if (!car.isConnected) return clearInterval(timer);
+        if (held || document.hidden || window.__svpPopupOpenCtx) return;
+        if (next.disabled) track.scrollTo({ left: 0, behavior: "smooth" });
+        else step(1);
+      },
+      Math.max(1, svpPpNum(gs.autoplaySpeed, 1, 30, 3)) * 1000,
+    );
   }
 }
 
@@ -5760,11 +6345,15 @@ function svpPopupMount(el, data, origUrl) {
     grid: d.gridSettings || data.gridSettings || {},
   };
   // A grid player shown as round story bubbles, opened in the story viewer.
-  ctx.storyTrigger = ctx.isMulti && cfg.trigger.type === "thumbnail" && cfg.trigger.view === "stories";
+  ctx.storyTrigger =
+    ctx.isMulti &&
+    cfg.trigger.type === "thumbnail" &&
+    cfg.trigger.view === "stories";
   // A grid player opening from its thumbnails keeps its real grid (see
   // below). Its shape comes from the grid / player too: the popup's own
   // "Video shape" is ignored and the frame follows each video ("auto").
-  var gridOpener = ctx.isMulti && !ctx.storyTrigger && cfg.trigger.type === "thumbnail";
+  var gridOpener =
+    ctx.isMulti && !ctx.storyTrigger && cfg.trigger.type === "thumbnail";
   if (gridOpener) cfg.shape = "auto";
   // A grid player in full-screen (lightbox) mode whose merchant picked the
   // "Story" viewer opens in the same story viewer as the bubbles: progress
@@ -5790,7 +6379,8 @@ function svpPopupMount(el, data, origUrl) {
   // player reports otherwise, and an uploaded file uses the player's ratio
   // only until its real size is known (svpPopupFitNatural).
   ctx.natural = {};
-  ctx.fitsVideo = !ctx.story && (cfg.mode === "lightbox" || cfg.shape === "auto");
+  ctx.fitsVideo =
+    !ctx.story && (cfg.mode === "lightbox" || cfg.shape === "auto");
   ctx.frameOf = function (item) {
     // Stories are always a tall 9:16 card; other videos letterbox inside it.
     if (ctx.story) return [9, 16];
@@ -5798,7 +6388,8 @@ function svpPopupMount(el, data, origUrl) {
     var key = item.index === null ? "s" : String(item.index);
     if (ctx.natural[key]) return ctx.natural[key];
     var src = svpPopupSource(item.url, item.videoType);
-    if (src === "shorts" || src === "tiktok" || src === "instagram") return [9, 16];
+    if (src === "shorts" || src === "tiktok" || src === "instagram")
+      return [9, 16];
     if (src === "youtube" || src === "vimeo") return [16, 9];
     return svpPopupShape({ shape: "auto" }, item.url, item.videoType, data);
   };
@@ -5818,7 +6409,10 @@ function svpPopupMount(el, data, origUrl) {
   if (!window.__svpPopups[ctx.id]) {
     window.__svpPopups[ctx.id] = ctx;
     if (cfg.trigger.type === "selector" && cfg.trigger.selector) {
-      window.__svpPopupSelectors.push({ sel: cfg.trigger.selector, id: ctx.id });
+      window.__svpPopupSelectors.push({
+        sel: cfg.trigger.selector,
+        id: ctx.id,
+      });
     }
     svpPopupBindGlobal();
     svpPopupScheduleAuto(ctx);
@@ -5970,7 +6564,10 @@ function svpPopupInfo(msg) {
 // those never fire window "scroll" and window.scrollY stays 0.
 function svpPopupScroller(ctx) {
   var se = document.scrollingElement || document.documentElement;
-  if (se.scrollHeight - window.innerHeight > 4 && window.getComputedStyle(se).overflowY !== "hidden") {
+  if (
+    se.scrollHeight - window.innerHeight > 4 &&
+    window.getComputedStyle(se).overflowY !== "hidden"
+  ) {
     return null;
   }
   var n = ctx.el && ctx.el.parentElement;
@@ -6002,14 +6599,18 @@ function svpPopupScheduleAuto(ctx) {
   var a = ctx.cfg.autoOpen;
   if (!a.enabled) return;
   if (window.Shopify && window.Shopify.designMode) {
-    svpPopupInfo("auto-open is off in the theme editor; preview the store to test it.");
+    svpPopupInfo(
+      "auto-open is off in the theme editor; preview the store to test it.",
+    );
     return;
   }
   if (window.__svpPopupAutoArmed) return; // one auto-open per page
   if (svpPopupSeen(ctx)) {
     svpPopupInfo(
       "auto-open skipped: already shown " +
-        (a.frequency === "days" ? "in the last " + a.days + " day(s)" : "this visit") +
+        (a.frequency === "days"
+          ? "in the last " + a.days + " day(s)"
+          : "this visit") +
         ". Open a new private window to see it again.",
     );
     return;
@@ -6122,7 +6723,8 @@ function svpPopupPlayer(root) {
 // Keep a Plyr instance findable from its container (see svpPopupPlayer).
 function svpTagPlayer(p) {
   try {
-    if (p && p.elements && p.elements.container) p.elements.container.__svpPlyr = p;
+    if (p && p.elements && p.elements.container)
+      p.elements.container.__svpPlyr = p;
   } catch (e) {}
   return p;
 }
@@ -6159,7 +6761,9 @@ function svpPopupOpen(ctx, index, opts) {
   var root = document.createElement("div");
   root.className = story
     ? "svp-pp-root svp-pp-story " +
-      (storyCorner ? "svp-pp-scorner svp-pp-spos-" + sOpts.open : "svp-pp-lightbox") +
+      (storyCorner
+        ? "svp-pp-scorner svp-pp-spos-" + sOpts.open
+        : "svp-pp-lightbox") +
       " svp-pp-sdir-" +
       (sOpts.direction === "vertical" ? "v" : "h") +
       (ctx.reels ? " svp-pp-reels" : "") +
@@ -6291,7 +6895,9 @@ function svpPopupOpen(ctx, index, opts) {
         ? '<div class="svp-pp-strip">' +
           ctx.items
             .map(function (it, k) {
-              var label = it.title || svpT("gallery_count", { n: k + 1, total: ctx.items.length });
+              var label =
+                it.title ||
+                svpT("gallery_count", { n: k + 1, total: ctx.items.length });
               return (
                 '<button type="button" class="svp-pp-sthumb" data-i="' +
                 k +
@@ -6299,7 +6905,9 @@ function svpPopupOpen(ctx, index, opts) {
                 svpEsc(label) +
                 '">' +
                 (it.poster
-                  ? '<img src="' + svpEsc(svpSafeUrl(it.poster)) + '" alt="" loading="lazy" decoding="async">'
+                  ? '<img src="' +
+                    svpEsc(svpSafeUrl(it.poster)) +
+                    '" alt="" loading="lazy" decoding="async">'
                   : "<span>" + (k + 1) + "</span>") +
                 "</button>"
               );
@@ -6346,32 +6954,37 @@ function svpPopupOpen(ctx, index, opts) {
   if (lightbox) {
     // The viewer covers the screen: a click on its empty space (not on the
     // video, a button or the strip) is a backdrop click.
-    root.querySelector(".svp-pp-dialog").addEventListener("click", function (e) {
-      var t = e.target;
-      if (
-        st.closeOnBackdrop &&
-        t &&
-        t.classList &&
-        (t.classList.contains("svp-pp-dialog") ||
-          t.classList.contains("svp-pp-main") ||
-          t.classList.contains("svp-pp-top") ||
-          t.classList.contains("svp-pp-strip"))
-      )
-        svpPopupClose();
-    });
-    Array.prototype.forEach.call(root.querySelectorAll(".svp-pp-sthumb"), function (b) {
-      b.addEventListener("click", function () {
-        svpPopupGo(Number(b.getAttribute("data-i")) - ctx.index);
+    root
+      .querySelector(".svp-pp-dialog")
+      .addEventListener("click", function (e) {
+        var t = e.target;
+        if (
+          st.closeOnBackdrop &&
+          t &&
+          t.classList &&
+          (t.classList.contains("svp-pp-dialog") ||
+            t.classList.contains("svp-pp-main") ||
+            t.classList.contains("svp-pp-top") ||
+            t.classList.contains("svp-pp-strip"))
+        )
+          svpPopupClose();
       });
-      // A poster that fails to load shows the video's number instead.
-      var img = b.querySelector("img");
-      if (img)
-        img.addEventListener("error", function () {
-          var sp = document.createElement("span");
-          sp.textContent = String(Number(b.getAttribute("data-i")) + 1);
-          img.replaceWith(sp);
+    Array.prototype.forEach.call(
+      root.querySelectorAll(".svp-pp-sthumb"),
+      function (b) {
+        b.addEventListener("click", function () {
+          svpPopupGo(Number(b.getAttribute("data-i")) - ctx.index);
         });
-    });
+        // A poster that fails to load shows the video's number instead.
+        var img = b.querySelector("img");
+        if (img)
+          img.addEventListener("error", function () {
+            var sp = document.createElement("span");
+            sp.textContent = String(Number(b.getAttribute("data-i")) + 1);
+            img.replaceWith(sp);
+          });
+      },
+    );
   }
   var closeBtn = root.querySelector(".svp-pp-close");
   if (closeBtn)
@@ -6394,26 +7007,28 @@ function svpPopupOpen(ctx, index, opts) {
     var sx = null,
       sy = null;
     var stage = root.querySelector(".svp-pp-stage");
-    if (!story) stage.addEventListener(
-      "touchstart",
-      function (e) {
-        sx = e.touches[0].clientX;
-        sy = e.touches[0].clientY;
-      },
-      { passive: true },
-    );
-    if (!story) stage.addEventListener(
-      "touchend",
-      function (e) {
-        if (sx === null) return;
-        var dx = e.changedTouches[0].clientX - sx;
-        var dy = e.changedTouches[0].clientY - sy;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)
-          svpPopupGo(dx < 0 ? 1 : -1);
-        sx = null;
-      },
-      { passive: true },
-    );
+    if (!story)
+      stage.addEventListener(
+        "touchstart",
+        function (e) {
+          sx = e.touches[0].clientX;
+          sy = e.touches[0].clientY;
+        },
+        { passive: true },
+      );
+    if (!story)
+      stage.addEventListener(
+        "touchend",
+        function (e) {
+          if (sx === null) return;
+          var dx = e.changedTouches[0].clientX - sx;
+          var dy = e.changedTouches[0].clientY - sy;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)
+            svpPopupGo(dx < 0 ? 1 : -1);
+          sx = null;
+        },
+        { passive: true },
+      );
     var wake = function () {
       svpPopupWake(ctx);
     };
@@ -6462,7 +7077,9 @@ function svpPopupOpen(ctx, index, opts) {
   // doesn't take the shopper's focus either. Everything else does.
   if (modal || !opts.auto) {
     try {
-      (closeBtn || root.querySelector(".svp-pp-dialog")).focus({ preventScroll: true });
+      (closeBtn || root.querySelector(".svp-pp-dialog")).focus({
+        preventScroll: true,
+      });
     } catch (e) {}
   }
 }
@@ -6490,7 +7107,8 @@ function svpStoryHintLater(ctx) {
     } catch (e) {}
     var vertical = svpStoryOpts(ctx).direction === "vertical";
     var el = document.createElement("div");
-    el.className = "svp-pp-shint " + (vertical ? "svp-pp-shint-v" : "svp-pp-shint-h");
+    el.className =
+      "svp-pp-shint " + (vertical ? "svp-pp-shint-v" : "svp-pp-shint-h");
     el.setAttribute("aria-hidden", "true");
     el.innerHTML =
       '<span class="svp-pp-shint-hand">' +
@@ -6522,7 +7140,15 @@ function svpStoryHideHint(ctx) {
 // Which of the viewer's buttons are on (popup style.controls).
 function svpStoryCtl(ctx) {
   var c = ctx && ctx.cfg && ctx.cfg.style && ctx.cfg.style.controls;
-  return c || { playPause: true, sound: true, fullscreen: true, rewind: true, forward: true };
+  return (
+    c || {
+      playPause: true,
+      sound: true,
+      fullscreen: true,
+      rewind: true,
+      forward: true,
+    }
+  );
 }
 
 // Skip the current story by `by` seconds, kept inside the video.
@@ -6697,11 +7323,20 @@ function svpStoryBind(ctx) {
     g = null;
     var along = vertical ? dy : dx;
     var across = vertical ? dx : dy;
-    if (ctx.items.length > 1 && Math.abs(along) > 40 && Math.abs(along) > Math.abs(across) * 1.2) {
+    if (
+      ctx.items.length > 1 &&
+      Math.abs(along) > 40 &&
+      Math.abs(along) > Math.abs(across) * 1.2
+    ) {
       svpPopupGo(along < 0 ? 1 : -1);
       return;
     }
-    if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 600 && svpStoryCtl(ctx).playPause)
+    if (
+      Math.abs(dx) < 12 &&
+      Math.abs(dy) < 12 &&
+      dt < 600 &&
+      svpStoryCtl(ctx).playPause
+    )
       svpStorySetPaused(ctx, !ctx.paused);
   });
   surface.addEventListener("pointercancel", function () {
@@ -6785,7 +7420,10 @@ function svpStoryButtons(ctx) {
   // Leaving fullscreen stays possible even with the button switched off.
   fsBtn.hidden = !ctx.storyCorner || (!ctl.fullscreen && !inFs);
   fsBtn.innerHTML = inFs ? SVP_PP_ICON.fsExit : SVP_PP_ICON.fs;
-  fsBtn.setAttribute("aria-label", svpT(inFs ? "plyr_exit_fullscreen" : "plyr_enter_fullscreen"));
+  fsBtn.setAttribute(
+    "aria-label",
+    svpT(inFs ? "plyr_exit_fullscreen" : "plyr_enter_fullscreen"),
+  );
   sound.innerHTML = muted ? SVP_PP_ICON.muted : SVP_PP_ICON.sound;
   sound.setAttribute("aria-label", svpT(muted ? "plyr_unmute" : "plyr_mute"));
 }
@@ -6810,10 +7448,12 @@ function svpStoryProgress(ctx) {
       if (d > 0) {
         var pc = Math.min(100, (c / d) * 100);
         fill.style.width = pc + "%";
-        var kn = fill.parentNode && fill.parentNode.querySelector(".svp-pp-sknob");
+        var kn =
+          fill.parentNode && fill.parentNode.querySelector(".svp-pp-sknob");
         if (kn) kn.style.left = pc + "%";
         var bar = fill.parentNode && fill.parentNode.parentNode;
-        if (bar && bar.setAttribute) bar.setAttribute("aria-valuenow", String(Math.round(pc)));
+        if (bar && bar.setAttribute)
+          bar.setAttribute("aria-valuenow", String(Math.round(pc)));
       }
     }
     ctx.progRaf = requestAnimationFrame(tick);
@@ -6829,12 +7469,22 @@ function svpStoryProgress(ctx) {
 // in stories anyway; a player with a password, overlay, watermark or
 // captions still takes the full path, since those need the renderer.
 function svpStoryFastOk(ctx, item) {
-  if (!ctx.story || !item || svpPopupSource(item.url, item.videoType) !== "file") return false;
+  if (
+    !ctx.story ||
+    !item ||
+    svpPopupSource(item.url, item.videoType) !== "file"
+  )
+    return false;
   var d = (ctx.data && ctx.data.data) || {};
   var on = function (o) {
     return !!(o && typeof o === "object" && o.enabled);
   };
-  return !on(d.passwordProtected) && !on(d.overlay) && !on(d.watermark) && !on(d.captions);
+  return (
+    !on(d.passwordProtected) &&
+    !on(d.overlay) &&
+    !on(d.watermark) &&
+    !on(d.captions)
+  );
 }
 
 // The pooled <video> for story `i`, created (and starting to load) on demand.
@@ -6869,7 +7519,8 @@ function svpStoryPreload(ctx) {
     keep[i] = 1;
     var v = svpStoryVideo(ctx, i);
     var media = ctx.root.querySelector(".svp-pp-media");
-    if (v && media && v.parentNode !== media) media.insertBefore(v, media.firstChild);
+    if (v && media && v.parentNode !== media)
+      media.insertBefore(v, media.firstChild);
     if (v && v.readyState < 2) {
       try {
         v.load();
@@ -6971,14 +7622,17 @@ function svpStoryShowFast(ctx, media) {
     if (!c.classList.contains("svp-pp-sv")) media.removeChild(c);
   });
   if (v.parentNode !== media) media.appendChild(v);
-  Array.prototype.forEach.call(media.querySelectorAll(".svp-pp-sv"), function (o) {
-    if (o !== v) {
-      o.classList.remove("svp-pp-sv-on");
-      try {
-        o.pause();
-      } catch (e) {}
-    }
-  });
+  Array.prototype.forEach.call(
+    media.querySelectorAll(".svp-pp-sv"),
+    function (o) {
+      if (o !== v) {
+        o.classList.remove("svp-pp-sv-on");
+        try {
+          o.pause();
+        } catch (e) {}
+      }
+    },
+  );
   try {
     if (v.currentTime > 0) v.currentTime = 0;
   } catch (e) {}
@@ -7015,7 +7669,12 @@ function svpStoryShowFast(ctx, media) {
   var storyD = (ctx.data && ctx.data.data) || {};
   var storyItems = storyD.items || storyD.multiItems || [];
   var storyItem = storyItems[ctx.items[ctx.index].index] || {};
-  svpShopAttach(a, ctx.data, String(storyItem._id || ""), media.closest(".svp-pp-stage") || media);
+  svpShopAttach(
+    a,
+    ctx.data,
+    String(storyItem._id || ""),
+    media.closest(".svp-pp-stage") || media,
+  );
   return a;
 }
 
@@ -7036,16 +7695,17 @@ function svpPopupShow(ctx) {
   var chrome = story
     ? (phone ? 0 : 48) + (ctx.cfg.cta.enabled ? 62 : 0)
     : lightbox
-    ? (phone ? 56 : 64) + (multiItems ? (phone ? 72 : 88) : phone ? 12 : 20) + (ctx.cfg.cta.enabled ? 62 : 0)
-    : 24 + (ctx.cfg.cta.enabled ? 58 : 0);
+      ? (phone ? 56 : 64) +
+        (multiItems ? (phone ? 72 : 88) : phone ? 12 : 20) +
+        (ctx.cfg.cta.enabled ? 62 : 0)
+      : 24 + (ctx.cfg.cta.enabled ? 58 : 0);
   svpPopupSetFrame(ctx, shape);
   dialog.style.setProperty("--svp-pp-chrome", chrome + "px");
-  dialog.setAttribute(
-    "aria-label",
-    item.title ? item.title : svpT("video"),
-  );
+  dialog.setAttribute("aria-label", item.title ? item.title : svpT("video"));
 
-  var count = svpEsc(svpT("gallery_count", { n: ctx.index + 1, total: ctx.items.length }));
+  var count = svpEsc(
+    svpT("gallery_count", { n: ctx.index + 1, total: ctx.items.length }),
+  );
   if (story) {
     var av = root.querySelector(".svp-pp-savatar");
     if (item.poster) {
@@ -7078,15 +7738,21 @@ function svpPopupShow(ctx) {
     }
   }
   var meta = root.querySelector(".svp-pp-meta");
-  if (meta) meta.innerHTML =
-    (ctx.cfg.trigger.showTitle && item.title
-      ? "<span>" + svpEsc(item.title) + "</span>"
-      : "<span></span>") +
-    (ctx.items.length > 1
-      ? '<span class="svp-pp-count">' +
-        svpEsc(svpT("gallery_count", { n: ctx.index + 1, total: ctx.items.length })) +
-        "</span>"
-      : "");
+  if (meta)
+    meta.innerHTML =
+      (ctx.cfg.trigger.showTitle && item.title
+        ? "<span>" + svpEsc(item.title) + "</span>"
+        : "<span></span>") +
+      (ctx.items.length > 1
+        ? '<span class="svp-pp-count">' +
+          svpEsc(
+            svpT("gallery_count", {
+              n: ctx.index + 1,
+              total: ctx.items.length,
+            }),
+          ) +
+          "</span>"
+        : "");
   if (meta && !hasMeta) meta.innerHTML = "";
 
   var unmute = root.querySelector(".svp-pp-unmute");
@@ -7105,7 +7771,8 @@ function svpPopupShow(ctx) {
     ph.setAttribute("data-id", ctx.id);
     ph.setAttribute("data-svp-inline", "1");
     ph.setAttribute("data-svp-shape", shape[0] + ":" + shape[1]);
-    if (item.index !== null) ph.setAttribute("data-svp-item", String(item.index));
+    if (item.index !== null)
+      ph.setAttribute("data-svp-item", String(item.index));
     if (ctx.muted) ph.setAttribute("data-svp-muted", "1");
     // Keep the pooled story videos (detached, still buffered) for later.
     Array.prototype.slice.call(media.children).forEach(function (c) {
@@ -7123,19 +7790,29 @@ function svpPopupShow(ctx) {
       ctx.pool = ctx.pool || {};
       var preToken = (ctx.renderToken || 0) + 1;
       setTimeout(function () {
-        if (ctx.root === root && ctx.renderToken === preToken) svpStoryPreload(ctx);
+        if (ctx.root === root && ctx.renderToken === preToken)
+          svpStoryPreload(ctx);
       }, 1500);
     }
   }
   // Stories: the new video slides in from the swipe direction.
   if (story) {
-    media.classList.remove("svp-pp-in-l", "svp-pp-in-r", "svp-pp-in-u", "svp-pp-in-d");
+    media.classList.remove(
+      "svp-pp-in-l",
+      "svp-pp-in-r",
+      "svp-pp-in-u",
+      "svp-pp-in-d",
+    );
     if (ctx.goDir) {
       void media.offsetWidth;
       media.classList.add(
         svpStoryOpts(ctx).direction === "vertical"
-          ? ctx.goDir > 0 ? "svp-pp-in-u" : "svp-pp-in-d"
-          : ctx.goDir > 0 ? "svp-pp-in-l" : "svp-pp-in-r",
+          ? ctx.goDir > 0
+            ? "svp-pp-in-u"
+            : "svp-pp-in-d"
+          : ctx.goDir > 0
+            ? "svp-pp-in-l"
+            : "svp-pp-in-r",
       );
     }
     ctx.goDir = 0;
@@ -7222,8 +7899,10 @@ function svpPopupFitNatural(ctx, p, item) {
   var poll = function () {
     if (!ctx.root || token !== ctx.renderToken) return;
     var r = p.embed && p.embed.ratio;
-    var parts = typeof r === "string" ? r.split(":") : Array.isArray(r) ? r : null;
-    if (parts && parts.length === 2) return apply(parseFloat(parts[0]), parseFloat(parts[1]));
+    var parts =
+      typeof r === "string" ? r.split(":") : Array.isArray(r) ? r : null;
+    if (parts && parts.length === 2)
+      return apply(parseFloat(parts[0]), parseFloat(parts[1]));
     if (++tries < 25) setTimeout(poll, 200);
   };
   poll();
@@ -7395,7 +8074,12 @@ function svpPopupClose(instant) {
     },
     instant || reduce ? 0 : 260,
   );
-  if (!instant && ctx.opener && ctx.opener.focus && document.contains(ctx.opener)) {
+  if (
+    !instant &&
+    ctx.opener &&
+    ctx.opener.focus &&
+    document.contains(ctx.opener)
+  ) {
     try {
       ctx.opener.focus({ preventScroll: true });
     } catch (e) {}
@@ -7417,7 +8101,8 @@ if (!window.__svpPopupKeysBound) {
       var ctx = window.__svpPopupOpenCtx;
       if (!ctx || !ctx.root) return;
       if (e.key === "Escape" || e.key === "Esc") {
-        if (document.fullscreenElement || document.webkitFullscreenElement) return;
+        if (document.fullscreenElement || document.webkitFullscreenElement)
+          return;
         e.preventDefault();
         e.stopPropagation();
         if (ctx.expanded) svpStorySetExpanded(ctx, false);
@@ -7428,7 +8113,11 @@ if (!window.__svpPopupKeysBound) {
       if (
         ctx.story &&
         (e.key === " " || e.key === "Spacebar") &&
-        !(e.target && e.target.closest && e.target.closest("button,a,input,textarea"))
+        !(
+          e.target &&
+          e.target.closest &&
+          e.target.closest("button,a,input,textarea")
+        )
       ) {
         e.preventDefault();
         e.stopPropagation();
@@ -7444,9 +8133,7 @@ if (!window.__svpPopupKeysBound) {
       )
         return;
       var inMedia =
-        e.target &&
-        e.target.closest &&
-        e.target.closest(".svp-pp-media");
+        e.target && e.target.closest && e.target.closest(".svp-pp-media");
       if (
         ctx.items.length > 1 &&
         !inMedia &&
@@ -7479,7 +8166,10 @@ if (!window.__svpPopupKeysBound) {
         if (e.shiftKey && (!inside || document.activeElement === first)) {
           e.preventDefault();
           last.focus();
-        } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+        } else if (
+          !e.shiftKey &&
+          (!inside || document.activeElement === last)
+        ) {
           e.preventDefault();
           first.focus();
         }
@@ -7506,7 +8196,11 @@ function svpPopupPrepareInline(data, el) {
     data.url = svpNormalizeYouTubeUrl(svpNormalizeVimeoUrl(url));
     data.poster = svpPopupPoster(url, svpSafeUrl(it.poster || ""));
     data.videoType =
-      src === "youtube" || src === "shorts" ? "youtube" : src === "file" ? "html5" : src;
+      src === "youtube" || src === "shorts"
+        ? "youtube"
+        : src === "file"
+          ? "html5"
+          : src;
     data.title = svpPpText(it.label, 200, data.title || "");
     // Shoppable tags belong to the item, not the player.
     data.__svpShopItem = String(it._id || "");
@@ -7574,7 +8268,12 @@ function svpBannerConfig(data) {
   var d = (data && data.data) || {};
   var b = d.banner;
   if (!b || typeof b !== "object" || b.enabled !== true) return null;
-  if (data.isMultiplePlayer || d.isMultiplePlayer || d.playerType === "multiple") return null;
+  if (
+    data.isMultiplePlayer ||
+    d.isMultiplePlayer ||
+    d.playerType === "multiple"
+  )
+    return null;
   if (d.passwordProtected && d.passwordProtected.enabled) return null;
   if (!data.url) return null;
   var btn = b.button && typeof b.button === "object" ? b.button : {};
@@ -7597,7 +8296,11 @@ function svpBannerConfig(data) {
         sound: svpPpBool(c.sound, svpPpBool(b.showMute, true)),
         play: svpPpBool(c.play, false),
         fullscreen: svpPpBool(c.fullscreen, false),
-        position: svpPpPick(c.position, ["top-right", "top-left", "bottom-right", "bottom-left"], "top-right"),
+        position: svpPpPick(
+          c.position,
+          ["top-right", "top-left", "bottom-right", "bottom-left"],
+          "top-right",
+        ),
         theme: svpPpPick(c.theme, ["light", "dark"], "light"),
       };
     })(),
@@ -7716,7 +8419,10 @@ function svpBannerMount(el, data) {
   svpBannerInjectCss();
 
   var root = document.createElement("div");
-  root.className = "svp-bn svp-bn-a-" + cfg.align + (cfg.size === "ratio" ? " svp-bn-ratio" : "");
+  root.className =
+    "svp-bn svp-bn-a-" +
+    cfg.align +
+    (cfg.size === "ratio" ? " svp-bn-ratio" : "");
   // The player's video ratio for each device (Customize → Advanced).
   var bnStyles = data.styles || {};
   if (typeof bnStyles === "string") {
@@ -7751,8 +8457,12 @@ function svpBannerMount(el, data) {
     '<div class="svp-bn-media"></div>' +
     '<div class="svp-bn-shade"></div>' +
     '<div class="svp-bn-content">' +
-    (cfg.eyebrow ? '<p class="svp-bn-eyebrow">' + svpEsc(cfg.eyebrow) + "</p>" : "") +
-    (cfg.title ? '<h2 class="svp-bn-title">' + svpEsc(cfg.title) + "</h2>" : "") +
+    (cfg.eyebrow
+      ? '<p class="svp-bn-eyebrow">' + svpEsc(cfg.eyebrow) + "</p>"
+      : "") +
+    (cfg.title
+      ? '<h2 class="svp-bn-title">' + svpEsc(cfg.title) + "</h2>"
+      : "") +
     (cfg.body ? '<p class="svp-bn-body">' + svpEsc(cfg.body) + "</p>" : "") +
     (cfg.button.text && cfg.button.url
       ? '<a class="svp-bn-btn" href="' +
@@ -7768,8 +8478,12 @@ function svpBannerMount(el, data) {
     (function () {
       var c = cfg.controls;
       var btns =
-        (c.play ? '<button type="button" class="svp-bn-cbtn svp-bn-play"></button>' : "") +
-        (c.sound ? '<button type="button" class="svp-bn-cbtn svp-bn-sound" aria-pressed="false"></button>' : "") +
+        (c.play
+          ? '<button type="button" class="svp-bn-cbtn svp-bn-play"></button>'
+          : "") +
+        (c.sound
+          ? '<button type="button" class="svp-bn-cbtn svp-bn-sound" aria-pressed="false"></button>'
+          : "") +
         (c.fullscreen
           ? '<button type="button" class="svp-bn-cbtn svp-bn-fs" aria-label="' +
             svpEsc(svpT("plyr_enter_fullscreen")) +
@@ -7778,13 +8492,20 @@ function svpBannerMount(el, data) {
             "</button>"
           : "");
       return btns
-        ? '<div class="svp-bn-ctrl svp-bn-cp-' + c.position + " svp-bn-ct-" + c.theme + '">' + btns + "</div>"
+        ? '<div class="svp-bn-ctrl svp-bn-cp-' +
+            c.position +
+            " svp-bn-ct-" +
+            c.theme +
+            '">' +
+            btns +
+            "</div>"
         : "";
     })();
 
   var media = root.querySelector(".svp-bn-media");
   // The poster shows until the video is playing.
-  if (data.poster) media.style.backgroundImage = 'url("' + svpSafeUrl(data.poster) + '")';
+  if (data.poster)
+    media.style.backgroundImage = 'url("' + svpSafeUrl(data.poster) + '")';
   var ph = document.createElement("div");
   ph.className = "video-plyr-by-bplugins";
   ph.setAttribute("data-id", data.id);
@@ -7814,7 +8535,8 @@ function svpBannerMount(el, data) {
     root.style.setProperty("--svp-bn-ifh", Math.ceil(pw * 1.125) + "px");
   };
   size();
-  if (typeof ResizeObserver === "function") new ResizeObserver(size).observe(root);
+  if (typeof ResizeObserver === "function")
+    new ResizeObserver(size).observe(root);
 
   var sound = root.querySelector(".svp-bn-sound");
   var playBtn = root.querySelector(".svp-bn-play");
@@ -7826,13 +8548,19 @@ function svpBannerMount(el, data) {
     if (sound) {
       var muted = !player || player.muted || !player.volume;
       sound.innerHTML = muted ? SVP_PP_ICON.muted : SVP_PP_ICON.sound;
-      sound.setAttribute("aria-label", svpT(muted ? "plyr_unmute" : "plyr_mute"));
+      sound.setAttribute(
+        "aria-label",
+        svpT(muted ? "plyr_unmute" : "plyr_mute"),
+      );
       sound.setAttribute("aria-pressed", muted ? "false" : "true");
     }
     if (playBtn) {
       var playing = !!player && !player.paused;
       playBtn.innerHTML = playing ? SVP_PP_ICON.pause : SVP_PP_ICON.resume;
-      playBtn.setAttribute("aria-label", svpT(playing ? "plyr_pause" : "plyr_play"));
+      playBtn.setAttribute(
+        "aria-label",
+        svpT(playing ? "plyr_pause" : "plyr_play"),
+      );
     }
   };
   paint();
@@ -8167,7 +8895,10 @@ function svpSkRatio(s) {
 function svpSkWidth(data, dev) {
   var st = (data && data.styles) || {};
   var dd = st.dimension && st.dimension.devices;
-  var v = dd && dd[dev] && dd[dev].values ? dd[dev].values[1] + (dd[dev].unit || "") : st.width;
+  var v =
+    dd && dd[dev] && dd[dev].values
+      ? dd[dev].values[1] + (dd[dev].unit || "")
+      : st.width;
   return svpSkCssLen(v) || "100%";
 }
 function svpSkPerDevice(fn) {
@@ -8186,10 +8917,18 @@ function svpSkPerDevice(fn) {
 // worth remembering (a player inside a popup dialog or a banner).
 function svpSkelShape(el, data, origUrl) {
   if (!data || !el) return null;
-  if (el.hasAttribute("data-svp-inline") || el.hasAttribute("data-svp-banner-media")) return null;
+  if (
+    el.hasAttribute("data-svp-inline") ||
+    el.hasAttribute("data-svp-banner-media")
+  )
+    return null;
   var d = data.data || {};
   var noPopup = el.hasAttribute("data-svp-no-popup");
-  var isMulti = !!(data.isMultiplePlayer || d.isMultiplePlayer || d.playerType === "multiple");
+  var isMulti = !!(
+    data.isMultiplePlayer ||
+    d.isMultiplePlayer ||
+    d.playerType === "multiple"
+  );
   var ratios = svpSkPerDevice(function (dev) {
     return svpSkRatio(svpRatio(data, dev));
   });
@@ -8249,7 +8988,10 @@ function svpSkelShape(el, data, origUrl) {
   if (isMulti) {
     var gs = d.gridSettings || data.gridSettings || {};
     var list = d.items || d.multiItems || data.multiItems || [];
-    var mode = gs.viewMode === "carousel" || gs.viewMode === "slider" ? gs.viewMode : "grid";
+    var mode =
+      gs.viewMode === "carousel" || gs.viewMode === "slider"
+        ? gs.viewMode
+        : "grid";
     var cols = gs.columns || {};
     var c =
       mode === "slider"
@@ -8347,10 +9089,15 @@ var SVP_SK_PLAYER_INNER =
 function svpSkelHtml(id) {
   var label = svpEsc(svpT("loading_video"));
   var s = svpSkelRead(id);
-  var open = '<div class="video-loader" aria-busy="true" aria-label="' + label + '">';
+  var open =
+    '<div class="video-loader" aria-busy="true" aria-label="' + label + '">';
   if (!s) {
     return (
-      '<div class="wrapper">' + open + '<div class="vl-media">' + SVP_SK_PLAYER_INNER + "</div></div></div>"
+      '<div class="wrapper">' +
+      open +
+      '<div class="vl-media">' +
+      SVP_SK_PLAYER_INNER +
+      "</div></div></div>"
     );
   }
   svpSkelInjectCss();
@@ -8379,7 +9126,8 @@ function svpSkelHtml(id) {
   if (s.br != null) vars.push("--skbr:" + num(0, 60, "px")(s.br));
   if (s.mw != null) vars.push("--skmw:" + num(100, 1600, "px")(s.mw));
   if (s.bs != null) vars.push("--skbs:" + num(40, 160, "px")(s.bs));
-  var align = "svp-sk-a-" + (["left", "right"].indexOf(s.a) > -1 ? s.a : "center");
+  var align =
+    "svp-sk-a-" + (["left", "right"].indexOf(s.a) > -1 ? s.a : "center");
   var n = Math.max(1, Math.min(Number(s.n) || 1, 12));
   var body = "";
   var repeat = function (html, count) {
@@ -8387,37 +9135,70 @@ function svpSkelHtml(id) {
     for (var i = 0; i < count; i++) out += html;
     return out;
   };
-  var tile = '<div class="vl-media svp-sk-tile"><div class="vl-play"><div class="vl-play-btn skel" aria-hidden="true"></div></div></div>';
+  var tile =
+    '<div class="vl-media svp-sk-tile"><div class="vl-play"><div class="vl-play-btn skel" aria-hidden="true"></div></div></div>';
 
   switch (s.k) {
     case "none":
-      return '<div class="wrapper svp-sk" style="display:none">' + open + "</div></div>";
+      return (
+        '<div class="wrapper svp-sk" style="display:none">' +
+        open +
+        "</div></div>"
+      );
     case "button":
       var bw = Math.min(360, Math.max(120, 64 + (Number(s.tl) || 11) * 9));
-      body = '<div class="svp-sk-line ' + align + '"><span class="skel svp-sk-btn" style="width:' + bw + 'px"></span></div>';
+      body =
+        '<div class="svp-sk-line ' +
+        align +
+        '"><span class="skel svp-sk-btn" style="width:' +
+        bw +
+        'px"></span></div>';
       break;
     case "thumb":
-      body = '<div class="svp-sk-line ' + align + '"><div class="vl-media svp-sk-thumb">' +
+      body =
+        '<div class="svp-sk-line ' +
+        align +
+        '"><div class="vl-media svp-sk-thumb">' +
         '<div class="vl-play"><div class="vl-play-btn skel" aria-hidden="true"></div></div></div></div>';
       break;
     case "bubbles":
-      var bub = '<div class="svp-sk-bub"><span class="skel"></span>' + (s.lb === false ? "" : '<span class="skel"></span>') + "</div>";
-      body = '<div class="svp-sk-bubs ' + align + (s.wrap ? " svp-sk-wrap" : "") + '">' + repeat(bub, Math.min(n, 10)) + "</div>";
+      var bub =
+        '<div class="svp-sk-bub"><span class="skel"></span>' +
+        (s.lb === false ? "" : '<span class="skel"></span>') +
+        "</div>";
+      body =
+        '<div class="svp-sk-bubs ' +
+        align +
+        (s.wrap ? " svp-sk-wrap" : "") +
+        '">' +
+        repeat(bub, Math.min(n, 10)) +
+        "</div>";
       break;
     case "banner":
-      body = '<div class="vl-media svp-sk-banner' + (s.h ? " svp-sk-fixed" : "") + '"></div>';
+      body =
+        '<div class="vl-media svp-sk-banner' +
+        (s.h ? " svp-sk-fixed" : "") +
+        '"></div>';
       break;
     case "grid":
       body = '<div class="svp-sk-grid">' + repeat(tile, n) + "</div>";
       break;
     case "row":
-      body = '<div class="svp-sk-row">' + repeat(tile, Math.min(n, 8)) + "</div>";
+      body =
+        '<div class="svp-sk-row">' + repeat(tile, Math.min(n, 8)) + "</div>";
       break;
     default:
       body = '<div class="vl-media">' + SVP_SK_PLAYER_INNER + "</div>";
   }
   return (
-    '<div class="wrapper svp-sk svp-sk--' + s.k + '" style="' + vars.join(";") + '">' + open + body + "</div></div>"
+    '<div class="wrapper svp-sk svp-sk--' +
+    s.k +
+    '" style="' +
+    vars.join(";") +
+    '">' +
+    open +
+    body +
+    "</div></div>"
   );
 }
 
@@ -8448,7 +9229,9 @@ window.svpRefresh = function () {
       svpFillWidth(el.parentElement);
       const parent = el.parentElement?.parentElement;
       // Shaped like this block last rendered, when that is known.
-      el.innerHTML = svpSkelHtml(svpSkelKey(el, svpSafeId(el.getAttribute("data-id"))));
+      el.innerHTML = svpSkelHtml(
+        svpSkelKey(el, svpSafeId(el.getAttribute("data-id"))),
+      );
       svpFillWidth(parent);
     });
 
@@ -8765,7 +9548,9 @@ window.svpRefresh = function () {
                 // Grid view only: standard, masonry, featured or mosaic.
                 const gridLayout =
                   viewMode === "grid" &&
-                  ["masonry", "featured", "mosaic"].includes(gridSettings?.gridLayout)
+                  ["masonry", "featured", "mosaic"].includes(
+                    gridSettings?.gridLayout,
+                  )
                     ? gridSettings.gridLayout
                     : "standard";
                 // Carousel view only: standard, peek, center or coverflow.
@@ -8786,17 +9571,23 @@ window.svpRefresh = function () {
                   : "click";
                 // Carousel / slider motion: slide (eased at the chosen
                 // speed), auto scroll (marquee) or fade.
-                const rowView = viewMode === "carousel" || viewMode === "slider";
+                const rowView =
+                  viewMode === "carousel" || viewMode === "slider";
                 const slideEffect =
-                  rowView && ["marquee", "fade"].includes(gridSettings?.slideEffect)
+                  rowView &&
+                  ["marquee", "fade"].includes(gridSettings?.slideEffect)
                     ? gridSettings.slideEffect
                     : "slide";
-                const slideSpeed = ["slow", "fast"].includes(gridSettings?.slideSpeed)
+                const slideSpeed = ["slow", "fast"].includes(
+                  gridSettings?.slideSpeed,
+                )
                   ? gridSettings.slideSpeed
                   : "normal";
                 const marquee = slideEffect === "marquee";
                 const carouselProducts =
-                  gridSettings?.carouselProducts === "always" ? "always" : "playing";
+                  gridSettings?.carouselProducts === "always"
+                    ? "always"
+                    : "playing";
                 // Infinite loop (carousel only): needs enough videos to keep
                 // tiles on both sides of the ones in view.
                 const carouselLoopWanted =
@@ -8884,7 +9675,9 @@ window.svpRefresh = function () {
             ${viewMode === "carousel" || viewMode === "slider" ? svpNavCss(".multi-player-wrapper-" + id, navCfg, style?.brandColor) + (legacyNav ? svpNavLegacyCss(".multi-player-wrapper-" + id, style?.brandColor) : "") : ""}
             ${marquee ? `.multi-player-wrapper-${id} .svp-nav-arrow,.multi-player-wrapper-${id} .svp-nav-dots{display:none!important}` : ""}
             
-            ${legacyTiles ? `
+            ${
+              legacyTiles
+                ? `
             .multi-item-plyr-wrap-${id} {
                --plyr-color-main: ${style?.brandColor} !important;
                border-radius: ${data?.styles?.borderRadius?.devices?.desktop ? formatSpacingSize(style?.borderRadius, "desktop") : style?.borderRadius || "0px"};
@@ -8893,7 +9686,8 @@ window.svpRefresh = function () {
                height: 100%; box-sizing: border-box;
             }
             .multi-item-plyr-wrap-${id} > .plyr { height: 100%; border-radius: inherit; }
-            ` : `
+            `
+                : `
             /* Flex/grid items stretch to the tallest sibling by default, and the
                tile's old height:100% then resolved against that stretched
                height — which overrides aspect-ratio, so tiles came out in mixed
@@ -8957,7 +9751,8 @@ window.svpRefresh = function () {
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume { display: none !important; }
             }
             .multi-item-plyr-wrap-${id} .plyr__controls .plyr__control { flex-shrink: 0; }
-            `}
+            `
+            }
             ${svpGridLayoutCss(id, gridLayout, gap, columnsDesktop, columnsTablet, columnsMobile)}
             ${viewMode === "carousel" && carouselStyle !== "standard" ? svpCarouselCss(id, carouselStyle, gap, columnsDesktop, columnsTablet, columnsMobile) : ""}
             `;
@@ -9078,7 +9873,8 @@ window.svpRefresh = function () {
                       `multi-next-${id}-${index}`,
                     );
                     // Slide speed / fade for every arrow, dot and autoplay step.
-                    if (!marquee) svpTrackMotion(track, slideEffect, slideSpeed);
+                    if (!marquee)
+                      svpTrackMotion(track, slideEffect, slideSpeed);
 
                     const getCols = () => {
                       if (window.innerWidth >= 1024) return columnsDesktop;
@@ -9109,7 +9905,11 @@ window.svpRefresh = function () {
                         Math.ceil(
                           svpCarouselInView(
                             carouselStyle,
-                            Math.max(columnsDesktop, columnsTablet, columnsMobile),
+                            Math.max(
+                              columnsDesktop,
+                              columnsTablet,
+                              columnsMobile,
+                            ),
                           ),
                         ) +
                           2
@@ -9122,7 +9922,9 @@ window.svpRefresh = function () {
                     // The lit dot: a video (centred styles) or a page.
                     const loopDot = () => {
                       const item = svpCarouselActiveIndex(track, carouselStyle);
-                      return carouselCentred ? item : Math.floor(item / getCols());
+                      return carouselCentred
+                        ? item
+                        : Math.floor(item / getCols());
                     };
                     // Scroll so dot `i` is in view.
                     const goToDot = (i) => {
@@ -9141,12 +9943,16 @@ window.svpRefresh = function () {
                         const box = track.getBoundingClientRect();
                         const r = el.getBoundingClientRect();
                         track.scrollBy({
-                          left: r.left + r.width / 2 - (box.left + box.width / 2),
+                          left:
+                            r.left + r.width / 2 - (box.left + box.width / 2),
                           behavior: "smooth",
                         });
                         return;
                       }
-                      track.scrollTo({ left: getShift() * i, behavior: "smooth" });
+                      track.scrollTo({
+                        left: getShift() * i,
+                        behavior: "smooth",
+                      });
                     };
 
                     const dotsContainer = document.getElementById(
@@ -9177,7 +9983,9 @@ window.svpRefresh = function () {
                     const renderDots = () => {
                       if (!dotsContainer || !track) return;
                       const cols =
-                        viewMode === "carousel" && !carouselCentred ? getCols() : 1;
+                        viewMode === "carousel" && !carouselCentred
+                          ? getCols()
+                          : 1;
                       const newDotsCount = Math.ceil(multiItems.length / cols);
 
                       if (currentDotsCount !== newDotsCount) {
@@ -9185,10 +9993,10 @@ window.svpRefresh = function () {
                         const activeIndex = carouselLoop
                           ? loopDot()
                           : carouselCentred
-                          ? svpCarouselCenterIndex(track)
-                          : getShift() > 0
-                            ? Math.round(track.scrollLeft / getShift())
-                            : 0;
+                            ? svpCarouselCenterIndex(track)
+                            : getShift() > 0
+                              ? Math.round(track.scrollLeft / getShift())
+                              : 0;
                         for (let i = 0; i < newDotsCount; i++) {
                           newDotsHtml += `<button type="button" class="multi-dot-${id} svp-nav-dot" data-idx="${i}" aria-label="${svpEsc(svpT("gallery_count", { n: i + 1, total: newDotsCount }))}"></button>`;
                         }
@@ -9247,7 +10055,10 @@ window.svpRefresh = function () {
                             );
                           }, 140);
                         }
-                        if (fsPlayers.size > 0 || Date.now() < ignoreScrollUntil)
+                        if (
+                          fsPlayers.size > 0 ||
+                          Date.now() < ignoreScrollUntil
+                        )
                           return;
                         // Auto scroll never stops moving, and "all" keeps
                         // every video in view playing: no pause on scroll.
@@ -9261,7 +10072,11 @@ window.svpRefresh = function () {
                       prevBtn.addEventListener("click", () => {
                         pauseAllPlayers(); // ← pause all on prev click
                         if (carouselLoop) {
-                          carouselLoop.move(svpCarouselActiveIndex(track, carouselStyle), -1, getCols());
+                          carouselLoop.move(
+                            svpCarouselActiveIndex(track, carouselStyle),
+                            -1,
+                            getCols(),
+                          );
                         } else if (track.scrollLeft <= 0) {
                           track.scrollTo({
                             left: track.scrollWidth - track.clientWidth,
@@ -9277,7 +10092,11 @@ window.svpRefresh = function () {
                       nextBtn.addEventListener("click", () => {
                         pauseAllPlayers(); // ← pause all on next click
                         if (carouselLoop) {
-                          carouselLoop.move(svpCarouselActiveIndex(track, carouselStyle), 1, getCols());
+                          carouselLoop.move(
+                            svpCarouselActiveIndex(track, carouselStyle),
+                            1,
+                            getCols(),
+                          );
                         } else if (
                           track.scrollLeft + track.clientWidth >=
                           track.scrollWidth - 10
@@ -9298,7 +10117,11 @@ window.svpRefresh = function () {
                         const advance = () => {
                           pauseAllPlayers(); // ← pause all on auto-scroll
                           if (carouselLoop) {
-                            carouselLoop.move(svpCarouselActiveIndex(track, carouselStyle), 1, getCols());
+                            carouselLoop.move(
+                              svpCarouselActiveIndex(track, carouselStyle),
+                              1,
+                              getCols(),
+                            );
                           } else if (
                             track.scrollLeft + track.clientWidth >=
                             track.scrollWidth - 10
@@ -9537,8 +10360,7 @@ window.svpRefresh = function () {
                         let isSmallOverlay =
                           getColsActive() > 1 && overlayView === "carousel";
                         if (
-                          (overlayView === "grid" &&
-                            getColsActive() > 1) ||
+                          (overlayView === "grid" && getColsActive() > 1) ||
                           window.innerWidth < 768
                         ) {
                           isSmallOverlay = true;
@@ -9645,8 +10467,11 @@ window.svpRefresh = function () {
                   // ── Auto scroll (marquee): holds still while a shopper
                   // watches a video they started, in fullscreen and PiP.
                   if (marquee && cpTrack) {
-                    svpMarquee(cpTrack, slideSpeed, () =>
-                      held() || (carouselPlay === "click" && anyPlaying()),
+                    svpMarquee(
+                      cpTrack,
+                      slideSpeed,
+                      () =>
+                        held() || (carouselPlay === "click" && anyPlaying()),
                     );
                   }
 
@@ -9656,7 +10481,9 @@ window.svpRefresh = function () {
                       window.matchMedia("(hover: hover) and (pointer: fine)")
                         .matches;
                     const cpMode =
-                      carouselPlay === "hover" && !canHover ? "click" : carouselPlay;
+                      carouselPlay === "hover" && !canHover
+                        ? "click"
+                        : carouselPlay;
                     const followProducts =
                       carouselProducts === "playing" &&
                       (cpMode === "active" || cpMode === "hover");
@@ -9672,12 +10499,18 @@ window.svpRefresh = function () {
                       try {
                         p.muted = true;
                         const r = p.play();
-                        if (r && typeof r.catch === "function") r.catch(() => {});
+                        if (r && typeof r.catch === "function")
+                          r.catch(() => {});
                       } catch (e) {}
                     };
                     const pauseOne = (p) => {
                       try {
-                        if (p && p.playing && !fsPlayers.has(p) && !pipPlayers.has(p))
+                        if (
+                          p &&
+                          p.playing &&
+                          !fsPlayers.has(p) &&
+                          !pipPlayers.has(p)
+                        )
                           p.pause();
                       } catch (e) {}
                     };
@@ -9695,7 +10528,10 @@ window.svpRefresh = function () {
                         (entries) => {
                           entries.forEach((en) => {
                             const i = cpItems.indexOf(en.target);
-                            if (i > -1) ratios[i] = en.isIntersecting ? en.intersectionRatio : 0;
+                            if (i > -1)
+                              ratios[i] = en.isIntersecting
+                                ? en.intersectionRatio
+                                : 0;
                           });
                           onChange();
                         },
@@ -9741,11 +10577,17 @@ window.svpRefresh = function () {
                         watchTiles(() => later(200));
                       } else {
                         cpTrack.addEventListener("scroll", () => {
-                          if (marquee || held() || Date.now() < ignoreScrollUntil) return;
+                          if (
+                            marquee ||
+                            held() ||
+                            Date.now() < ignoreScrollUntil
+                          )
+                            return;
                           later(260);
                         });
                         // Auto scroll never settles: hand over as it moves.
-                        if (marquee) setInterval(() => inView && settle(), 1200);
+                        if (marquee)
+                          setInterval(() => inView && settle(), 1200);
                         if (typeof IntersectionObserver === "function") {
                           new IntersectionObserver(
                             (entries) => {
@@ -9802,7 +10644,8 @@ window.svpRefresh = function () {
                         });
                         el.addEventListener("mouseleave", () => {
                           const p = allPlyrInstances[i];
-                          if (p && (fsPlayers.has(p) || pipPlayers.has(p))) return;
+                          if (p && (fsPlayers.has(p) || pipPlayers.has(p)))
+                            return;
                           // An open product panel belongs to this video: keep
                           // its cards until the shopper hovers another.
                           if (!window.__svpShopSheet) showProductsOn(-1);
@@ -10034,7 +10877,9 @@ window.svpRefresh = function () {
                 });
               };
 
-              const player = svpTagPlayer(new Plyr(`#player-${id}-${index}`, options));
+              const player = svpTagPlayer(
+                new Plyr(`#player-${id}-${index}`, options),
+              );
 
               const plyrWrapper = document.getElementById(
                 `starVideoPlayer-${id}-${index}`,
@@ -10380,7 +11225,7 @@ window.svpRefresh = function () {
                     // without CORS headers, and then every password reads as wrong.
                     // A bare GET is a simple request: no preflight, nothing to break.
                     fetch(
-                      `https://shohans-mac-mini.tail9fe507.ts.net/app/api/video/${id}?password=${encodeURIComponent(enteredPassword)}`,
+                      `https://shopify-video-app-test.bplugins.com/app/api/video/${id}?password=${encodeURIComponent(enteredPassword)}`,
                       {
                         method: "GET",
                       },
@@ -10511,7 +11356,11 @@ window.svpRefresh = function () {
                             });
                             if (window.__svpRegisterWatch)
                               window.__svpRegisterWatch(id, newPlayer);
-                            svpShopAttach(newPlayer, svpOuterRecord, svpShopItem);
+                            svpShopAttach(
+                              newPlayer,
+                              svpOuterRecord,
+                              svpShopItem,
+                            );
                             if (window.__svpSyncFullscreenPip)
                               window.__svpSyncFullscreenPip(
                                 newPlayer,

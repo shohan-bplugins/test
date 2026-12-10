@@ -6007,11 +6007,17 @@ const Customize = () => {
                         </CustomBox>
                       ) : (
                         /* ===== SLIDER VIEW ===== */
+                        /* One slide fills the slider, so at full preview
+                           width it dwarfed everything else. Capped like the
+                           single player's preview (80%), centred; the phone
+                           frame is narrow already and keeps the full width. */
                         <CustomBox
                           className={NAV_SCOPE}
                           style={{
                             position: "relative",
                             width: "100%",
+                            maxWidth: activeDevice === "mobile" ? "100%" : "80%",
+                            margin: "0 auto",
                             textAlign: "center",
                           }}
                         >

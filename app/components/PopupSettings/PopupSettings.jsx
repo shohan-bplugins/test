@@ -29,6 +29,7 @@ import {
   applyPopupPreset,
   LIGHTBOX_VIEWERS,
   viewerIsStory,
+  VIEWER_CONTROLS,
   cleanSelector,
   matchPopupPreset,
   popupShape,
@@ -526,6 +527,32 @@ export default function PopupSettings({
                     label: t(`popup.swipe.${v}`),
                   }))}
                 />
+              )}
+            {/* The story / Shorts & Reels viewer's own buttons. */}
+            {popup.mode === "lightbox" &&
+              isMultiple &&
+              viewerIsStory(popup.style.viewer) && (
+                <BlockStack gap="100">
+                  <Text as="h3" variant="headingSm">
+                    {t("popup.controls")}
+                  </Text>
+                  <Text as="p" variant="bodySm" tone="subdued">
+                    {t("popup.controls.help")}
+                  </Text>
+                  {VIEWER_CONTROLS.map((k) => (
+                    <ToggleControl
+                      key={k}
+                      label={t(`popup.controls.${k}`)}
+                      value={popup.style.controls?.[k] !== false}
+                      onChange={(v) =>
+                        set("style", "controls", {
+                          ...(popup.style.controls || {}),
+                          [k]: v,
+                        })
+                      }
+                    />
+                  ))}
+                </BlockStack>
               )}
             <SelectInput
               label={t("popup.animation")}

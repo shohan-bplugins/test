@@ -32,6 +32,9 @@ export const SWIPES = ["horizontal", "vertical"];
 export const LIGHTBOX_VIEWERS = ["classic", "story", "reels"];
 /** Whether a lightbox viewer style is the full-screen story viewer. */
 export const viewerIsStory = (viewer) => viewer === "story" || viewer === "reels";
+// The buttons the story / Shorts & Reels viewer shows (style.controls).
+// "playPause" is tap-to-pause and its icon; rewind / forward skip 10s.
+export const VIEWER_CONTROLS = ["playPause", "sound", "fullscreen", "rewind", "forward"];
 // "auto" picks portrait for YouTube Shorts, TikTok and Instagram Reels, and
 // the player's own aspect ratio for everything else.
 export const SHAPES = ["auto", "landscape", "portrait", "square"];
@@ -79,6 +82,13 @@ export const DEFAULT_POPUP = Object.freeze({
     closeOnEnd: false,
     viewer: "classic",
     swipe: "horizontal",
+    controls: {
+      playPause: true,
+      sound: true,
+      fullscreen: true,
+      rewind: true,
+      forward: true,
+    },
   },
   cta: {
     enabled: false,
@@ -209,6 +219,12 @@ export function normalizePopup(raw) {
       closeOnEnd: bool(s.closeOnEnd, d.style.closeOnEnd),
       viewer: pick(s.viewer, LIGHTBOX_VIEWERS, d.style.viewer),
       swipe: pick(s.swipe, SWIPES, d.style.swipe),
+      controls: Object.fromEntries(
+        VIEWER_CONTROLS.map((k) => [
+          k,
+          bool(s.controls && s.controls[k], d.style.controls[k]),
+        ]),
+      ),
     },
     cta: {
       enabled: bool(c.enabled, d.cta.enabled),

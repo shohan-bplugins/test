@@ -42,7 +42,7 @@ export const SHOP_AFTER_ADD = ["stay", "drawer", "cart", "checkout"];
 // price pill, a detailed card with a full "Add to cart" button, a dark glass
 // card, or a square image tile with a price badge. Mirrors
 // SVP_SHOP_CARD_STYLES in svp-player.js.
-export const SHOP_CARD_STYLES = ["card", "pill", "detailed", "glass", "tile"];
+export const SHOP_CARD_STYLES = ["card", "pill", "detailed", "glass", "tile", "bar"];
 export const SHOP_TIMINGS = ["always", "range"];
 export const SHOP_MAX_TAGS = 30;
 // Longest video we time tags against: 24 hours.

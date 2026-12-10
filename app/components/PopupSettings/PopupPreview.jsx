@@ -102,7 +102,28 @@ const Chevron = ({ dir }) => (
     <path d={dir === "prev" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
   </svg>
 );
+// m:ss (h:mm:ss past an hour), as svpStoryFmt on the storefront.
+const fmtTime = (sec) => {
+  const t = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+};
 const StoryIcon = {
+  // Same as SVP_PP_ICON.back10 / fwd10 in svp-player.js.
+  back10: (
+    <>
+      <path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" />
+      <text x="12" y="16.2" textAnchor="middle" fontSize="6.6" fontWeight="700" fontFamily="Arial,Helvetica,sans-serif">10</text>
+    </>
+  ),
+  fwd10: (
+    <>
+      <path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" />
+      <text x="12" y="16.2" textAnchor="middle" fontSize="6.6" fontWeight="700" fontFamily="Arial,Helvetica,sans-serif">10</text>
+    </>
+  ),
   pause: <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />,
   play: <path d="M8 5v14l11-7z" />,
   // Same as SVP_PP_ICON in svp-player.js (solid rounded icons).
@@ -327,6 +348,16 @@ export default function PopupPreview({
   const ao = dialogOnly ? { ...popup.autoOpen, enabled: false } : popup.autoOpen;
   // Stories view: bubbles on the page (mirrors ctx.storyTrigger in svp-player.js).
   const storyTrigger = isStoriesView(popup, isMultiple);
+  // The viewer's buttons (style.controls; mirrors svpStoryCtl): all on
+  // unless switched off.
+  const ctl = {
+    playPause: true,
+    sound: true,
+    fullscreen: true,
+    rewind: true,
+    forward: true,
+    ...(popup.style?.controls || {}),
+  };
   // The story viewer (mirrors ctx.story): story bubbles, and a grid player
   // in lightbox mode, open in it.
   const story =
@@ -358,6 +389,13 @@ export default function PopupPreview({
   const [storyEdges, setStoryEdges] = useState({ l: false, r: false });
   const playerRef = useRef(null); // <video> or Plyr: currentTime, duration, play(), pause(), muted
   const fillRef = useRef(null);
+  // Scrubber parts (mirrors svpStoryScrubBind): hover fill, knob, time.
+  const ghostRef = useRef(null);
+  const knobRef = useRef(null);
+  const tipRef = useRef(null);
+  // A drag on the progress bar is on (mirrors ctx.scrubbing).
+  const scrubRef = useRef(false);
+  const [scrubbing, setScrubbing] = useState(false);
   const hold = useRef({ timer: 0, held: false, down: false, x: 0, y: 0 });
   const pausedRef = useRef(false);
 
@@ -443,7 +481,11 @@ export default function PopupPreview({
       const p = playerRef.current;
       const fill = fillRef.current;
       const d = Number(p?.duration) || 0;
-      if (fill && d > 0) fill.style.width = `${Math.min(100, ((Number(p.currentTime) || 0) / d) * 100)}%`;
+      if (fill && d > 0 && !scrubRef.current) {
+        const pc = Math.min(100, ((Number(p.currentTime) || 0) / d) * 100);
+        fill.style.width = `${pc}%`;
+        if (knobRef.current) knobRef.current.style.left = `${pc}%`;
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -475,6 +517,92 @@ export default function PopupPreview({
     pausedRef.current = !was;
     setPaused(!was);
   }, []);
+  // Rewind / forward 10s (mirrors svpStorySeek), kept inside the video.
+  const seekBy = (by) => {
+    const p = playerRef.current;
+    if (!p) return;
+    try {
+      const d = Number(p.duration) || 0;
+      let to = (Number(p.currentTime) || 0) + by;
+      if (to < 0) to = 0;
+      if (d > 0 && to > d - 0.25) to = Math.max(0, d - 0.25);
+      p.currentTime = to;
+    } catch (e) {
+      /* not ready */
+    }
+  };
+  // The progress bar as a scrubber (mirrors svpStoryScrubBind): tap or
+  // drag along it to seek.
+  const scrubFrac = (e, bar) => {
+    const r = bar?.querySelector(".svp-pp-seg")?.getBoundingClientRect();
+    if (!r?.width) return -1;
+    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  };
+  const scrubTip = (f) => {
+    const tip = tipRef.current;
+    const d = Number(playerRef.current?.duration) || 0;
+    if (!tip) return;
+    tip.textContent = d > 0 ? fmtTime(f * d) : "";
+    tip.style.left = `${f * 100}%`;
+  };
+  const scrubAt = (e, bar) => {
+    const p = playerRef.current;
+    const f = scrubFrac(e, bar);
+    if (!p || f < 0) return;
+    if (fillRef.current) fillRef.current.style.width = `${f * 100}%`;
+    if (knobRef.current) knobRef.current.style.left = `${f * 100}%`;
+    scrubTip(f);
+    const d = Number(p.duration) || 0;
+    if (d > 0) {
+      try {
+        p.currentTime = Math.min(f * d, Math.max(0, d - 0.25));
+      } catch (err) {
+        /* not ready */
+      }
+    }
+  };
+  const scrubProps = {
+    onPointerDown: (e) => {
+      if (e.button) return;
+      e.stopPropagation();
+      e.preventDefault();
+      scrubRef.current = true;
+      setScrubbing(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* not capturable */
+      }
+      scrubAt(e, e.currentTarget);
+    },
+    onPointerMove: (e) => {
+      if (scrubRef.current) return scrubAt(e, e.currentTarget);
+      // Mouse hover: the lighter fill and the time follow the cursor.
+      if (e.pointerType !== "mouse") return undefined;
+      const f = scrubFrac(e, e.currentTarget);
+      if (f < 0) return undefined;
+      if (ghostRef.current) ghostRef.current.style.width = `${f * 100}%`;
+      scrubTip(f);
+      return undefined;
+    },
+    onPointerUp: (e) => {
+      if (!scrubRef.current) return;
+      scrubAt(e, e.currentTarget);
+      scrubRef.current = false;
+      setScrubbing(false);
+    },
+    onPointerCancel: () => {
+      scrubRef.current = false;
+      setScrubbing(false);
+    },
+    onClick: (e) => e.stopPropagation(),
+    onKeyDown: (e) => {
+      const by = e.key === "ArrowRight" ? 5 : e.key === "ArrowLeft" ? -5 : 0;
+      if (!by) return;
+      e.preventDefault();
+      seekBy(by);
+    },
+  };
   const toggleMute = () => {
     const next = !(storyMuted || open?.auto);
     setStoryMuted(next);
@@ -517,7 +645,7 @@ export default function PopupPreview({
         go(along < 0 ? 1 : -1);
         return;
       }
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - h.t < 600) togglePause();
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - h.t < 600 && ctl.playPause) togglePause();
     },
     onPointerCancel: () => {
       hold.current.down = false;
@@ -568,6 +696,8 @@ export default function PopupPreview({
       else if (story && e.key === " " && !e.target?.closest?.("button,a,input,textarea")) {
         e.preventDefault();
         togglePause();
+      } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target?.closest?.(".svp-pp-sbar")) {
+        // The progress bar seeks with ←/→ itself (its own onKeyDown).
       } else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
       else if (story && vertical && e.key === "ArrowDown") {
@@ -1033,7 +1163,7 @@ export default function PopupPreview({
       <div
         className={
           story
-            ? `svp-pp-root svp-pp-in svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"}${reels ? " svp-pp-reels" : ""} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}`
+            ? `svp-pp-root svp-pp-in svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"}${reels ? " svp-pp-reels" : ""} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}${ctl.playPause ? "" : " svp-pp-snopause"}${scrubbing ? " svp-pp-sscrub" : ""}`
             : `svp-pp-root svp-pp-in svp-pp-${lightbox ? "lightbox" : popup.mode} svp-pp-anim-${st.animation}${corner ? ` svp-pp-corner svp-pp-pos-${st.position}` : ""}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}`
         }
         style={{ "--svp-pp-ov": hexToRgba(st.overlayColor, st.overlayOpacity / 100) }}
@@ -1061,19 +1191,58 @@ export default function PopupPreview({
                 <div className="svp-pp-stage" onWheel={onStoryWheel}>
                   {media}
                   {/* One progress bar: the current video's. */}
-                  <div className="svp-pp-sbar" aria-hidden="true">
+                  <div
+                    className="svp-pp-sbar"
+                    role="slider"
+                    tabIndex={0}
+                    aria-label={t("popup.preview.seek")}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={0}
+                    {...scrubProps}
+                  >
                     <span className="svp-pp-seg">
                       <i key={open.index} ref={fillRef} style={{ width: "0%" }} />
+                      <b ref={ghostRef} />
+                      <span key={`k${open.index}`} ref={knobRef} className="svp-pp-sknob" style={{ left: "0%" }} />
+                      <span ref={tipRef} className="svp-pp-stip" />
                     </span>
                   </div>
                   <button type="button" className="svp-pp-tap" tabIndex={-1} aria-hidden="true" {...surfaceProps} />
                   <span className="svp-pp-sstate" aria-hidden="true">
                     <svg viewBox="0 0 24 24">{StoryIcon.play}</svg>
                   </span>
+                  {/* Rewind / forward 10s (Viewer controls). */}
+                  <div className="svp-pp-sseek">
+                    <button
+                      type="button"
+                      className="svp-pp-sskip svp-pp-sback"
+                      hidden={!ctl.rewind}
+                      aria-label={t("popup.controls.rewind")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        seekBy(-10);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">{StoryIcon.back10}</svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="svp-pp-sskip svp-pp-sfwd"
+                      hidden={!ctl.forward}
+                      aria-label={t("popup.controls.forward")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        seekBy(10);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">{StoryIcon.fwd10}</svg>
+                    </button>
+                  </div>
                   <div className="svp-pp-shead">
                     {item.poster ? <img className="svp-pp-savatar" src={item.poster} alt="" /> : null}
                     <span className="svp-pp-stitle">{item.title || ""}</span>
-                    {storyCorner && <button
+                    {storyCorner && (ctl.fullscreen || inFullscreen) && <button
                       type="button"
                       className="svp-pp-sbtn svp-pp-sfs"
                       aria-label={t(inFullscreen ? "popup.preview.exitFullscreen" : "popup.preview.fullscreen")}
@@ -1085,6 +1254,7 @@ export default function PopupPreview({
                     <button
                       type="button"
                       className="svp-pp-sbtn svp-pp-ssound"
+                      hidden={!ctl.sound}
                       aria-label={t(storyMuted || open.auto ? "popup.preview.unmute" : "popup.preview.mute")}
                       onClick={toggleMute}
                     >

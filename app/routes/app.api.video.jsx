@@ -54,13 +54,15 @@ if (request.method === "OPTIONS") {
     // saved before input sanitising existed cannot run there.
     data = data.map(sanitizeVideoRecord);
 
-    // Hide video URLs if password-protected
+    // Hide video URLs if password-protected. The poster is kept on purpose:
+    // it is what the storefront paints behind the password form, so a locked
+    // video shows its thumbnail instead of a black box. The video itself (url)
+    // only comes from /api/video/:id once the password is accepted.
     data = data.map(item => {
       if (item?.data?.passwordProtected?.enabled) {
         return {
           ...item,
           url: null,
-          poster: null,
           data: {
             ...item.data,
             passwordProtected: {
