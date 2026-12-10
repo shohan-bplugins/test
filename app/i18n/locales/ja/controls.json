@@ -30,7 +30,7 @@
   "spacing.link": "値をリンク",
   "spacing.unlink": "値のリンクを解除",
   "search.label": "設定を検索",
-  "search.placeholder": "設定を検索… 例: 自動再生、色",
+  "search.placeholder": "検索",
   "search.resultCount": "{count} 件の一致するセクション",
   "search.noResults": "「{query}」に一致する設定はありません",
   "search.noResultsHint": "「自動再生」「ループ」「色」など別の語句をお試しください。",

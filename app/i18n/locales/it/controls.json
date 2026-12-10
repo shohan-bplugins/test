@@ -30,7 +30,7 @@
   "spacing.link": "Collega valori",
   "spacing.unlink": "Scollega valori",
   "search.label": "Cerca impostazioni",
-  "search.placeholder": "Cerca impostazioni… es. riproduzione automatica, colore",
+  "search.placeholder": "Cerca",
   "search.resultCount": "{count} sezioni corrispondenti",
   "search.noResults": "Nessuna impostazione corrisponde a “{query}”",
   "search.noResultsHint": "Prova un’altra parola, come “riproduzione automatica”, “loop” o “colore”.",

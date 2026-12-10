@@ -30,7 +30,7 @@
   "spacing.link": "Vincular valores",
   "spacing.unlink": "Desvincular valores",
   "search.label": "Buscar ajustes",
-  "search.placeholder": "Buscar ajustes… p. ej. reproducción automática, color",
+  "search.placeholder": "Buscar",
   "search.resultCount": "{count} secciones coincidentes",
   "search.noResults": "Ningún ajuste coincide con “{query}”",
   "search.noResultsHint": "Prueba con otra palabra, como “reproducción automática”, “bucle” o “color”.",

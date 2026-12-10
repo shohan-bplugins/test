@@ -30,7 +30,7 @@
   "spacing.link": "Werte verknüpfen",
   "spacing.unlink": "Verknüpfung aufheben",
   "search.label": "Einstellungen durchsuchen",
-  "search.placeholder": "Einstellungen durchsuchen… z. B. Autoplay, Farbe",
+  "search.placeholder": "Suchen",
   "search.resultCount": "{count} passende Bereiche",
   "search.noResults": "Keine Einstellungen passen zu „{query}“",
   "search.noResultsHint": "Versuche ein anderes Wort, z. B. „Autoplay“, „Schleife“ oder „Farbe“.",

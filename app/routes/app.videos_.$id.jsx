@@ -43,6 +43,7 @@ import {
   carouselTilesInView,
   carouselIsCentered,
   normalizePopup,
+  singlePlayerPopup,
   storiesPopup,
 } from "../utils/popupSettings";
 import PopupSettings from "../components/PopupSettings/PopupSettings";
@@ -113,6 +114,9 @@ import { authenticate } from "../shopify.server";
 import { normalizeExternalVideoUrl } from "../utils/externalVideoUrl";
 import SelectInput from "../components/SelectInput/SelectInput";
 import ColorController from "../components/ColorController/ColorController";
+import PasswordButtonSettings, {
+  PASSWORD_BUTTON_DEFAULTS,
+} from "../components/PasswordButtonSettings/PasswordButtonSettings";
 import prisma from "../db.server";
 import FileUploadModal from "../components/Mediaaa";
 import ImgUploadModal from "../components/MediaImg";
@@ -1197,7 +1201,11 @@ export const action = async ({ request }) => {
             // Stories now live in the grid's View mode; the popup panel no
             // longer offers them.
             const p = normalizePopup(parseSettings(formData.get("popup")));
-            return { ...p, trigger: { ...p.trigger, view: "grid" } };
+            const popup = { ...p, trigger: { ...p.trigger, view: "grid" } };
+            // A single player opens only as a centered lightbox.
+            return formData.get("playerType") === "multiple"
+              ? popup
+              : singlePlayerPopup(popup);
           })(),
           translations: (() => {
             try {
@@ -1492,7 +1500,13 @@ const Customize = () => {
       d.playerType === "multiple",
     );
   });
-  const [popup, setPopup] = useState(initialLayout.popup);
+  // A single player opens only as a centered lightbox, so one saved with a
+  // corner popup shows (and saves) as the lightbox.
+  const [popup, setPopup] = useState(() =>
+    loaderData?.video?.data?.playerType === "multiple"
+      ? initialLayout.popup
+      : singlePlayerPopup(initialLayout.popup),
+  );
 
   // Video banner (Pro, single players). Missing on older players, so it
   // starts switched off and they keep the look they had.
@@ -4947,6 +4961,46 @@ const Customize = () => {
                             })),
                         )}
                       />
+                      <Divider />
+                      {/* Off (and on every player saved before this option)
+                          the button keeps its brand-colour look; the
+                          storefront only restyles it when custom is true
+                          (svpPasswordButtonCss in svp-player.js). */}
+                      <ToggleControl
+                        label={t("password.buttonCustom")}
+                        details={t("password.buttonCustomHelp")}
+                        value={passwordProtect?.button?.custom === true}
+                        onChange={(newValue) =>
+                          setPasswordProtect((prev) => ({
+                            ...prev,
+                            button: {
+                              ...PASSWORD_BUTTON_DEFAULTS,
+                              ...(prev?.button || {}),
+                              custom: newValue,
+                            },
+                          }))
+                        }
+                      />
+                      {passwordProtect?.button?.custom === true && (
+                        <PasswordButtonSettings
+                          button={{
+                            ...PASSWORD_BUTTON_DEFAULTS,
+                            ...passwordProtect.button,
+                          }}
+                          buttonText={passwordProtect?.buttonText}
+                          t={t}
+                          onChange={(key, value) =>
+                            setPasswordProtect((prev) => ({
+                              ...prev,
+                              button: {
+                                ...PASSWORD_BUTTON_DEFAULTS,
+                                ...(prev?.button || {}),
+                                [key]: value,
+                              },
+                            }))
+                          }
+                        />
+                      )}
                     </>
                   )}
                 </Collapse>

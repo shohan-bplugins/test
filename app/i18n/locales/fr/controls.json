@@ -30,7 +30,7 @@
   "spacing.link": "Lier les valeurs",
   "spacing.unlink": "Délier les valeurs",
   "search.label": "Rechercher des paramètres",
-  "search.placeholder": "Rechercher des paramètres… ex. lecture auto, couleur",
+  "search.placeholder": "Rechercher",
   "search.resultCount": "{count} sections correspondantes",
   "search.noResults": "Aucun paramètre ne correspond à « {query} »",
   "search.noResultsHint": "Essayez un autre mot, comme « lecture auto », « boucle » ou « couleur ».",

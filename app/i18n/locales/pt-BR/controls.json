@@ -30,7 +30,7 @@
   "spacing.link": "Vincular valores",
   "spacing.unlink": "Desvincular valores",
   "search.label": "Pesquisar configurações",
-  "search.placeholder": "Pesquisar configurações… ex.: reprodução automática, cor",
+  "search.placeholder": "Pesquisar",
   "search.resultCount": "{count} seções correspondentes",
   "search.noResults": "Nenhuma configuração corresponde a “{query}”",
   "search.noResultsHint": "Tente outra palavra, como “reprodução automática”, “repetir” ou “cor”.",

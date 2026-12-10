@@ -30,7 +30,7 @@
   "spacing.link": "ربط القيم",
   "spacing.unlink": "إلغاء ربط القيم",
   "search.label": "البحث في الإعدادات",
-  "search.placeholder": "ابحث في الإعدادات… مثل التشغيل التلقائي، اللون",
+  "search.placeholder": "بحث",
   "search.resultCount": "{count} أقسام مطابقة",
   "search.noResults": "لا توجد إعدادات تطابق “{query}”",
   "search.noResultsHint": "جرّب كلمة أخرى، مثل “تشغيل تلقائي” أو “تكرار” أو “لون”.",

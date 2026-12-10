@@ -30,7 +30,7 @@
   "spacing.link": "Waarden koppelen",
   "spacing.unlink": "Waarden ontkoppelen",
   "search.label": "Instellingen zoeken",
-  "search.placeholder": "Instellingen zoeken… bijv. autoplay, kleur",
+  "search.placeholder": "Zoeken",
   "search.resultCount": "{count} overeenkomende secties",
   "search.noResults": "Geen instellingen gevonden voor ‘{query}’",
   "search.noResultsHint": "Probeer een ander woord, zoals ‘autoplay’, ‘herhalen’ of ‘kleur’.",

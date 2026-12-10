@@ -30,7 +30,7 @@
   "spacing.link": "Link values",
   "spacing.unlink": "Unlink values",
   "search.label": "Search settings",
-  "search.placeholder": "Search settings…  e.g. autoplay, color",
+  "search.placeholder": "Search",
   "search.resultCount": "{count} matching sections",
   "search.noResults": "No settings match “{query}”",
   "search.noResultsHint": "Try a different word, like “autoplay”, “loop” or “color”.",

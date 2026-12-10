@@ -1222,6 +1222,51 @@ function svpPasswordColors(rec, brand) {
   };
 }
 
+// The password button's own look (passwordProtected.button), set in
+// Customize → Password Protect → "Customize button style". Off, or missing
+// (every player saved before this option), returns "" so the button keeps
+// the brand-colour look above exactly as it was.
+function svpPasswordButtonCss(sel, pp) {
+  var b = pp && pp.button;
+  if (!b || typeof b !== "object" || b.custom !== true) return "";
+  var pick = function (v, list, d) {
+    return list.indexOf(v) > -1 ? v : d;
+  };
+  var hex = function (v, d) {
+    var s = typeof v === "string" ? v.trim() : "";
+    return /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s) ? s : d;
+  };
+  var style = pick(b.style, ["filled", "outline", "gradient"], "filled");
+  var size = pick(b.size, ["small", "medium", "large"], "medium");
+  var shape = pick(b.shape, ["square", "rounded", "pill"], "rounded");
+  var width = pick(b.width, ["full", "auto"], "full");
+  var bg = hex(b.bg, "#1a8d5a");
+  var to = hex(b.gradientTo, "#0f5c3a");
+  var fg = hex(b.color, "#ffffff");
+  var hbg = hex(b.hoverBg, bg);
+  var hfg = hex(b.hoverColor, fg);
+  var border = hex(b.borderColor, bg);
+  var pad = { small: "6px 12px", medium: "8px 16px", large: "11px 22px" }[size];
+  var font = { small: "12px", medium: "13px", large: "15px" }[size];
+  var radius = { square: "0", rounded: "8px", pill: "999px" }[shape];
+  var btn = sel + " .password-form button";
+  var base =
+    "padding:" + pad + ";font-size:" + font + ";border-radius:" + radius + ";color:" + fg + ";" +
+    (width === "auto" ? "width:auto;min-width:96px;align-self:center;" : "width:100%;");
+  var hover = "color:" + hfg + ";";
+  if (style === "outline") {
+    base += "background:transparent;border:1.5px solid " + border + ";box-shadow:none;";
+    hover += "background:" + hbg + ";border-color:" + hbg + ";box-shadow:none;";
+  } else if (style === "gradient") {
+    base += "background:linear-gradient(135deg," + bg + "," + to + ");border:none;";
+    hover += "background:linear-gradient(135deg," + hbg + "," + to + ");";
+  } else {
+    base += "background:" + bg + ";border:none;";
+    hover += "background:" + hbg + ";";
+  }
+  return btn + "{" + base + "}" + btn + ":hover{" + hover + "}";
+}
+
 function svpCleanSettings(value, key, depth) {
   depth = depth || 0;
   if (depth > 10) return null;
@@ -2513,17 +2558,53 @@ function svpWatchMedia(media, mount, videoId) {
     try {
       playsH264 = !!media.canPlayType('video/mp4; codecs="avc1.42E01E"');
     } catch (e) {}
-    var codecAdvice = playsH264
-      ? "H.264/MP4 plays in this browser, so the file is in a format it does " +
-        "not support \u2014 most often H.265/HEVC, which plays in Safari but " +
-        "not in Chrome or Firefox. Re-encode it as H.264 MP4, or add it to " +
-        "Shopify as a Video (Shopify transcodes those) instead of as a file " +
-        "under Content > Files."
-      : "No supported video format was found.";
-
-    function report(reachability) {
+    // Name the container we actually have rather than guessing HEVC: the
+    // server's Content-Type when the probe returns one (cloud URLs such as
+    // the Drive API carry no file extension), else the URL's extension.
+    function codecAdvice(contentType) {
+      if (!playsH264) return "No supported video format was found.";
+      var ct = String(contentType || "").split(";")[0].trim().toLowerCase();
+      var ext = "";
       try {
-        console.error(prefix + reachability + codecAdvice);
+        var m = /\.([a-z0-9]{2,5})$/i.exec(
+          new URL(src, location.href).pathname,
+        );
+        ext = m ? m[1].toLowerCase() : "";
+      } catch (e) {}
+      var fix =
+        " Re-encode it as H.264 MP4, or add it to Shopify as a Video " +
+        "(Shopify transcodes those) instead of as a file under Content > Files.";
+      if (ct === "video/webm" || ext === "webm") {
+        return (
+          "The file is WebM. H.264/MP4 plays in this browser, so the codec " +
+          "inside this WebM is not supported here \u2014 often VP9 with " +
+          "transparency or AV1, which Safari and older browsers cannot " +
+          "decode." + fix
+        );
+      }
+      if (ct === "video/quicktime" || ext === "mov") {
+        return (
+          "The file is a QuickTime .mov. H.264/MP4 plays in this browser, so " +
+          "the codec inside is not supported here \u2014 most often " +
+          "H.265/HEVC (an iPhone's default) or ProRes." + fix
+        );
+      }
+      if (ct && ct.indexOf("video/") !== 0 && ct !== "application/octet-stream") {
+        return (
+          "The server sent " + ct + ", not a video \u2014 the URL may point " +
+          "to a web page or an error page instead of the video file itself."
+        );
+      }
+      return (
+        "H.264/MP4 plays in this browser, so the file is in a format it does " +
+        "not support \u2014 most often H.265/HEVC, which plays in Safari but " +
+        "not in Chrome or Firefox." + fix
+      );
+    }
+
+    function report(reachability, contentType) {
+      try {
+        console.error(prefix + reachability + codecAdvice(contentType));
       } catch (e) {}
     }
     if (!src) {
@@ -2532,14 +2613,20 @@ function svpWatchMedia(media, mount, videoId) {
       try {
         fetch(src, { method: "HEAD" })
           .then(function (r) {
+            var ct = "";
+            try {
+              ct = r.headers.get("content-type") || "";
+            } catch (e) {}
             report(
               r.ok
-                ? "The file downloads fine (HTTP " +
+                ? "The URL responds (HTTP " +
                     r.status +
-                    "), so this is a format problem, not a broken link. "
+                    (ct ? ", " + ct : "") +
+                    "), so the link is not broken. "
                 : "The file itself returned HTTP " +
                     r.status +
                     " \u2014 fix the video URL first. ",
+              r.ok ? ct : "",
             );
           })
           .catch(function () {
@@ -4675,6 +4762,11 @@ function svpPopupConfig(data) {
   if (!r || typeof r !== "object") return null;
   var mode = svpPpPick(r.mode, SVP_PP.modes, "inline");
   if (mode === "inline") return null;
+  // A single player opens only as a lightbox in the center, never as a
+  // corner popup (mirrors singlePlayerPopup in app/utils/popupSettings.js).
+  var dd = data.data;
+  var single = !(data.isMultiplePlayer || dd.isMultiplePlayer || dd.playerType === "multiple");
+  if (single) mode = "lightbox";
   var t = r.trigger || {},
     a = r.autoOpen || {},
     s = r.style || {},
@@ -4719,7 +4811,7 @@ function svpPopupConfig(data) {
     },
     style: {
       size: svpPpPick(s.size, SVP_PP.sizes, "lg"),
-      position: svpPpPick(s.position, SVP_PP.positions, "center"),
+      position: single ? "center" : svpPpPick(s.position, SVP_PP.positions, "center"),
       overlayColor: svpPpColor(s.overlayColor, "#000000"),
       overlayOpacity: svpPpNum(s.overlayOpacity, 0, 100, 50),
       animation: svpPpPick(s.animation, SVP_PP.anims, "zoom"),
@@ -7731,6 +7823,287 @@ function svpFillWidth(node) {
   } catch (e) {}
 }
 
+// ── Shape-matched skeleton loader ────────────────────────────────────────
+// The loader used to be one 16:9 player for every block, so a grid, a
+// carousel, a popup button or a banner "jumped" when the real thing arrived.
+// The block's shape is only known once its settings are fetched, so it is
+// remembered per player id (localStorage, plus this page's settings cache)
+// and the NEXT load draws a skeleton of that shape straight away: the right
+// ratio and width per device, the grid's columns and tiles, a carousel row,
+// a button, a thumbnail, story bubbles or a banner. Unknown players (first
+// visit, storage blocked) keep the classic 16:9 skeleton.
+var SVP_SK_KEY = "svp-skel:";
+var SVP_SK_VER = 1;
+var SVP_SK_DEVS = ["d", "t", "m"];
+
+function svpSkCssLen(v) {
+  var s = String(v == null ? "" : v).trim();
+  return /^\d+(\.\d+)?(px|%|rem|em|vw)$/.test(s) ? s : "";
+}
+function svpSkRatio(s) {
+  var p = String(s || "").split("/");
+  var w = parseFloat(p[0]),
+    h = parseFloat(p[1]);
+  return w > 0 && h > 0 ? w + "/" + h : "16/9";
+}
+// The block width per device, as the renderer computes it.
+function svpSkWidth(data, dev) {
+  var st = (data && data.styles) || {};
+  var dd = st.dimension && st.dimension.devices;
+  var v = dd && dd[dev] && dd[dev].values ? dd[dev].values[1] + (dd[dev].unit || "") : st.width;
+  return svpSkCssLen(v) || "100%";
+}
+function svpSkPerDevice(fn) {
+  var out = {};
+  [
+    ["d", "desktop"],
+    ["t", "tablet"],
+    ["m", "mobile"],
+  ].forEach(function (p) {
+    out[p[0]] = fn(p[1]);
+  });
+  return out;
+}
+
+// A small, plain description of what this block will render. null = nothing
+// worth remembering (a player inside a popup dialog or a banner).
+function svpSkelShape(el, data, origUrl) {
+  if (!data || !el) return null;
+  if (el.hasAttribute("data-svp-inline") || el.hasAttribute("data-svp-banner-media")) return null;
+  var d = data.data || {};
+  var noPopup = el.hasAttribute("data-svp-no-popup");
+  var isMulti = !!(data.isMultiplePlayer || d.isMultiplePlayer || d.playerType === "multiple");
+  var ratios = svpSkPerDevice(function (dev) {
+    return svpSkRatio(svpRatio(data, dev));
+  });
+  var widths = svpSkPerDevice(function (dev) {
+    return svpSkWidth(data, dev);
+  });
+
+  if (!noPopup) {
+    var bn = svpBannerConfig(data);
+    if (bn) {
+      return {
+        k: "banner",
+        r: ratios,
+        h: bn.size === "height" ? { d: bn.height, m: bn.mobileHeight } : null,
+        br: bn.radius,
+      };
+    }
+  }
+
+  var cfg = !noPopup && svpPopupAllowed() ? svpPopupConfig(data) : null;
+  if (cfg) {
+    var t = cfg.trigger;
+    if (t.type === "selector") return { k: "none" };
+    if (t.type === "button") {
+      return {
+        k: "button",
+        a: t.align,
+        br: t.buttonRadius,
+        tl: (t.buttonText || svpT("watch_video")).length,
+      };
+    }
+    if (isMulti && t.view === "stories") {
+      var items = d.items || d.multiItems || data.multiItems || [];
+      var st = (d.gridSettings && d.gridSettings.stories) || {};
+      return {
+        k: "bubbles",
+        n: Math.max(1, Math.min(items.length || 4, 10)),
+        bs: t.bubbleSize,
+        a: t.align,
+        lb: t.bubbleLabels,
+        wrap: st.layout === "wrap",
+      };
+    }
+    if (!isMulti) {
+      var sh = svpPopupShape(cfg, origUrl || data.url, data.videoType, data);
+      return {
+        k: "thumb",
+        r: { d: sh[0] + "/" + sh[1] },
+        mw: t.thumbnailMaxWidth,
+        br: t.thumbnailRadius,
+        a: t.align,
+      };
+    }
+    // A grid player opening from its thumbnails keeps its real grid: below.
+  }
+
+  if (isMulti) {
+    var gs = d.gridSettings || data.gridSettings || {};
+    var list = d.items || d.multiItems || data.multiItems || [];
+    var mode = gs.viewMode === "carousel" || gs.viewMode === "slider" ? gs.viewMode : "grid";
+    var cols = gs.columns || {};
+    var c =
+      mode === "slider"
+        ? { d: 1, t: 1, m: 1 }
+        : {
+            d: svpPpNum(cols.desktop, 1, 8, 3),
+            t: svpPpNum(cols.tablet, 1, 8, 2),
+            m: svpPpNum(cols.mobile, 1, 6, 1),
+          };
+    return {
+      k: mode === "grid" ? "grid" : "row",
+      r: ratios,
+      w: widths,
+      c: c,
+      g: svpPpNum(gs.gap, 0, 120, 16),
+      n: Math.max(1, Math.min(list.length || c.d, 12)),
+    };
+  }
+
+  return { k: "single", r: ratios, w: widths };
+}
+
+// A hero background never shows the popup trigger, so it is remembered apart.
+function svpSkelKey(el, id) {
+  return id + (el && el.hasAttribute("data-svp-no-popup") ? ":np" : "");
+}
+window.__svpSkelMem = window.__svpSkelMem || {};
+function svpSkelRead(id) {
+  // Already worked out on this page (SPA navigation, the same player twice).
+  if (window.__svpSkelMem[id]) return window.__svpSkelMem[id];
+  try {
+    var raw = window.localStorage && localStorage.getItem(SVP_SK_KEY + id);
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    return o && o.v === SVP_SK_VER && o.s && o.s.k ? o.s : null;
+  } catch (e) {
+    return null;
+  }
+}
+function svpSkelRemember(el, data, origUrl, id) {
+  try {
+    var s = svpSkelShape(el, data, origUrl);
+    if (!s) return;
+    window.__svpSkelMem[id] = s;
+    var raw = JSON.stringify({ v: SVP_SK_VER, s: s });
+    var key = SVP_SK_KEY + id;
+    if (window.localStorage && localStorage.getItem(key) !== raw) {
+      localStorage.setItem(key, raw);
+    }
+  } catch (e) {}
+}
+
+function svpSkelInjectCss() {
+  if (document.getElementById("svp-sk-css")) return;
+  var css =
+    ".svp-sk{box-sizing:border-box;padding:0!important;margin:0 auto;max-width:100%;" +
+    "width:var(--skw-d,100%);--skr:var(--skr-d,16/9);--skc:var(--skc-d,1);--skh:var(--skh-d,auto)}" +
+    "@media(min-width:768px) and (max-width:1023px){.svp-sk{width:var(--skw-t,var(--skw-d,100%));" +
+    "--skr:var(--skr-t,var(--skr-d,16/9));--skc:var(--skc-t,var(--skc-d,1))}}" +
+    "@media(max-width:767px){.svp-sk{width:var(--skw-m,var(--skw-d,100%));" +
+    "--skr:var(--skr-m,var(--skr-d,16/9));--skc:var(--skc-m,var(--skc-d,1));--skh:var(--skh-m,var(--skh-d,auto))}}" +
+    ".svp-sk *{box-sizing:border-box}" +
+    ".svp-sk .vl-media{aspect-ratio:var(--skr)}" +
+    ".svp-sk-tile.vl-media{border-radius:10px}" +
+    ".svp-sk-tile .vl-play-btn{width:48px;height:48px}" +
+    ".svp-sk-grid{display:grid;grid-template-columns:repeat(var(--skc),minmax(0,1fr));gap:var(--skg,16px)}" +
+    ".svp-sk-row{display:flex;gap:var(--skg,16px);overflow:hidden}" +
+    ".svp-sk-row>.vl-media{flex:0 0 calc((100% - (var(--skc) - 1) * var(--skg,16px)) / var(--skc))}" +
+    ".svp-sk-line{display:flex;align-items:center;gap:12px}" +
+    ".svp-sk-a-left{justify-content:flex-start}.svp-sk-a-center{justify-content:center}.svp-sk-a-right{justify-content:flex-end}" +
+    ".svp-sk-btn{display:block!important;height:48px;max-width:100%;border-radius:var(--skbr,8px)}" +
+    ".svp-sk-thumb.vl-media{width:100%;max-width:var(--skmw,720px);border-radius:var(--skbr,12px)}" +
+    ".svp-sk-bubs{display:flex;gap:14px;overflow:hidden;padding:4px 0}" +
+    ".svp-sk-bubs.svp-sk-wrap{flex-wrap:wrap}" +
+    ".svp-sk-bub{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}" +
+    ".svp-sk-bub>.skel:first-child{display:block!important;width:var(--skbs,80px);height:var(--skbs,80px);border-radius:50%}" +
+    ".svp-sk-bub>.skel+.skel{display:block!important;width:calc(var(--skbs,80px) * .7);height:10px;border-radius:4px}" +
+    ".svp-sk-banner.vl-media{border-radius:var(--skbr,16px)}" +
+    ".svp-sk-banner.svp-sk-fixed{aspect-ratio:auto!important;height:var(--skh)}";
+  var tag = document.createElement("style");
+  tag.id = "svp-sk-css";
+  tag.textContent = css;
+  (document.head || document.documentElement).appendChild(tag);
+}
+
+var SVP_SK_PLAYER_INNER =
+  '<div class="vl-play"><div class="vl-play-btn skel" aria-hidden="true"></div></div>' +
+  '<div class="vl-controls" aria-hidden="true"><div class="vl-row">' +
+  '<div class="vl-left"><span class="ico skel"></span><div class="vl-progress skel"></div></div>' +
+  '<div class="vl-right"><div class="vl-time skel"></div><span class="ico skel"></span>' +
+  '<span class="ico skel"></span><span class="ico skel"></span></div></div></div>';
+
+// The loader's HTML: shaped when this player's shape is known, the classic
+// 16:9 player otherwise.
+function svpSkelHtml(id) {
+  var label = svpEsc(svpT("loading_video"));
+  var s = svpSkelRead(id);
+  var open = '<div class="video-loader" aria-busy="true" aria-label="' + label + '">';
+  if (!s) {
+    return (
+      '<div class="wrapper">' + open + '<div class="vl-media">' + SVP_SK_PLAYER_INNER + "</div></div></div>"
+    );
+  }
+  svpSkelInjectCss();
+  var vars = [];
+  var setDev = function (name, obj, check) {
+    if (!obj) return;
+    SVP_SK_DEVS.forEach(function (k) {
+      var v = obj[k] != null ? check(obj[k]) : "";
+      if (v !== "") vars.push("--" + name + "-" + k + ":" + v);
+    });
+  };
+  var num = function (min, max, unit) {
+    return function (v) {
+      var n = Number(v);
+      return isFinite(n) ? Math.min(max, Math.max(min, n)) + (unit || "") : "";
+    };
+  };
+  var ratio = function (v) {
+    return /^\d+(\.\d+)?\/\d+(\.\d+)?$/.test(String(v)) ? String(v) : "";
+  };
+  setDev("skr", s.r, ratio);
+  setDev("skw", s.w, svpSkCssLen);
+  setDev("skc", s.c, num(1, 8));
+  setDev("skh", s.h, num(100, 1200, "px"));
+  if (s.g != null) vars.push("--skg:" + num(0, 120, "px")(s.g));
+  if (s.br != null) vars.push("--skbr:" + num(0, 60, "px")(s.br));
+  if (s.mw != null) vars.push("--skmw:" + num(100, 1600, "px")(s.mw));
+  if (s.bs != null) vars.push("--skbs:" + num(40, 160, "px")(s.bs));
+  var align = "svp-sk-a-" + (["left", "right"].indexOf(s.a) > -1 ? s.a : "center");
+  var n = Math.max(1, Math.min(Number(s.n) || 1, 12));
+  var body = "";
+  var repeat = function (html, count) {
+    var out = "";
+    for (var i = 0; i < count; i++) out += html;
+    return out;
+  };
+  var tile = '<div class="vl-media svp-sk-tile"><div class="vl-play"><div class="vl-play-btn skel" aria-hidden="true"></div></div></div>';
+
+  switch (s.k) {
+    case "none":
+      return '<div class="wrapper svp-sk" style="display:none">' + open + "</div></div>";
+    case "button":
+      var bw = Math.min(360, Math.max(120, 64 + (Number(s.tl) || 11) * 9));
+      body = '<div class="svp-sk-line ' + align + '"><span class="skel svp-sk-btn" style="width:' + bw + 'px"></span></div>';
+      break;
+    case "thumb":
+      body = '<div class="svp-sk-line ' + align + '"><div class="vl-media svp-sk-thumb">' +
+        '<div class="vl-play"><div class="vl-play-btn skel" aria-hidden="true"></div></div></div></div>';
+      break;
+    case "bubbles":
+      var bub = '<div class="svp-sk-bub"><span class="skel"></span>' + (s.lb === false ? "" : '<span class="skel"></span>') + "</div>";
+      body = '<div class="svp-sk-bubs ' + align + (s.wrap ? " svp-sk-wrap" : "") + '">' + repeat(bub, Math.min(n, 10)) + "</div>";
+      break;
+    case "banner":
+      body = '<div class="vl-media svp-sk-banner' + (s.h ? " svp-sk-fixed" : "") + '"></div>';
+      break;
+    case "grid":
+      body = '<div class="svp-sk-grid">' + repeat(tile, n) + "</div>";
+      break;
+    case "row":
+      body = '<div class="svp-sk-row">' + repeat(tile, Math.min(n, 8)) + "</div>";
+      break;
+    default:
+      body = '<div class="vl-media">' + SVP_SK_PLAYER_INNER + "</div>";
+  }
+  return (
+    '<div class="wrapper svp-sk svp-sk--' + s.k + '" style="' + vars.join(";") + '">' + open + body + "</div></div>"
+  );
+}
+
 window.svpRefresh = function () {
   const svpFresh = Array.from(
     document.querySelectorAll(".video-plyr-by-bplugins"),
@@ -7757,35 +8130,8 @@ window.svpRefresh = function () {
     videoPlyrElement?.forEach((el) => {
       svpFillWidth(el.parentElement);
       const parent = el.parentElement?.parentElement;
-      el.innerHTML = `
-        <div class="wrapper">
-    <div class="video-loader" aria-busy="true" aria-label="${svpEsc(svpT("loading_video"))}">
-      <div class="vl-media">
-
-        <div class="vl-play">
-          <div class="vl-play-btn skel" aria-hidden="true"></div>
-        </div>
-
-        <div class="vl-controls" aria-hidden="true">
-          <div class="vl-row">
-            <div class="vl-left">
-              <span class="ico skel"></span>
-              <div class="vl-progress skel"></div>
-            </div>
-
-            <div class="vl-right">
-              <div class="vl-time skel"></div>
-              <span class="ico skel"></span>
-              <span class="ico skel"></span>
-              <span class="ico skel"></span>
-            </div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-      `;
+      // Shaped like this block last rendered, when that is known.
+      el.innerHTML = svpSkelHtml(svpSkelKey(el, svpSafeId(el.getAttribute("data-id"))));
       svpFillWidth(parent);
     });
 
@@ -7818,6 +8164,8 @@ window.svpRefresh = function () {
             // The URL as saved: the popup needs to see "/shorts/" before
             // normalising rewrites it.
             const svpOrigUrl = data?.url || "";
+            // Remember this block's shape so its next loader matches it.
+            svpSkelRemember(item, data, svpOrigUrl, svpSkelKey(item, id));
             if (data?.url) {
               data.url = svpNormalizeYouTubeUrl(svpNormalizeVimeoUrl(data.url));
             }
@@ -8321,7 +8669,7 @@ window.svpRefresh = function () {
                     // resolves to the page itself and rejects, tripping the decode
                     // reporter. No source at all is the honest representation.
                     itemsHtml += `<video id="player-${id}-${index}-${mIdx}" playsinline ${isFirstAutoPlay} data-poster="${mItem?.poster || ""}">
-                     ${vSource ? `<source src="${vSource}" type="video/mp4" />` : ``}
+                     ${vSource ? `<source src="${vSource}" />` : ``}
                   </video>`;
                   } else {
                     itemsHtml += `<div id="player-${id}-${index}-${mIdx}" data-plyr-provider="${pType}" data-plyr-embed-id="${emId}"></div>`;
@@ -9227,7 +9575,7 @@ window.svpRefresh = function () {
                     against the shop domain and fetched as /null (404), so the
                     locked placeholder looked like a broken video. */ ""
               }
-              ${data?.url ? `<source src="${data.url}" type="video/mp4" />` : ``}
+              ${data?.url ? `<source src="${data.url}" />` : ``}
               ${captionTrackHtml}
               </video>
              
@@ -9485,6 +9833,7 @@ window.svpRefresh = function () {
                     width: 32px; height: 32px; margin-bottom: 8px;
                   }
                 }
+                ${svpPasswordButtonCss(`#videoPasswordWrapper-${id}-${index}`, data?.data?.passwordProtected)}
               </style>
               <div class="password-card">
                 <div class="lock-icon">

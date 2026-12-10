@@ -30,7 +30,7 @@
   "spacing.link": "关联数值",
   "spacing.unlink": "取消关联数值",
   "search.label": "搜索设置",
-  "search.placeholder": "搜索设置… 例如：自动播放、颜色",
+  "search.placeholder": "搜索",
   "search.resultCount": "{count} 个匹配的分区",
   "search.noResults": "没有与“{query}”匹配的设置",
   "search.noResultsHint": "试试其他词，例如“自动播放”“循环”或“颜色”。",

@@ -30,7 +30,7 @@
   "spacing.link": "값 연결",
   "spacing.unlink": "값 연결 해제",
   "search.label": "설정 검색",
-  "search.placeholder": "설정 검색… 예: 자동 재생, 색상",
+  "search.placeholder": "검색",
   "search.resultCount": "일치하는 섹션 {count}개",
   "search.noResults": "“{query}”와 일치하는 설정이 없습니다",
   "search.noResultsHint": "“자동 재생”, “반복”, “색상” 등 다른 단어로 시도해 보세요.",

@@ -113,9 +113,9 @@
     /* Fallback for Firefox default track */
 }
 
-/* Firefox Progress (difficult to achieve dynamically without extra elements, so we use the background trick above) */
+/* Firefox Progress: the filled part up to the thumb (Firefox flips it in RTL itself) */
 .custom-range-slider::-moz-range-progress {
-    background-color: #ffffff;
+    background-color: var(--app-primary);
     height: 8px;
     border-radius: 4px;
 }

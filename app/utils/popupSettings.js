@@ -591,6 +591,21 @@ export function migrateLegacyStories(popup, gridSettings, isMultiple) {
   };
 }
 
+/**
+ * A single video player opens only as a lightbox: in the center, over a dark
+ * background, never as a floating corner popup. Players saved with a corner
+ * popup before that rule are moved to the lightbox. Inline stays inline.
+ * svp-player.js applies the same rule in svpPopupConfig.
+ */
+export function singlePlayerPopup(popup) {
+  if (!popup || popup.mode === "inline") return popup;
+  return {
+    ...popup,
+    mode: "lightbox",
+    style: { ...popup.style, position: "center" },
+  };
+}
+
 /** Deep-merge a preset (or any partial) over a full popup object. */
 export function applyPopupPreset(current, presetKey) {
   const preset = POPUP_PRESETS[presetKey];
