@@ -344,7 +344,7 @@ window.__svpVisitorId = (function () {
 // stores that don't have the app proxy yet.
 window.__svpTrackUrls = [
   "/apps/svp-player/play",
-  "https://shopify-video-app.bplugins.com/app/api/track",
+  "https://shohans-mac-mini.tail9fe507.ts.net/app/api/track",
 ];
 // The /apps/... path is a Shopify app proxy, which only exists on a
 // storefront domain. In the iframe embed the player runs on the app's own
@@ -2692,7 +2692,7 @@ var SVP_SHOP_POSITIONS = [
 ];
 var SVP_SHOP_AFTER = ["stay", "drawer", "cart", "checkout"];
 // Card styles. Mirrors SHOP_CARD_STYLES in app/utils/shoppable.js.
-var SVP_SHOP_CARD_STYLES = ["card", "pill", "detailed", "glass", "tile"];
+var SVP_SHOP_CARD_STYLES = ["card", "pill", "detailed", "glass", "tile", "bar"];
 var SVP_SHOP_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 var SVP_SHOP_HANDLE_BAD = /[\s\/\\?#%"'<>`{}|^]/;
 
@@ -3013,8 +3013,11 @@ function svpShopAttach(player, data, itemId, host) {
     var measure = function () {
       var w = container.clientWidth || 0;
       var h = container.clientHeight || 0;
-      var small = w > 0 && w < 520;
-      var max = small || (h > 0 && h < 340) ? 1 : 2;
+      // The banner's product column isn't a video: it is a fixed 328px
+      // column beside the text, so "small" (which hides the name and price)
+      // and the short-player one-card limit don't apply to it.
+      var small = !host && w > 0 && w < 520;
+      var max = !host && (small || (h > 0 && h < 340)) ? 1 : 2;
       if (small !== ctx.small || max !== ctx.maxCards) {
         ctx.small = small;
         ctx.maxCards = max;
@@ -3042,7 +3045,15 @@ function svpShopAttach(player, data, itemId, host) {
         if (!fs && open && open.ctx === ctx && open.side) svpShopClose(true);
         if (fs) update();
       }
-      var on = bare || !!(container.closest && container.closest(".svp-pp-dialog")) || fs;
+      // A popup / lightbox keeps the merchant's chosen card style (it used
+      // to be forced into the wide bar, so every style looked the same
+      // there). Only "Below", which has no room under the video inside the
+      // dialog, still turns into the bar.
+      var inDialog = !!(container.closest && container.closest(".svp-pp-dialog"));
+      ctx.inDialog = inDialog;
+      // The banner (a host element beside its text) keeps the chosen style
+      // too; the story viewer stays the bar.
+      var on = (bare && !host) || fs || (inDialog && ctx.cfg.position === "below");
       if (on !== ctx.full) {
         ctx.full = on;
         layer.classList.toggle("svp-shop-full", on);
@@ -3846,7 +3857,7 @@ function svpShopOpen(ctx, tagId, opener, opts) {
   // Over a full-screen video the panel floats beside it, without dimming it.
   root.className =
     "svp-shop-sheet" +
-    (sh.side ? " svp-shop-side" + (pp ? " svp-shop-dock" : "") : ctx.full ? " svp-shop-over" : "");
+    (sh.side ? " svp-shop-side" + (pp ? " svp-shop-dock" : "") : ctx.full || ctx.inDialog ? " svp-shop-over" : "");
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", sh.side ? "false" : "true");
   if (sh.side && !pp) ctx.container.classList.add("svp-shop-side-on");
@@ -4514,6 +4525,20 @@ function svpShopInjectCss() {
     ".svp-shop-st-tile:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-add{position:absolute;right:8px;bottom:8px;width:30px;height:30px;min-width:30px;padding:0}" +
     ".svp-shop-st-tile:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-add-t{display:none}" +
     ".svp-shop-sm.svp-shop-st-tile:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card{width:96px}" +
+    // Wide bar: the full-screen bar's look (image flush left, frosted
+    // white, name + price, no button) as a card style for any position.
+    ".svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card{width:100%;height:80px;padding:0;gap:0;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.25)}" +
+    ".svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-main{gap:0;height:100%;border-radius:0}" +
+    ".svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card img,.svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-noimg{width:80px;height:80px;border-radius:0;background:#fff;object-fit:contain}" +
+    ".svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-text{display:flex;padding:0 16px}" +
+    ".svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-title{font-size:14px;max-width:none}" +
+    ".svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-price{font-size:12.5px;color:#333;margin-top:4px}" +
+    ".svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-add{display:none}" +
+    ".svp-shop-sm.svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card{height:60px}" +
+    ".svp-shop-sm.svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card img,.svp-shop-sm.svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-noimg{width:60px;height:60px}" +
+    ".svp-shop-sm.svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-text{display:flex;padding:0 12px}" +
+    ".svp-shop-sm.svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-title{font-size:13px}" +
+    ".svp-shop-sm.svp-shop-st-bar:not(.svp-shop-full):not(.svp-shop-pos-bottom-full) .svp-shop-card-price{font-size:12px;margin-top:2px}" +
     ".svp-shop-below.svp-shop-st-tile .svp-shop-card{flex:0 0 140px}" +
     ".svp-shop-below.svp-shop-st-pill .svp-shop-card{flex:0 0 auto}" +
     // Below, standard card: a flat grey row — the image flush on the left,
@@ -4641,7 +4666,7 @@ function svpFetchSettings(ids) {
     });
   }
   return fetch(
-    `https://shopify-video-app.bplugins.com/app/api/video?ids=${JSON.stringify(ids)}`,
+    `https://shohans-mac-mini.tail9fe507.ts.net/app/api/video?ids=${JSON.stringify(ids)}`,
     {
       method: "GET",
       headers: {
@@ -4821,6 +4846,18 @@ function svpPopupConfig(data) {
       // Missing on players saved before the story viewer: the old look.
       viewer: svpPpPick(s.viewer, ["classic", "story", "reels"], "classic"),
       swipe: svpPpPick(s.swipe, ["horizontal", "vertical"], "horizontal"),
+      // The story / Shorts & Reels viewer's buttons (Customize → Popup →
+      // Viewer controls). Missing on players saved before the option: all on.
+      controls: (function () {
+        var vc = (s.controls && typeof s.controls === "object") ? s.controls : {};
+        return {
+          playPause: svpPpBool(vc.playPause, true),
+          sound: svpPpBool(vc.sound, true),
+          fullscreen: svpPpBool(vc.fullscreen, true),
+          rewind: svpPpBool(vc.rewind, true),
+          forward: svpPpBool(vc.forward, true),
+        };
+      })(),
     },
     cta: {
       enabled: svpPpBool(c.enabled, false) && !!svpSafeUrl(c.url || ""),
@@ -5101,7 +5138,25 @@ function svpPopupInjectCss() {
     ".svp-pp-story .plyr__controls,.svp-pp-story .plyr__control--overlaid{display:none!important}" +
     // The progress bar: a bold, rounded line across the top, in from the
     // sides like the header's buttons.
-    ".svp-pp-sbar{position:absolute;left:14px;right:14px;top:10px;z-index:7;display:flex;gap:4px;pointer-events:none}" +
+    ".svp-pp-sbar{position:absolute;left:14px;right:14px;top:10px;z-index:7;display:flex;gap:4px;pointer-events:auto;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}" +
+    // The bar is a scrubber: tap or drag to seek. The thin line gets an
+    // invisible 10px band above and below, so a finger can catch it.
+    ".svp-pp-sbar:before{content:'';position:absolute;left:0;right:0;top:-10px;bottom:-10px}" +
+    ".svp-pp-sbar:focus-visible{outline:2px solid #fff;outline-offset:6px;border-radius:4px}" +
+    ".svp-pp-seg{transition:height .15s ease}" +
+    ".svp-pp-sbar:hover .svp-pp-seg,.svp-pp-sscrub .svp-pp-seg{height:6px}" +
+    // YouTube-style scrubber: a knob at the playhead, a lighter fill up to
+    // the mouse, and the time under the cursor (hover and drag).
+    ".svp-pp-sbar .svp-pp-seg{position:relative;overflow:visible}" +
+    ".svp-pp-sbar .svp-pp-seg i{position:relative;z-index:1}" +
+    ".svp-pp-seg b{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:rgba(255,255,255,.45);opacity:0;transition:opacity .15s ease}" +
+    ".svp-pp-sknob{position:absolute;top:50%;left:0;z-index:2;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);transform:scale(0);transition:transform .15s ease;pointer-events:none}" +
+    ".svp-pp-stip{position:absolute;bottom:16px;left:0;z-index:3;padding:3px 7px;border-radius:6px;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;white-space:nowrap;transform:translateX(-50%);opacity:0;transition:opacity .15s ease;pointer-events:none}" +
+    // The story bar is at the top: its time goes underneath.
+    ".svp-pp-story:not(.svp-pp-reels) .svp-pp-stip{bottom:auto;top:16px}" +
+    ".svp-pp-sbar:hover .svp-pp-sknob,.svp-pp-sscrub .svp-pp-sknob{transform:scale(1)}" +
+    ".svp-pp-sbar:hover .svp-pp-seg b,.svp-pp-sbar:hover .svp-pp-stip,.svp-pp-sscrub .svp-pp-stip{opacity:1}" +
+    ".svp-pp-sscrub .svp-pp-seg b{opacity:0}" +
     ".svp-pp-seg{flex:1 1 0;height:4px;border-radius:4px;background:rgba(255,255,255,.4);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}" +
     ".svp-pp-seg i{display:block;width:0;height:100%;background:#fff;border-radius:4px}" +
     ".svp-pp-shead{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;gap:8px;padding:24px 10px 28px 16px;color:#fff;background:linear-gradient(rgba(0,0,0,.5),transparent);border-radius:20px 20px 0 0}" +
@@ -5119,6 +5174,25 @@ function svpPopupInjectCss() {
     ".svp-pp-sstate{position:absolute;left:50%;top:50%;z-index:6;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transform:scale(.8);transition:opacity .2s ease,transform .2s ease}" +
     ".svp-pp-sstate svg{width:30px;height:30px;fill:#fff;margin-left:4px}" +
     ".svp-pp-story.svp-pp-spaused .svp-pp-sstate{opacity:1;transform:none}" +
+    // Rewind / forward 10s: either side of the play / pause icon, over the
+    // tap surface (z-index 5) so a tap on them doesn't also pause.
+    ".svp-pp-sseek{position:absolute;left:0;right:0;top:50%;z-index:6;display:flex;justify-content:center;gap:96px;transform:translateY(-50%);pointer-events:none}" +
+    ".svp-pp-sskip{all:unset;box-sizing:border-box;pointer-events:auto;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .15s ease,transform .15s ease}" +
+    ".svp-pp-sskip:hover{background:rgba(0,0,0,.58)}.svp-pp-sskip:active{transform:scale(.92)}" +
+    ".svp-pp-sskip:focus-visible{outline:3px solid #fff;outline-offset:1px}" +
+    ".svp-pp-sskip[hidden]{display:none}" +
+    // Out of the way while the video plays: they fade in when it is paused,
+    // when the mouse is over the video, or when one has keyboard focus.
+    // Hidden ones take no taps, so a tap there still pauses as before.
+    ".svp-pp-sseek{opacity:0;transition:opacity .2s ease}" +
+    ".svp-pp-sseek .svp-pp-sskip{pointer-events:none}" +
+    ".svp-pp-story.svp-pp-spaused .svp-pp-sseek,.svp-pp-sseek:focus-within{opacity:1}" +
+    ".svp-pp-story.svp-pp-spaused .svp-pp-sseek .svp-pp-sskip,.svp-pp-sseek:focus-within .svp-pp-sskip{pointer-events:auto}" +
+    "@media(hover:hover){.svp-pp-stage:hover .svp-pp-sseek{opacity:1}.svp-pp-stage:hover .svp-pp-sseek .svp-pp-sskip{pointer-events:auto}}" +
+    ".svp-pp-sskip svg{width:28px;height:28px;fill:currentColor}" +
+    ".svp-pp-scorner .svp-pp-sseek{gap:72px}.svp-pp-scorner .svp-pp-sskip{width:36px;height:36px}.svp-pp-scorner .svp-pp-sskip svg{width:22px;height:22px}" +
+    // Play / pause switched off: no paused icon either.
+    ".svp-pp-snopause .svp-pp-sstate{display:none}" +
     // The swipe hint: a hand sweeping up (or left) over a soft shade.
     ".svp-pp-shint{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;color:#fff;background:radial-gradient(ellipse at center,rgba(0,0,0,.5),rgba(0,0,0,0) 65%);animation:svpPpHintIn .35s ease both;transition:opacity .3s ease}" +
     ".svp-pp-shint-out{opacity:0}" +
@@ -5236,6 +5310,11 @@ function svpPopupInjectCss() {
 }
 
 var SVP_PP_ICON = {
+  // Skip back / forward 10 seconds: a circular arrow around "10".
+  back10:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="6.6" font-weight="700" font-family="Arial,Helvetica,sans-serif">10</text></svg>',
+  fwd10:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="6.6" font-weight="700" font-family="Arial,Helvetica,sans-serif">10</text></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -6160,13 +6239,27 @@ function svpPopupOpen(ctx, index, opts) {
       ' tabindex="-1">' +
       '<div class="svp-pp-main"><div class="svp-pp-frame"><div class="svp-pp-stage"><div class="svp-pp-media"></div>' +
       // One progress bar: the current video's.
-      '<div class="svp-pp-sbar" aria-hidden="true"><span class="svp-pp-seg"><i></i></span></div>' +
+      '<div class="svp-pp-sbar" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="' +
+      svpEsc(svpT("plyr_seek")) +
+      '"><span class="svp-pp-seg"><i></i><b></b><span class="svp-pp-sknob"></span><span class="svp-pp-stip"></span></span></div>' +
       // Mouse / touch only: keyboard users have Space (pause / play) and
       // the arrow keys.
       '<button type="button" class="svp-pp-tap" tabindex="-1" aria-hidden="true"></button>' +
       '<span class="svp-pp-sstate" aria-hidden="true">' +
       SVP_PP_ICON.resume +
       "</span>" +
+      '<div class="svp-pp-sseek">' +
+      '<button type="button" class="svp-pp-sskip svp-pp-sback" aria-label="' +
+      svpEsc(svpT("plyr_rewind", { seektime: 10 })) +
+      '">' +
+      SVP_PP_ICON.back10 +
+      "</button>" +
+      '<button type="button" class="svp-pp-sskip svp-pp-sfwd" aria-label="' +
+      svpEsc(svpT("plyr_fast_forward", { seektime: 10 })) +
+      '">' +
+      SVP_PP_ICON.fwd10 +
+      "</button>" +
+      "</div>" +
       '<div class="svp-pp-shead"><img class="svp-pp-savatar" alt="" hidden><span class="svp-pp-stitle"></span>' +
       '<button type="button" class="svp-pp-sbtn svp-pp-sfs"></button>' +
       // Sound: mute / unmute.
@@ -6426,8 +6519,143 @@ function svpStoryHideHint(ctx) {
 }
 
 // ── Story viewer controls ──
+// Which of the viewer's buttons are on (popup style.controls).
+function svpStoryCtl(ctx) {
+  var c = ctx && ctx.cfg && ctx.cfg.style && ctx.cfg.style.controls;
+  return c || { playPause: true, sound: true, fullscreen: true, rewind: true, forward: true };
+}
+
+// Skip the current story by `by` seconds, kept inside the video.
+function svpStorySeek(ctx, by) {
+  var p = ctx.root && svpPopupPlayer(ctx.root);
+  if (!p) return;
+  try {
+    var d = Number(p.duration) || 0;
+    var t = (Number(p.currentTime) || 0) + by;
+    if (t < 0) t = 0;
+    if (d > 0 && t > d - 0.25) t = Math.max(0, d - 0.25);
+    p.currentTime = t;
+  } catch (e) {}
+}
+
+// m:ss (h:mm:ss past an hour), for the scrubber's time tooltip.
+function svpStoryFmt(sec) {
+  sec = Math.max(0, Math.floor(Number(sec) || 0));
+  var h = Math.floor(sec / 3600);
+  var m = Math.floor((sec % 3600) / 60);
+  var s2 = sec % 60;
+  var pad = function (n) {
+    return (n < 10 ? "0" : "") + n;
+  };
+  return h ? h + ":" + pad(m) + ":" + pad(s2) : m + ":" + pad(s2);
+}
+
+// The progress bar as a scrubber: tap or drag along it to seek; the arrow
+// keys skip 5s. It sits above the tap surface, so it never also pauses or
+// swipes. svpStoryProgress leaves the fill alone while a drag is on.
+function svpStoryScrubBind(ctx) {
+  var root = ctx.root;
+  var bar = root.querySelector(".svp-pp-sbar");
+  var seg = bar && bar.querySelector(".svp-pp-seg");
+  if (!bar || !seg) return;
+  var drag = null;
+  var lastSeek = 0;
+  var ghost = seg.querySelector("b");
+  var knob = seg.querySelector(".svp-pp-sknob");
+  var tip = seg.querySelector(".svp-pp-stip");
+  var frac = function (e) {
+    var r = seg.getBoundingClientRect();
+    if (!r.width) return -1;
+    var f = (e.clientX - r.left) / r.width;
+    return f < 0 ? 0 : f > 1 ? 1 : f;
+  };
+  // The time under the cursor, over the bar.
+  var showTip = function (f) {
+    var p = svpPopupPlayer(root);
+    var d = p ? Number(p.duration) || 0 : 0;
+    if (!tip) return;
+    tip.textContent = d > 0 ? svpStoryFmt(f * d) : "";
+    tip.style.left = f * 100 + "%";
+  };
+  var at = function (e, final) {
+    var p = svpPopupPlayer(root);
+    var f = frac(e);
+    if (!p || f < 0) return;
+    var fill = seg.querySelector("i");
+    if (fill) fill.style.width = f * 100 + "%";
+    if (knob) knob.style.left = f * 100 + "%";
+    showTip(f);
+    bar.setAttribute("aria-valuenow", String(Math.round(f * 100)));
+    var d = Number(p.duration) || 0;
+    // Embeds seek over the network: at most every 150ms while dragging.
+    var now = Date.now();
+    if (d > 0 && (final || now - lastSeek > 150)) {
+      lastSeek = now;
+      try {
+        p.currentTime = Math.min(f * d, Math.max(0, d - 0.25));
+      } catch (err) {}
+    }
+  };
+  bar.addEventListener("pointerdown", function (e) {
+    if (e.button && e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    svpStoryHideHint(ctx);
+    drag = { id: e.pointerId };
+    ctx.scrubbing = true;
+    root.classList.add("svp-pp-sscrub");
+    try {
+      bar.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    at(e, false);
+  });
+  bar.addEventListener("pointermove", function (e) {
+    if (drag && drag.id === e.pointerId) return at(e, false);
+    // Mouse hover: the lighter fill and the time follow the cursor.
+    if (e.pointerType !== "mouse") return;
+    var f = frac(e);
+    if (f < 0) return;
+    if (ghost) ghost.style.width = f * 100 + "%";
+    showTip(f);
+  });
+  var end = function (e) {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (e.type === "pointerup") at(e, true);
+    drag = null;
+    ctx.scrubbing = false;
+    root.classList.remove("svp-pp-sscrub");
+  };
+  bar.addEventListener("pointerup", end);
+  bar.addEventListener("pointercancel", end);
+  // Keep the click from reaching the dialog (backdrop close, pause).
+  bar.addEventListener("click", function (e) {
+    e.stopPropagation();
+  });
+  bar.addEventListener("keydown", function (e) {
+    var by = e.key === "ArrowRight" ? 5 : e.key === "ArrowLeft" ? -5 : 0;
+    if (!by) return;
+    e.preventDefault();
+    // The viewer's own arrow keys move between stories; not from here.
+    e.stopPropagation();
+    svpStorySeek(ctx, by);
+  });
+}
+
 function svpStoryBind(ctx) {
   var root = ctx.root;
+  [
+    [".svp-pp-sback", -10],
+    [".svp-pp-sfwd", 10],
+  ].forEach(function (b) {
+    var btn = root.querySelector(b[0]);
+    if (!btn) return;
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      svpStoryHideHint(ctx);
+      svpStorySeek(ctx, b[1]);
+    });
+  });
+  svpStoryScrubBind(ctx);
   root.querySelector(".svp-pp-sfs").addEventListener("click", function () {
     svpStorySetExpanded(ctx, !ctx.expanded);
   });
@@ -6473,7 +6701,7 @@ function svpStoryBind(ctx) {
       svpPopupGo(along < 0 ? 1 : -1);
       return;
     }
-    if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 600)
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 600 && svpStoryCtl(ctx).playPause)
       svpStorySetPaused(ctx, !ctx.paused);
   });
   surface.addEventListener("pointercancel", function () {
@@ -6547,7 +6775,15 @@ function svpStoryButtons(ctx) {
   var muted = svpStoryMuted(ctx);
   ctx.root.classList.toggle("svp-pp-spaused", !!ctx.paused);
   var inFs = !!ctx.expanded;
-  fsBtn.hidden = !ctx.storyCorner;
+  var ctl = svpStoryCtl(ctx);
+  ctx.root.classList.toggle("svp-pp-snopause", !ctl.playPause);
+  var back = ctx.root.querySelector(".svp-pp-sback");
+  var fwd = ctx.root.querySelector(".svp-pp-sfwd");
+  if (back) back.hidden = !ctl.rewind;
+  if (fwd) fwd.hidden = !ctl.forward;
+  sound.hidden = !ctl.sound;
+  // Leaving fullscreen stays possible even with the button switched off.
+  fsBtn.hidden = !ctx.storyCorner || (!ctl.fullscreen && !inFs);
   fsBtn.innerHTML = inFs ? SVP_PP_ICON.fsExit : SVP_PP_ICON.fs;
   fsBtn.setAttribute("aria-label", svpT(inFs ? "plyr_exit_fullscreen" : "plyr_enter_fullscreen"));
   sound.innerHTML = muted ? SVP_PP_ICON.muted : SVP_PP_ICON.sound;
@@ -6562,14 +6798,23 @@ function svpStoryProgress(ctx) {
   if (!root) return;
   var fill = root.querySelector(".svp-pp-seg i");
   if (fill) fill.style.width = "0%";
+  var knob0 = root.querySelector(".svp-pp-sknob");
+  if (knob0) knob0.style.left = "0%";
   var token = ctx.renderToken;
   var tick = function () {
     if (!ctx.root || token !== ctx.renderToken) return;
     var p = svpPopupPlayer(ctx.root);
-    if (p && fill) {
+    if (p && fill && !ctx.scrubbing) {
       var d = Number(p.duration) || 0;
       var c = Number(p.currentTime) || 0;
-      if (d > 0) fill.style.width = Math.min(100, (c / d) * 100) + "%";
+      if (d > 0) {
+        var pc = Math.min(100, (c / d) * 100);
+        fill.style.width = pc + "%";
+        var kn = fill.parentNode && fill.parentNode.querySelector(".svp-pp-sknob");
+        if (kn) kn.style.left = pc + "%";
+        var bar = fill.parentNode && fill.parentNode.parentNode;
+        if (bar && bar.setAttribute) bar.setAttribute("aria-valuenow", String(Math.round(pc)));
+      }
     }
     ctx.progRaf = requestAnimationFrame(tick);
   };
@@ -7190,6 +7435,14 @@ if (!window.__svpPopupKeysBound) {
         svpStorySetPaused(ctx, !ctx.paused);
         return;
       }
+      // The story progress bar (a slider) seeks with ←/→ itself.
+      if (
+        (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+        e.target &&
+        e.target.closest &&
+        e.target.closest(".svp-pp-sbar")
+      )
+        return;
       var inMedia =
         e.target &&
         e.target.closest &&
@@ -7404,10 +7657,19 @@ function svpBannerInjectCss() {
     ".svp-bn .svp-bn-btn:focus-visible,.svp-bn-sound:focus-visible{outline:3px solid #fff;outline-offset:2px}" +
     // The product cards, in the text column instead of over the video.
     ".svp-bn-shop{position:relative;width:min(328px,100%);margin-top:8px}" +
+    // Sized by svpBannerMount (svpBannerShopSlot): it opens smoothly and then
+    // holds its height, so cards coming and going never move the text.
+    ".svp-bn-shop.svp-bn-shop-fit{transition:height .35s ease,margin-top .35s ease}" +
     ".svp-bn-shop:empty{display:none}" +
     ".svp-bn-shop .svp-shop{position:relative;inset:auto;z-index:auto}" +
     ".svp-bn-shop .svp-shop-cards{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:100%;flex-direction:column;overflow:visible;scroll-snap-type:none}" +
     ".svp-bn-shop .svp-shop-full .svp-shop-card{flex:none;width:100%}" +
+    // Card styles in the banner column: stacked from the left whatever
+    // corner the merchant picked (corners mean nothing beside the text),
+    // and the plain card fills the column like the bar it replaced.
+    ".svp-bn-shop .svp-shop:not(.svp-shop-full) .svp-shop-cards{align-items:flex-start;top:auto!important;bottom:auto!important;left:auto!important;right:auto!important}" +
+    ".svp-bn-shop .svp-shop-st-card:not(.svp-shop-full) .svp-shop-card,.svp-bn-shop .svp-shop-st-bar:not(.svp-shop-full) .svp-shop-card{width:100%}" +
+    ".svp-bn-shop .svp-shop-st-card:not(.svp-shop-full) .svp-shop-card-title{max-width:none}" +
     ".svp-bn-shop .svp-shop-bag{display:none!important}" +
     ".svp-bn-shop .svp-shop-card-text{text-align:left}" +
     // The banner's own controls: a row of round buttons in a corner.
@@ -7593,10 +7855,10 @@ function svpBannerMount(el, data) {
     fsBtn.addEventListener("click", function () {
       if (!player || !player.fullscreen) return;
       try {
-        // Full screen is for watching: with sound, from where it is.
+        // Full screen keeps the sound as the shopper had it (muted unless
+        // they turned it on): it no longer switches the sound on by itself.
+        // The player's own volume control is there to unmute.
         held = false;
-        player.muted = false;
-        if (!player.volume) player.volume = 1;
         player.fullscreen.enter();
         var r = player.play();
         if (r && r.catch) r.catch(function () {});
@@ -7686,11 +7948,66 @@ function svpBannerMount(el, data) {
         copy.layout = "card";
         shopData.data.shoppable = copy;
       }
-      svpShopAttach(player, shopData, "", root.querySelector(".svp-bn-shop"));
+      var slot = root.querySelector(".svp-bn-shop");
+      svpBannerShopSlot(root, slot);
+      svpShopAttach(player, shopData, "", slot);
     }
   };
   setTimeout(find, 0);
   return true;
+}
+
+// The banner's product slot sits in the text column, which is centred (or,
+// on a phone, pinned to the bottom). Cards appear when their products load
+// and come and go with their timing, and each change of the column's height
+// moved the whole text block: the banner "jumped". Here the slot's height is
+// set in px and animated instead: it opens smoothly to fit the cards, then
+// never shrinks while the banner is up, so later cards only fade in and out
+// in space already there. A change of the banner's width (rotation, resize)
+// lets it measure again from scratch.
+function svpBannerShopSlot(root, slot) {
+  if (!slot || slot.__svpFit) return;
+  slot.__svpFit = true;
+  slot.classList.add("svp-bn-shop-fit");
+  // Closed: no height, and the column's 10px gap taken back, so nothing
+  // shifts until there is a card to show.
+  slot.style.height = "0px";
+  slot.style.marginTop = "-10px";
+  var tallest = 0;
+  var width = root.clientWidth;
+  var fit = function () {
+    if (!root.isConnected) return;
+    var cards = slot.querySelector(".svp-shop-cards");
+    if (!cards) return;
+    if (root.clientWidth !== width) {
+      width = root.clientWidth;
+      tallest = 0;
+    }
+    var h = Math.ceil(cards.scrollHeight);
+    if (h > tallest) {
+      tallest = h;
+      slot.style.height = h + "px";
+      slot.style.marginTop = "";
+    } else if (!tallest) {
+      slot.style.height = "0px";
+      slot.style.marginTop = "-10px";
+    }
+  };
+  if (typeof ResizeObserver === "function") {
+    var ro = new ResizeObserver(fit);
+    ro.observe(root);
+    // The cards box exists once svpShopAttach has run (right after this).
+    setTimeout(function () {
+      var cards = slot.querySelector(".svp-shop-cards");
+      if (cards) ro.observe(cards);
+      fit();
+    }, 0);
+  } else {
+    // No ResizeObserver: leave the slot to size itself as before.
+    slot.classList.remove("svp-bn-shop-fit");
+    slot.style.height = "";
+    slot.style.marginTop = "";
+  }
 }
 
 // The banner's own video: the player record reshaped to fill the banner as a
@@ -9763,9 +10080,32 @@ window.svpRefresh = function () {
               }, 8000);
 
               const svpPw = svpPasswordColors(data, style?.brandColor);
-              const passwordOverlayHtml = `<div id="videoPasswordWrapper-${id}-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; animation: vpFadeIn 0.4s ease-out forwards;">
+              // A locked video still gets its poster (only the url is
+              // withheld). It is painted on the lock overlay ITSELF, under a
+              // light dim, rather than left to Plyr: Plyr only shows its poster
+              // layer on .plyr--stopped.plyr__poster-enabled, which a sourceless
+              // placeholder does not reliably reach — and the overlay's blur
+              // hid it anyway. With no poster the original blurred scrim stays.
+              // The url goes into CSS url("…"), so quotes, parens, backslashes
+              // and whitespace are percent-encoded to keep it from breaking out.
+              const svpPwPoster = data?.poster
+                ? String(data.poster).replace(
+                    /["'()\\\s]/g,
+                    (c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"),
+                  )
+                : "";
+              const svpPwScrim = svpPwPoster
+                ? `background: linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), url(&quot;${svpPwPoster}&quot;) center / cover no-repeat, #000;`
+                : "background: rgba(0,0,0,0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);";
+              const passwordOverlayHtml = `<div id="videoPasswordWrapper-${id}-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0; ${svpPwScrim} z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; overflow: hidden; container-type: size; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; animation: vpFadeIn 0.4s ease-out forwards;">
               <style>
                 #starVideoPlayer-${id}-${index} .plyr__control--overlaid {
+                  display: none !important;
+                }
+                /* Locked: there is nothing to play yet, and the controls bar
+                   sat on top of the card's button in short players (lightbox
+                   on a phone). Goes away with this overlay on unlock. */
+                #starVideoPlayer-${id}-${index} .plyr__controls {
                   display: none !important;
                 }
                 
@@ -9809,6 +10149,9 @@ window.svpRefresh = function () {
                 #videoPasswordWrapper-${id}-${index} input {
                   width: 100%; padding: 8px 12px; font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; outline: none; background: #f9fafb; color: #111827; transition: all 0.3s ease; box-sizing: border-box;
                 }
+                #videoPasswordWrapper-${id}-${index} input::placeholder {
+                  color: #6b7280 !important; opacity: 1 !important; -webkit-text-fill-color: #6b7280 !important;
+                }
                 #videoPasswordWrapper-${id}-${index} input:focus {
                   border-color: ${svpPw.accent}; background: #ffffff; box-shadow: 0 0 0 2.5px ${svpPw.ring};
                 }
@@ -9832,6 +10175,25 @@ window.svpRefresh = function () {
                   #videoPasswordWrapper-${id}-${index} .lock-icon {
                     width: 32px; height: 32px; margin-bottom: 8px;
                   }
+                }
+                /* The overlay is a size container, so the card fits the
+                   PLAYER's height rather than the screen's: a 16:9 player in
+                   a phone lightbox is ~230px tall and the full card overflowed
+                   it top and bottom. Short players drop the icon, very short
+                   ones the subtitle too; the card never outgrows the player. */
+                #videoPasswordWrapper-${id}-${index} .password-card {
+                  max-height: 100%; overflow: auto; box-sizing: border-box;
+                }
+                @container (max-height: 320px) {
+                  #videoPasswordWrapper-${id}-${index} .lock-icon { display: none; }
+                  #videoPasswordWrapper-${id}-${index} .password-card { padding: 12px 14px; }
+                  #videoPasswordWrapper-${id}-${index} .password-card h2 { font-size: 15px; }
+                  #videoPasswordWrapper-${id}-${index} .password-card p.subtitle { margin-bottom: 8px; }
+                }
+                @container (max-height: 210px) {
+                  #videoPasswordWrapper-${id}-${index} .password-card p.subtitle { display: none; }
+                  #videoPasswordWrapper-${id}-${index} .password-card { padding: 10px 12px; }
+                  #videoPasswordWrapper-${id}-${index} .password-card h2 { margin-bottom: 8px; }
                 }
                 ${svpPasswordButtonCss(`#videoPasswordWrapper-${id}-${index}`, data?.data?.passwordProtected)}
               </style>
@@ -10018,7 +10380,7 @@ window.svpRefresh = function () {
                     // without CORS headers, and then every password reads as wrong.
                     // A bare GET is a simple request: no preflight, nothing to break.
                     fetch(
-                      `https://shopify-video-app.bplugins.com/app/api/video/${id}?password=${encodeURIComponent(enteredPassword)}`,
+                      `https://shohans-mac-mini.tail9fe507.ts.net/app/api/video/${id}?password=${encodeURIComponent(enteredPassword)}`,
                       {
                         method: "GET",
                       },
