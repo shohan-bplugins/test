@@ -1,0 +1,639 @@
+/* Popup & Lightbox panel (PopupSettings.jsx) and its storefront preview
+   (PopupPreview.jsx). Admin only; the storefront has its own copy of the
+   modal styles in svp-player.js. */
+
+.pp-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pp-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--p-color-border, #e3e3e3);
+  border-radius: 10px;
+  background: var(--p-color-bg-surface, #fff);
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+
+.pp-mode:hover {
+  background: var(--p-color-bg-surface-hover, #f7f7f7);
+}
+
+.pp-mode:focus-visible,
+.pp-preset:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: 1px;
+}
+
+.pp-mode.is-active {
+  border-color: var(--p-color-border-emphasis, #303030);
+  box-shadow: inset 0 0 0 1px var(--p-color-border-emphasis, #303030);
+}
+
+.pp-mode svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.pp-mode-name {
+  font-weight: 650;
+  font-size: 13px;
+}
+
+.pp-mode-help {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--p-color-text-secondary, #616161);
+}
+
+.pp-page {
+  fill: #f1f1f1;
+  stroke: #d4d4d4;
+}
+
+.pp-dim {
+  fill: #303030;
+}
+
+.pp-line {
+  fill: #c9c9c9;
+}
+
+.pp-video {
+  fill: #4a4a4a;
+}
+
+.pp-shadow {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+}
+
+.pp-play {
+  fill: #fff;
+}
+
+.pp-mode.is-active .pp-video {
+  fill: var(--p-color-bg-fill-brand, #303030);
+}
+
+.pp-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pp-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--p-color-border, #e3e3e3);
+  border-radius: 8px;
+  background: var(--p-color-bg-surface, #fff);
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+
+.pp-preset:hover {
+  background: var(--p-color-bg-surface-hover, #f7f7f7);
+}
+
+.pp-preset.is-active {
+  border-color: var(--p-color-border-emphasis, #303030);
+  background: var(--p-color-bg-surface-selected, #f1f1f1);
+}
+
+.pp-preset-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.pp-preset-help {
+  font-size: 12px;
+  color: var(--p-color-text-secondary, #616161);
+}
+
+.pp-snippet {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--p-color-bg-surface-secondary, #f7f7f7);
+}
+
+.pp-snippet-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.pp-snippet-row code {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  background: var(--p-color-bg-surface, #fff);
+  border: 1px solid var(--p-color-border, #e3e3e3);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+/* ---------- "On your store" preview (PopupPreview.jsx) ----------
+   Drawn inside the customizer's device frame. The stage is a size
+   container, so the dialog is sized and positioned against the device
+   screen (not the merchant's monitor), and phone rules apply in the phone
+   frame. */
+.content.ppv-on> :not(.ppv-stage) {
+  display: none !important;
+}
+
+.ppv-stage {
+  container: ppv / size;
+  position: relative;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  overflow: hidden;
+  background: #fff;
+  color: #303030;
+  font-size: 14px;
+  text-align: start;
+}
+
+.ppv-page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ppv-page.is-locked {
+  overflow: hidden;
+}
+
+.ppv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid #ececec;
+}
+
+.ppv-logo {
+  width: 88px;
+  height: 14px;
+  border-radius: 7px;
+  background: #d9d9d9;
+}
+
+.ppv-nav {
+  display: flex;
+  gap: 10px;
+}
+
+.ppv-nav i {
+  width: 36px;
+  height: 8px;
+  border-radius: 4px;
+  background: #e6e6e6;
+}
+
+.ppv-hero {
+  padding: 28px 20px 8px;
+  background: #f7f7f7;
+}
+
+.ppv-lines {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 18px;
+}
+
+.ppv-lines span {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: #e6e6e6;
+}
+
+.ppv-hero .ppv-lines span:first-child {
+  height: 18px;
+  background: #d9d9d9;
+}
+
+.ppv-theme-btn-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+}
+
+.ppv-theme-btn {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  border: 2px solid #303030;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ppv-theme-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ppv-theme-btn-wrap code {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #fff3c4;
+  color: #5c4500;
+}
+
+.ppv-block {
+  position: relative;
+  margin: 24px 16px;
+  padding: 22px 16px 14px;
+  border: 2px dashed #b5b5b5;
+  border-radius: 12px;
+}
+
+.ppv-block-label {
+  position: absolute;
+  top: -11px;
+  left: 12px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #303030;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.ppv-try {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: #616161;
+}
+
+.ppv-empty {
+  padding: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: #616161;
+}
+
+.ppv-body {
+  padding: 8px 20px 24px;
+}
+
+.ppv-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 6px 0 22px;
+}
+
+.ppv-cards span {
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+  background: #efefef;
+}
+
+.ppv-footer {
+  height: 90px;
+  background: #f2f2f2;
+}
+
+.ppv-chip {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 12px;
+  border-radius: 18px;
+  background: rgba(32, 32, 32, 0.92);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.3;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.ppv-chip button {
+  flex: none;
+  border: 0;
+  border-radius: 12px;
+  padding: 4px 10px;
+  background: #fff;
+  color: #202020;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The storefront CSS sizes the dialog against the browser window; here the
+   "window" is the device screen. */
+.ppv-stage .svp-pp-root {
+  position: absolute;
+  z-index: 50;
+}
+
+/* A grid player with a thumbnail trigger: the customizer shows the real
+   grid and only the dialog is drawn, over it (PopupPreview dialogOnly). The
+   layer lets clicks through to the grid until the dialog is open. */
+.ppv-stage.ppv-dialog-only {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: none;
+  z-index: 60;
+  background: transparent;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.ppv-stage.ppv-dialog-only.is-open {
+  visibility: visible;
+}
+
+.ppv-dialog-only .svp-pp-root:not(.svp-pp-corner):not(.svp-pp-scorner),
+.ppv-dialog-only .svp-pp-dialog {
+  pointer-events: auto;
+}
+
+/* Story corner card: inside the device screen, not the merchant's window. */
+.ppv-stage .svp-pp-scorner .svp-pp-dialog {
+  position: absolute;
+  width: min(var(--svp-pp-cw, 340px), calc((100cqh - 100px) * .5625));
+}
+
+.ppv-stage .svp-pp-scorner.svp-pp-sexp .svp-pp-dialog {
+  width: min(calc(100cqw - 32px), calc((100cqh - 40px) * .5625));
+}
+
+.ppv-stage .svp-pp-root:not(.svp-pp-lightbox) .svp-pp-dialog {
+  width: min(var(--svp-pp-w),
+      calc(100cqw - 32px),
+      calc((100cqh - var(--svp-pp-chrome, 150px)) * var(--svp-pp-arn, 1.7778))) !important;
+  z-index: 999999999;
+}
+
+.ppv-stage .svp-pp-lightbox .svp-pp-frame {
+  width: min(var(--svp-pp-w),
+      calc(100cqw - var(--svp-pp-side, 32px)),
+      calc((100cqh - var(--svp-pp-chrome, 150px)) * var(--svp-pp-arn, 1.7778))) !important;
+}
+
+/* Story viewer: room for the arrows beside the 9:16 card (they sit just
+   outside it), whatever the device rules below say about the lightbox. */
+.ppv-stage .svp-pp-lightbox.svp-pp-story {
+  --svp-pp-side: 200px !important;
+}
+
+.ppv-stage .svp-pp-story .svp-pp-prev {
+  left: -76px !important;
+}
+
+.ppv-stage .svp-pp-story .svp-pp-next {
+  right: -76px !important;
+}
+
+/* Top to bottom (Shorts & Reels): both arrows stacked on the right, as on
+   the storefront (.svp-pp-sdir-v) — the two rules above outrank its own. */
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-prev,
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-next {
+  left: auto !important;
+  right: -76px !important;
+}
+
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-prev {
+  top: calc(50% - 34px) !important;
+}
+
+.ppv-stage .svp-pp-story.svp-pp-sdir-v:not(.svp-pp-scorner) .svp-pp-next {
+  top: calc(50% + 34px) !important;
+}
+
+.ppv-stage .svp-pp-grid {
+  max-width: var(--svp-pp-gd, none) !important;
+  grid-template-columns: repeat(var(--svp-pp-cd, 3), minmax(0, 1fr)) !important;
+}
+
+/* The storefront's viewport media queries, against the device screen. */
+@container ppv (min-width: 900px) {
+  .svp-pp-lightbox.svp-pp-multi {
+    --svp-pp-side: 160px;
+  }
+
+  .svp-pp-lightbox .svp-pp-prev {
+    left: 20px !important;
+  }
+
+  .svp-pp-lightbox .svp-pp-next {
+    right: 20px !important;
+  }
+}
+
+@container ppv (max-width: 899px) {
+  .svp-pp-lightbox.svp-pp-multi {
+    --svp-pp-side: 32px !important;
+  }
+
+  .svp-pp-lightbox .svp-pp-prev {
+    left: 12px !important;
+  }
+
+  .svp-pp-lightbox .svp-pp-next {
+    right: 12px !important;
+  }
+}
+
+@container ppv (max-width: 600px) {
+  .svp-pp-corner {
+    padding: 12px !important;
+  }
+
+  .svp-pp-top {
+    height: 56px !important;
+    padding: 0 10px 0 16px !important;
+  }
+
+  .svp-pp-lightbox {
+    --svp-pp-side: 16px !important;
+  }
+
+  .svp-pp-main {
+    padding: 0 8px !important;
+  }
+
+  .svp-pp-lightbox .svp-pp-nav {
+    display: none !important;
+  }
+
+  .svp-pp-strip {
+    gap: 8px !important;
+    padding: 10px 12px 12px !important;
+  }
+
+  .svp-pp-sthumb {
+    width: 72px !important;
+    height: 44px !important;
+  }
+
+  .ppv-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ppv-nav {
+    display: none;
+  }
+
+  /* Phone: the story card spans the screen on black, as on the storefront. */
+  .ppv-stage .svp-pp-lightbox.svp-pp-story {
+    --svp-pp-side: 0px !important;
+  }
+
+  .ppv-stage .svp-pp-scorner .svp-pp-dialog {
+    width: min(var(--svp-pp-cw, 340px), 62cqw, calc((100cqh - 90px) * .5625));
+  }
+
+  .ppv-stage .svp-pp-scorner.svp-pp-sexp .svp-pp-dialog {
+    width: min(calc(100cqw - 24px), calc((100cqh - 24px) * .5625));
+  }
+
+  .ppv-stage .svp-pp-scorner.svp-pp-sexp .svp-pp-nav {
+    display: none;
+  }
+
+  .ppv-stage .svp-pp-spos-bottom-right .svp-pp-dialog,
+  .ppv-stage .svp-pp-spos-top-right .svp-pp-dialog {
+    right: 12px;
+  }
+
+  .ppv-stage .svp-pp-spos-bottom-left .svp-pp-dialog,
+  .ppv-stage .svp-pp-spos-top-left .svp-pp-dialog {
+    left: 12px;
+  }
+
+  .ppv-stage .svp-pp-spos-bottom-right .svp-pp-dialog,
+  .ppv-stage .svp-pp-spos-bottom-left .svp-pp-dialog {
+    bottom: 12px;
+  }
+
+  .ppv-stage .svp-pp-spos-top-right .svp-pp-dialog,
+  .ppv-stage .svp-pp-spos-top-left .svp-pp-dialog {
+    top: 12px;
+  }
+
+  .ppv-stage .svp-pp-story .svp-pp-backdrop {
+    background: #000 !important;
+  }
+
+  .ppv-stage .svp-pp-story .svp-pp-main {
+    padding: 0 !important;
+  }
+
+  .ppv-stage .svp-pp-story .svp-pp-media,
+  .ppv-stage .svp-pp-story .svp-pp-shead {
+    border-radius: 0 !important;
+  }
+
+  .ppv-stage .svp-pp-story .svp-pp-cta {
+    margin: 10px auto !important;
+  }
+}
+
+/* YouTube / Vimeo in the preview dialog: Plyr with the providers' own UI
+   hidden, as on the storefront (same rules as SVP_HIDE_EMBED_UI_CSS). */
+.ppv-plyr {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+.ppv-plyr .plyr {
+  width: 100%;
+  height: 100%;
+}
+
+.ppv-plyr .plyr__video-wrapper {
+  height: 100%;
+  padding-bottom: 0 !important;
+  aspect-ratio: auto !important;
+}
+
+.ppv-plyr.svp-hide-embed-ui .plyr__video-embed {
+  overflow: hidden;
+  position: relative;
+}
+
+.ppv-plyr.svp-hide-embed-ui .plyr__video-embed iframe {
+  top: -50% !important;
+  height: 200% !important;
+  pointer-events: none !important;
+}
+
+.ppv-plyr .plyr.svp-embed-ended .plyr__poster {
+  opacity: 1 !important;
+  pointer-events: none;
+}
+
+/* Numbered step headings in the single-player panel (SinglePopupSettings.jsx). */
+.pp-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--p-color-bg-fill-brand, #303030);
+  color: var(--p-color-text-brand-on-bg-fill, #fff);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.pp-modes--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* An uploaded file in the preview dialog: Plyr, letterboxed like the store. */
+.ppv-plyr-file video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}

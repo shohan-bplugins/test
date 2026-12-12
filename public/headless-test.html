@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Headless integration test — Video Player by bPlugins</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         max-width: 860px; margin: 0 auto; padding: 24px; color: #202223; background: #f6f6f7; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #6d7175; font-size: 13px; margin: 0 0 20px; }
+  .card { background: #fff; border: 1px solid #e1e3e5; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; }
+  .hint { font-size: 12.5px; color: #6d7175; line-height: 1.6; margin: 0 0 12px; }
+  button { font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer;
+           border-radius: 8px; border: 1px solid #1a8d5a; background: #1a8d5a; color: #fff; }
+  button.secondary { background: #fff; color: #1a8d5a; }
+  #log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.7;
+         background: #1c2226; color: #e8ecef; border-radius: 8px; padding: 12px 14px;
+         max-height: 240px; overflow: auto; white-space: pre-wrap; }
+  .ok { color: #7bdcab; } .bad { color: #ff8f7a; } .warn { color: #ffd24a; }
+  .setup { background: #fff8e6; border-color: #e0b653; }
+  code { background: #f1f2f4; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>Headless integration test</h1>
+<p class="sub">Confirms the player works on a page with no Shopify theme — the same way a Hydrogen / Next.js storefront loads it.</p>
+
+<div id="setup" class="card setup" style="display:none">
+  <h2>Add a player ID to the address bar</h2>
+  <p class="hint">
+    Open this page with a player ID, for example:<br />
+    <code id="example"></code><br /><br />
+    Copy an ID from the app: <b>Videos → Embed</b> (the value inside <code>data-id</code>).
+    You can add <code>&amp;shop=your-store.myshopify.com</code> too, but it's optional.
+  </p>
+</div>
+
+<div class="card">
+  <h2>1. Player rendered on page load</h2>
+  <p class="hint">This is the normal case — the video element is in the HTML before the script runs.</p>
+  <div id="slot1"></div>
+</div>
+
+<div class="card">
+  <h2>2. Player added later (simulates a single-page-app route change)</h2>
+  <p class="hint">
+    Adds a second video to the page <b>without</b> calling <code>window.svpRefresh()</code>.
+    If auto-detection works, it starts playing on its own within a moment.
+  </p>
+  <button id="addBtn">Add a video the way an SPA would</button>
+  <button id="refreshBtn" class="secondary">Call svpRefresh() manually</button>
+  <div id="slot2" style="margin-top:14px"></div>
+</div>
+
+<div class="card">
+  <h2>3. iFrame embed test</h2>
+  <p class="hint">
+    Frames the embed page exactly as the Setup snippet does. If this shows a video
+    but your Shopify page doesn't, the embed itself is fine and something on the
+    Shopify page is blocking third-party frames.
+  </p>
+  <div id="frameSlot"></div>
+</div>
+
+<div class="card">
+  <h2>Results</h2>
+  <div id="log">waiting…</div>
+</div>
+
+<script>
+  var params = new URLSearchParams(location.search);
+  var playerId = params.get("id");
+  var shop = params.get("shop") || "";
+  var origin = location.origin;
+
+  document.getElementById("example").textContent =
+    origin + "/headless-test.html?id=YOUR_PLAYER_ID";
+
+  var logEl = document.getElementById("log");
+  logEl.textContent = "";
+  function log(msg, cls) {
+    var line = document.createElement("div");
+    if (cls) line.className = cls;
+    line.textContent = new Date().toLocaleTimeString() + "  " + msg;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  if (!playerId) {
+    document.getElementById("setup").style.display = "block";
+    log("No player ID in the URL — add ?id=YOUR_PLAYER_ID", "warn");
+  } else {
+    // Step 2 of the docs: the player markup.
+    document.getElementById("slot1").innerHTML =
+      '<div class="video-plyr-by-bplugins" data-id="' + playerId + '"></div>';
+
+    // Step 1 of the docs: the loader script.
+    var s = document.createElement("script");
+    s.src = origin + "/svp/loader.js";
+    if (shop) s.setAttribute("data-shop", shop);
+    s.onload = function () { log("loader.js loaded", "ok"); };
+    s.onerror = function () {
+      log("loader.js FAILED to load from " + origin + "/svp/loader.js", "bad");
+      log("The server may be missing extensions/star-video-player/assets/", "bad");
+    };
+    // The loader tells us exactly where it tried to load from, and why it failed.
+    window.addEventListener("svp:ready", function (e) {
+      log("engine + player script loaded from " + e.detail.base, "ok");
+    });
+    window.addEventListener("svp:error", function (e) {
+      log("FAILED: " + e.detail.message, "bad");
+      log("it was loading from: " + e.detail.base, "bad");
+      if (location.protocol === "https:" && e.detail.base.indexOf("http://") === 0) {
+        log("cause: page is https but assets are http — browser blocked them", "bad");
+      }
+    });
+    document.head.appendChild(s);
+    log("requesting " + origin + "/svp/loader.js");
+
+    // Report what actually happened.
+    var checks = 0;
+    var timer = setInterval(function () {
+      checks++;
+      var plyrLoaded = typeof window.Plyr !== "undefined";
+      var scriptRan = typeof window.svpRefresh === "function";
+      var rendered = document.querySelectorAll(".plyr").length;
+      if (checks === 4) {
+        log(plyrLoaded ? "Plyr engine loaded" : "Plyr engine NOT loaded", plyrLoaded ? "ok" : "bad");
+        log(scriptRan ? "player script running (svpRefresh available)" : "player script did NOT run",
+            scriptRan ? "ok" : "bad");
+      }
+      if (rendered > 0) {
+        log("players rendered on page: " + rendered, "ok");
+        clearInterval(timer);
+      } else if (checks > 12) {
+        log("no player rendered — check the ID is correct and the video is saved", "bad");
+        clearInterval(timer);
+      }
+    }, 500);
+  }
+
+  var added = 0;
+  document.getElementById("addBtn").onclick = function () {
+    if (!playerId) return log("add a player ID to the URL first", "warn");
+    added++;
+    var div = document.createElement("div");
+    div.className = "video-plyr-by-bplugins";
+    div.setAttribute("data-id", playerId);
+    document.getElementById("slot2").appendChild(div);
+    log("injected a new video element (no svpRefresh call) …", "warn");
+    var was = document.querySelectorAll(".plyr").length;
+    setTimeout(function () {
+      var now = document.querySelectorAll(".plyr").length;
+      log(now > was
+        ? "auto-detected and rendered it — no code needed"
+        : "not rendered automatically — press the manual button to compare",
+        now > was ? "ok" : "bad");
+    }, 1200);
+  };
+
+  // ---- iframe embed test ----
+  if (playerId) {
+    var wrap = document.createElement("div");
+    wrap.setAttribute("style", "position:relative;padding-top:56.25%");
+    var f = document.createElement("iframe");
+    f.src = origin + "/embed/" + playerId;
+    f.setAttribute("style", "position:absolute;inset:0;width:100%;height:100%;border:0");
+    f.setAttribute("allow", "autoplay; fullscreen; picture-in-picture; encrypted-media");
+    f.setAttribute("allowfullscreen", "");
+    f.onload = function () { log("iframe embed loaded (" + f.src + ")", "ok"); };
+    f.onerror = function () { log("iframe embed FAILED to load", "bad"); };
+    wrap.appendChild(f);
+    document.getElementById("frameSlot").appendChild(wrap);
+    log("framing " + f.src);
+    // A frame blocked by the parent page's policy never fires load.
+    setTimeout(function () {
+      try {
+        if (!f.contentWindow || f.contentWindow.length === undefined) {
+          log("iframe did not report loading — the page may be blocking frames", "warn");
+        }
+      } catch (e) {
+        log("iframe is cross-origin (normal) — check visually above", "warn");
+      }
+    }, 5000);
+  }
+
+  document.getElementById("refreshBtn").onclick = function () {
+    if (typeof window.svpRefresh !== "function") return log("svpRefresh not available", "bad");
+    window.svpRefresh();
+    log("called window.svpRefresh() manually");
+  };
+</script>
+</body>
+</html>

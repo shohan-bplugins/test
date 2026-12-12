@@ -1402,7 +1402,11 @@ function svpCarouselCss(id, style, gap, cd, ct, cm) {
     t +
     '::after { content: ""; flex: 0 0 max(0px, calc((100% - var(--svp-cs-tile)) / 2 - ' +
     gap +
-    "px)); }" +
+    // Given a height: an empty spacer is 0px tall here, and Firefox leaves a
+    // box with no area out of the scroll width. The row then ended at the
+    // last video, so the arrows (above all the infinite loop) had nowhere to
+    // go in Firefox.
+    "px)); align-self: stretch; min-height: 1px; }" +
     it +
     " { scroll-snap-align: center; transition: transform .45s ease, opacity .45s ease; }" +
     t +
@@ -1530,7 +1534,13 @@ function svpCarouselLoop(track, style) {
       var vis = centred ? 1 : cols;
       var count = Math.max(1, Math.min(centred ? 1 : cols, n - vis));
       rotate(pos(item) - (dir > 0 ? n - vis - count : count));
-      track.scrollBy({ left: dir * count * step(), behavior: "smooth" });
+      // After the jump has put snapping back (its own next frame, which runs
+      // first): scrolling now would have snapping switched back on half way,
+      // and Chrome / Safari snap the row back to where it started.
+      var by = dir * count * step();
+      requestAnimationFrame(function () {
+        track.scrollBy({ left: by, behavior: "smooth" });
+      });
     },
     // Snap straight to `item` (after a resize changed the tile width).
     snapTo: function (item) {
@@ -1816,9 +1826,13 @@ function svpNavMark(dotsEl, active) {
 
 // ── Carousel / slider motion (gridSettings.slideEffect / slideSpeed) ──
 // Mirrors app/utils/trackMotion.js (the admin preview): keep in step.
-// How long one slide takes (0 = the browser's own smooth scroll), the fade's
-// whole out-and-in, and the auto scroll's pace in pixels per second.
-var SVP_SLIDE_MS = { slow: 900, normal: 0, fast: 260 };
+// How long one slide takes, the fade's whole out-and-in, and the auto
+// scroll's pace in pixels per second. "Normal" is animated here too, not
+// left to the browser's own smooth scroll: Chrome and Safari cancel that
+// (snapping back to where it started) when anything in the row changes
+// layout mid-scroll — a paused player, the overlay badge moving — so the
+// arrows did nothing there. Ours turns scroll snapping off while it moves.
+var SVP_SLIDE_MS = { slow: 900, normal: 450, fast: 260 };
 var SVP_FADE_MS = { slow: 800, normal: 500, fast: 260 };
 var SVP_MARQUEE_PX = { slow: 28, normal: 55, fast: 110 };
 
@@ -2092,8 +2106,8 @@ function svpTileCtrlsCss() {
     // Two separate light circles stacked in the top-right corner: sound,
     // then pause / play under it.
     ".plyr .svp-tc{position:absolute!important;right:12px;left:auto;bottom:auto;z-index:6;display:none;margin:0;padding:0;border-radius:50%;line-height:0}" +
-    ".plyr .svp-tc-top{top:12px}" +
-    ".plyr .svp-tc-bottom{top:56px}" +
+    ".plyr .svp-tc-top{top:calc(12px + var(--svp-tc-off,0px))}" +
+    ".plyr .svp-tc-bottom{top:calc(56px + var(--svp-tc-off,0px))}" +
     live +
     " .svp-tc{display:flex}" +
     live +
@@ -2111,7 +2125,7 @@ function svpTileCtrlsCss() {
     B +
     " svg{display:block!important;width:18px!important;height:18px!important;min-width:0;max-width:none;margin:0!important;padding:0;pointer-events:none;overflow:visible}" +
     // Small tiles (the tile is a size container): smaller circles.
-    "@container (max-width:260px){.plyr .svp-tc{right:8px}.plyr .svp-tc-top{top:8px}.plyr .svp-tc-bottom{top:44px}" +
+    "@container (max-width:260px){.plyr .svp-tc{right:8px}.plyr .svp-tc-top{top:calc(8px + var(--svp-tc-off,0px))}.plyr .svp-tc-bottom{top:calc(44px + var(--svp-tc-off,0px))}" +
     B +
     "{width:30px!important;height:30px!important;min-width:30px!important}" +
     B +
@@ -2120,7 +2134,7 @@ function svpTileCtrlsCss() {
     live +
     " .svp-shop-bag," +
     live +
-    " .svp-shop-pos-top-right .svp-shop-cards{top:calc(var(--svp-shop-t,12px) + 88px)}";
+    " .svp-shop-pos-top-right .svp-shop-cards{top:calc(var(--svp-shop-t,12px) + 88px + var(--svp-tc-off,0px))}";
   document.head.appendChild(st);
 }
 function svpTileCtrls(player) {
@@ -2658,13 +2672,13 @@ var SVP_OVERLAY_OBSTACLES = [
   ".svp-shop-cards > *",
   ".svp-shop-bag",
   ".svp-shop-dot",
-  ".svp-pp-close",
+  // A story's own header (close, sound, full screen, avatar, title) is not
+  // here: it moves out of the badge's way instead (svpStoryHeadBelowBadge).
+  ".svp-pp-close:not(.svp-pp-shead .svp-pp-close)",
   ".svp-pp-unmute",
   ".svp-pp-nav",
   ".svp-pp-top",
-  ".svp-pp-shead",
   ".svp-pp-sbar",
-  ".svp-pp-stitle",
   "[data-svp-avoid]",
 ].join(",");
 var SVP_OVERLAY_GAP = 10; // matches the 10px corner offset in OverlayInit
@@ -2710,7 +2724,87 @@ function svpObstacleRects(badge, area) {
   return out;
 }
 
+// The overlay badge comes first: when it sits at the top right, a
+// self-playing tile's sound / pause circles (and the top-right products
+// under them) move down below it, instead of the badge moving for them.
+// Set as --svp-tc-off on the player; written only when it changes, so the
+// guard's own mutation watcher doesn't loop.
+function svpTileCtrlsBelowBadge(plyr, badge) {
+  if (!plyr || !plyr.querySelector(".svp-tc")) return;
+  var off = 0;
+  var area = plyr.getBoundingClientRect();
+  var b = badge && badge.isConnected ? badge.getBoundingClientRect() : null;
+  // The circles' column: the right-hand 56px, top 100px of the player.
+  if (b && b.width >= 1 && b.height >= 1 && area.width >= 1) {
+    var col = {
+      left: area.right - 56,
+      right: area.right,
+      top: area.top,
+      bottom: area.top + 100,
+    };
+    if (svpRectsHit(b, col))
+      off = Math.max(0, Math.min(b.bottom - area.top - 4, area.height - 100));
+  }
+  var v = off ? Math.round(off) + "px" : "";
+  if (plyr.style.getPropertyValue("--svp-tc-off") !== v) {
+    if (v) plyr.style.setProperty("--svp-tc-off", v);
+    else plyr.style.removeProperty("--svp-tc-off");
+  }
+}
+
 function svpPlaceOverlay(g) {
+  svpPlaceOverlayBadge(g);
+  svpTileCtrlsBelowBadge(g.plyr, g.badge);
+  svpStoryHeadBelowBadge(g.badge);
+}
+
+// In a story / Reels viewer the badge keeps its corner too, and the header's
+// buttons (sound, full screen, close) or its avatar / title move out of its
+// way: down below a top badge, up above a bottom one. Each group moves only
+// if the badge covers one of its items. Set as --svp-pp-bo1 / --svp-pp-bo2
+// (a CSS translate, so the header's layout is untouched), written only when
+// it changes.
+function svpStoryHeadBelowBadge(badge) {
+  var root = badge && badge.closest && badge.closest(".svp-pp-story");
+  var head = root && root.querySelector(".svp-pp-shead");
+  if (!head) return;
+  var b = badge.isConnected ? badge.getBoundingClientRect() : null;
+  var stage = root.querySelector(".svp-pp-stage") || root;
+  var sr = stage.getBoundingClientRect();
+  var down = b && (b.top + b.bottom) / 2 < (sr.top + sr.bottom) / 2;
+  [
+    ["--svp-pp-bo1", ".svp-pp-sbtn,.svp-pp-close"],
+    ["--svp-pp-bo2", ".svp-pp-savatar,.svp-pp-stitle"],
+  ].forEach(function (grp) {
+    var cur = parseFloat(head.style.getPropertyValue(grp[0])) || 0;
+    var off = 0;
+    if (b && b.width >= 1 && b.height >= 1) {
+      var els = head.querySelectorAll(grp[1]);
+      for (var i = 0; i < els.length; i++) {
+        var r = els[i].getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) continue;
+        // Where it sits without the shift.
+        var at = {
+          left: r.left,
+          right: r.right,
+          top: r.top - cur,
+          bottom: r.bottom - cur,
+        };
+        if (!svpRectsHit(at, b)) continue;
+        off = down
+          ? Math.max(off, b.bottom + 6 - at.top)
+          : Math.min(off, b.top - 6 - at.bottom);
+      }
+    }
+    var v = off ? Math.round(off) + "px" : "";
+    if (head.style.getPropertyValue(grp[0]) !== v) {
+      if (v) head.style.setProperty(grp[0], v);
+      else head.style.removeProperty(grp[0]);
+    }
+  });
+}
+
+function svpPlaceOverlayBadge(g) {
   var badge = g.badge;
   var area = g.plyr.getBoundingClientRect();
   // Back to the merchant's corner before measuring, so a badge moved earlier
@@ -3657,6 +3751,21 @@ function svpShopCurrentTag(ctx, t) {
   return best;
 }
 
+// A video's first product (the earliest tag whose product has loaded).
+function svpShopFirstTag(ctx) {
+  var best = null;
+  ctx.cfg.tags.forEach(function (tag) {
+    if (!ctx.products[tag.id]) return;
+    if (
+      !best ||
+      tag.start < best.start ||
+      (tag.start === best.start && tag.order < best.order)
+    )
+      best = tag;
+  });
+  return best;
+}
+
 // The popup / lightbox / story viewer a player is in, if any.
 function svpShopPp(ctx) {
   var c = ctx && ctx.container;
@@ -3669,13 +3778,16 @@ function svpShopPp(ctx) {
 //  - in a popup / story once the shopper opened a product there: swiping to
 //    another video shows that video's product (svpShopDockWatch).
 // The panel moves on when the video's product changes; a product the shopper
-// picked themselves (a card, the list) stays until then. Closed by the
-// shopper in fullscreen: back with the next product; in a popup: off until
-// the popup is opened again. Never while an add to cart is in flight.
+// picked themselves (a card, the list) stays until then. In a popup a
+// product's time running out leaves the panel open; swiping to another video
+// shows that video's product, or closes the panel if it has none. Closed by
+// the shopper in a popup: gone for that video, back with the next one (on a
+// phone: off until the popup is opened again). In fullscreen: back with the
+// next product. Never while an add to cart is in flight.
 function svpShopFollow(ctx, t) {
   if (ctx.dead) return;
   var pp = !ctx.fs && svpShopPp(ctx);
-  var docked = !!pp && svpShopDockAuto(pp);
+  var docked = !!pp && svpShopDockAuto(pp, ctx);
   if (!svpShopSideOk(ctx) && !docked) return;
   var sh = window.__svpShopSheet;
   // Another player's panel is open (unless it's the previous video of this
@@ -3686,6 +3798,19 @@ function svpShopFollow(ctx, t) {
   var changed = id !== ctx.sideCur;
   ctx.sideCur = id;
   if (!cur) {
+    if (docked && (!sh || sh.pp === pp)) {
+      // Same video, its product's time ran out: the panel stays on it.
+      if (sh && sh.ctx === ctx) return;
+      // Swiped to this video (or the popup just opened): show its product
+      // even before that product's time in the video, or close the panel
+      // when it has none.
+      var first = svpShopFirstTag(ctx);
+      if (first) {
+        if (!sh || !sh.busy)
+          svpShopOpen(ctx, first.id, null, { side: true, auto: true });
+      } else if (sh && !sh.busy) svpShopClose(true);
+      return;
+    }
     if (sh && sh.side && !sh.busy && (sh.byVideo || sh.ctx !== ctx))
       svpShopClose(true);
     return;
@@ -3704,8 +3829,22 @@ function svpShopFollow(ctx, t) {
 // small corner story card until it's expanded. A product the shopper opens
 // turns it on; the panel's close button turns it off until the popup is
 // opened again.
-function svpShopDockAuto(pp) {
+function svpShopDockAuto(pp, ctx) {
   var f = pp.__svpShopFollow;
+  // Closed by the shopper: only for the video it was closed on. The next
+  // video (a swipe, an arrow, the end of the last one) shows its product
+  // again — beside the popup, not on a phone, where the sheet would cover
+  // the video (a tap opens it there).
+  if (
+    f === false &&
+    ctx &&
+    pp.__svpShopClosedOn &&
+    pp.__svpShopClosedOn !== ctx &&
+    window.innerWidth >= 600
+  ) {
+    pp.__svpShopFollow = f = undefined;
+    pp.__svpShopClosedOn = null;
+  }
   if (f === true || f === false) return f;
   if (window.innerWidth < 600) return false;
   return (
@@ -3739,6 +3878,8 @@ function svpShopDockWatch(sh) {
         if (!live && x && x !== c && !x.dead && x.layer === l) live = x;
       },
     );
+    // Swiped to a video without products: the panel closes (and comes
+    // back with the next video that has one).
     if (live) {
       var t = 0;
       try {
@@ -3757,16 +3898,21 @@ function svpShopIsFs(c) {
   return !!(c.closest && c.closest(".plyr--fullscreen-fallback"));
 }
 
-// Show the tags that are on at the current time. Cards: the two that started
-// most recently (one on a small or short player), so a busy video never
-// fills up.
+// Show the tags that are on at the current time (in a popup: every card).
+// Cards: the two that started most recently (one on a small or short
+// player), so a busy video never fills up.
 function svpShopUpdate(ctx) {
   var t = 0;
   try {
     t = Number(ctx.player.currentTime) || 0;
   } catch (e) {}
+  // In a popup / lightbox / story the video's product cards stay up for the
+  // whole video (the shopper swipes on quickly; a card that only shows for a
+  // few seconds was easy to miss). Hotspots keep their timing: they point
+  // at something on screen at that moment.
+  var always = ctx.cfg.layout !== "hotspot" && !!svpShopPp(ctx);
   var active = ctx.cfg.tags.filter(function (tag) {
-    return ctx.els[tag.id] && svpShopActive(tag, t);
+    return ctx.els[tag.id] && (always || svpShopActive(tag, t));
   });
   if (ctx.below) {
     // Under the video every product stays listed, whatever its timing, so
@@ -4581,7 +4727,10 @@ function svpShopClose(instant) {
   if (sh.pp) {
     sh.pp.classList.remove("svp-pp-shopdock");
     // Closed by the shopper: stop following this popup's videos.
-    if (!instant) sh.pp.__svpShopFollow = false;
+    if (!instant) {
+      sh.pp.__svpShopFollow = false;
+      sh.pp.__svpShopClosedOn = sh.ctx;
+    }
   }
   if (sh.side) {
     sh.ctx.container.classList.remove("svp-shop-side-on");
@@ -5872,7 +6021,7 @@ function svpPopupInjectCss() {
     ".svp-pp-sknob{position:absolute;top:50%;left:0;z-index:2;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);transform:scale(0);transition:transform .15s ease;pointer-events:none}" +
     ".svp-pp-stip{position:absolute;bottom:16px;left:0;z-index:3;padding:3px 7px;border-radius:6px;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;white-space:nowrap;transform:translateX(-50%);opacity:0;transition:opacity .15s ease;pointer-events:none}" +
     // The story bar is at the top: its time goes underneath.
-    ".svp-pp-story:not(.svp-pp-reels) .svp-pp-stip{bottom:auto;top:16px}" +
+    ".svp-pp-story .svp-pp-stip{bottom:auto;top:16px}" +
     ".svp-pp-sbar:hover .svp-pp-sknob,.svp-pp-sscrub .svp-pp-sknob{transform:scale(1)}" +
     ".svp-pp-sbar:hover .svp-pp-seg b,.svp-pp-sbar:hover .svp-pp-stip,.svp-pp-sscrub .svp-pp-stip{opacity:1}" +
     ".svp-pp-sscrub .svp-pp-seg b{opacity:0}" +
@@ -5932,6 +6081,9 @@ function svpPopupInjectCss() {
     ".svp-pp-story .svp-pp-shead .svp-pp-sbtn,.svp-pp-story .svp-pp-shead .svp-pp-close{width:38px;height:38px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}" +
     ".svp-pp-story .svp-pp-shead .svp-pp-sbtn:hover,.svp-pp-story .svp-pp-shead .svp-pp-close:hover{background:rgba(0,0,0,.58)}" +
     ".svp-pp-story .svp-pp-shead{gap:8px}" +
+    // Out of the overlay badge's way (svpStoryHeadBelowBadge).
+    ".svp-pp-story .svp-pp-shead .svp-pp-sbtn,.svp-pp-story .svp-pp-shead .svp-pp-close{translate:0 var(--svp-pp-bo1,0px)}" +
+    ".svp-pp-story .svp-pp-shead .svp-pp-savatar,.svp-pp-story .svp-pp-shead .svp-pp-stitle{translate:0 var(--svp-pp-bo2,0px)}" +
     ".svp-pp-story .svp-pp-close svg{stroke-width:3;width:18px;height:18px}" +
     // The story in fullscreen: the 9:16 video centred on black, chrome on top.
     // "Full screen" for the corner card: it grows to the middle of the
@@ -5975,14 +6127,18 @@ function svpPopupInjectCss() {
     // buttons float top right with no header bar, the title (and avatar)
     // sit bottom left over a soft shade, and the progress is a thin line
     // along the bottom edge.
-    ".svp-pp-reels .svp-pp-shead{bottom:0;align-items:flex-start;justify-content:flex-end;padding:14px 12px;background:linear-gradient(transparent 62%,rgba(0,0,0,.6));border-radius:20px}" +
+    ".svp-pp-reels .svp-pp-shead{bottom:0;align-items:flex-start;justify-content:flex-end;padding:24px 12px 14px;background:linear-gradient(transparent 62%,rgba(0,0,0,.6));border-radius:20px}" +
     ".svp-pp-reels .svp-pp-savatar,.svp-pp-reels .svp-pp-stitle{position:absolute;bottom:22px}" +
     ".svp-pp-reels .svp-pp-savatar{left:16px;width:36px;height:36px}" +
     ".svp-pp-reels .svp-pp-stitle{left:16px;right:16px;font-size:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}" +
     ".svp-pp-reels .svp-pp-savatar:not([hidden])+.svp-pp-stitle{left:62px;bottom:24px}" +
-    ".svp-pp-reels .svp-pp-sbar{left:0;right:0;top:auto;bottom:0;padding:0 12px 8px}" +
+    ".svp-pp-reels .svp-pp-sbar{left:0;right:0;top:10px;bottom:auto;padding:0 12px}" +
     ".svp-pp-reels .svp-pp-seg{height:3px;border-radius:3px;background:rgba(255,255,255,.3);box-shadow:none}" +
     ".svp-pp-reels .svp-pp-unmute{bottom:auto;top:72px}" +
+    // Product cards at the bottom sit above the avatar / title (and the bag
+    // above a wide bar of cards).
+    ".svp-pp-reels .svp-shop-bare:not(.svp-shop-pos-top-left):not(.svp-shop-pos-top-right) .svp-shop-cards{bottom:76px}" +
+    ".svp-pp-reels .svp-shop-bare.svp-shop-full.svp-shop-l-card .svp-shop-bag{bottom:166px}" +
     ".svp-pp-story .svp-pp-prev{left:-76px!important}.svp-pp-story .svp-pp-next{right:-76px!important}" +
     // Top-to-bottom stories: both arrows on the right, pointing up / down.
     ".svp-pp-sdir-v .svp-pp-prev,.svp-pp-sdir-v .svp-pp-next{left:auto!important;right:-76px!important}" +
@@ -6019,7 +6175,7 @@ function svpPopupInjectCss() {
     ".svp-pp-scorner.svp-pp-anim-slide .svp-pp-dialog,.svp-pp-scorner.svp-pp-anim-zoom .svp-pp-dialog{transform:translateY(16px);opacity:0;transition:opacity .25s ease,transform .25s ease}" +
     ".svp-pp-scorner.svp-pp-in .svp-pp-dialog{transform:none;opacity:1}" +
     "@media(max-width:600px){.svp-pp-scorner .svp-pp-dialog{width:min(var(--svp-pp-cw,340px),62vw,calc((100vh - 90px) * .5625))}.svp-pp-spos-bottom-right .svp-pp-dialog,.svp-pp-spos-top-right .svp-pp-dialog{right:12px}.svp-pp-spos-bottom-left .svp-pp-dialog,.svp-pp-spos-top-left .svp-pp-dialog{left:12px}.svp-pp-spos-bottom-right .svp-pp-dialog,.svp-pp-spos-bottom-left .svp-pp-dialog{bottom:12px}.svp-pp-spos-top-right .svp-pp-dialog,.svp-pp-spos-top-left .svp-pp-dialog{top:12px}}" +
-    "@media(max-width:600px){.svp-pp-reels .svp-pp-shead{padding-top:max(14px,calc(env(safe-area-inset-top,0px) + 10px))}.svp-pp-reels .svp-pp-sbar{padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}.svp-pp-reels .svp-pp-savatar,.svp-pp-reels .svp-pp-stitle{bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 16px))}}" +
+    "@media(max-width:600px){.svp-pp-reels .svp-pp-shead{padding-top:max(24px,calc(env(safe-area-inset-top,0px) + 20px))}.svp-pp-reels .svp-pp-sbar{top:max(10px,calc(env(safe-area-inset-top,0px) + 6px))}.svp-pp-reels .svp-pp-savatar,.svp-pp-reels .svp-pp-stitle{bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 16px))}}" +
     "@media(max-width:600px){.svp-pp-lightbox.svp-pp-story{--svp-pp-side:0px!important}.svp-pp-story .svp-pp-backdrop{background:#000}.svp-pp-story .svp-pp-main{padding:0!important}.svp-pp-story .svp-pp-media,.svp-pp-story .svp-pp-shead{border-radius:0}.svp-pp-story .svp-pp-cta{margin:10px auto}}" +
     "@media(prefers-reduced-motion:reduce){.svp-pp-media{animation:none!important}.svp-pp-backdrop,.svp-pp-dialog,.svp-pp-frame,.svp-pp-thumb img,.svp-pp-ring{transition:none!important;transform:none!important}.svp-pp-pulse:after{animation:none}}";
   var st = document.createElement("style");
@@ -6446,6 +6602,8 @@ function svpPopupCarousel(car, gs) {
   var prev = car.querySelector(".svp-pp-cprev");
   var next = car.querySelector(".svp-pp-cnext");
   if (!track || !prev || !next) return;
+  // The arrows' slide, animated here with snapping off (see SVP_SLIDE_MS).
+  svpTrackMotion(track, "slide", "normal");
   var rtl = function () {
     return getComputedStyle(track).direction === "rtl";
   };
@@ -7186,10 +7344,20 @@ function svpPopupOpen(ctx, index, opts) {
     var sx = null,
       sy = null;
     var stage = root.querySelector(".svp-pp-stage");
+    // Touches on the player's controls (progress bar, volume, buttons) or
+    // the gallery arrows are the shopper using them, not a swipe: dragging
+    // the progress bar on Android used to jump to the next video.
+    var noSwipe =
+      ".plyr__controls,.plyr__control,input,button,a,[role=slider],.svp-pp-nav,.svp-pp-cta";
     if (!story)
       stage.addEventListener(
         "touchstart",
         function (e) {
+          var t = e.target;
+          if (e.touches.length > 1 || (t && t.closest && t.closest(noSwipe))) {
+            sx = null;
+            return;
+          }
           sx = e.touches[0].clientX;
           sy = e.touches[0].clientY;
         },
@@ -8012,11 +8180,10 @@ function svpPopupShow(ctx) {
       if (story && ctx.storyMuted) p.muted = true;
       p.on("ended", function () {
         // Stories play through and close after the last one.
-        if (story) {
-          if (ctx.index < ctx.items.length - 1) svpPopupGo(1, true);
-          else svpPopupClose();
-        } else if (ctx.cfg.style.closeOnEnd) svpPopupClose();
-        else if (ctx.items.length > 1) svpPopupGo(1, true);
+        // A gallery moves on to its next video; "close on end" only closes
+        // the popup after the last one.
+        if (ctx.index < ctx.items.length - 1) svpPopupGo(1, true);
+        else if (story || ctx.cfg.style.closeOnEnd) svpPopupClose();
       });
       if (story) {
         p.on("volumechange", function () {
@@ -8227,6 +8394,7 @@ function svpPopupClose(instant) {
   var root = ctx.root;
   // The next opening starts from the default again (svpShopDockAuto).
   root.__svpShopFollow = undefined;
+  root.__svpShopClosedOn = null;
   svpStoryHideHint(ctx);
   var shopSheet = window.__svpShopSheet;
   if (shopSheet && shopSheet.pp === root) svpShopClose(true);
@@ -9199,6 +9367,7 @@ function svpSkelKey(el, id) {
 }
 window.__svpSkelMem = window.__svpSkelMem || {};
 function svpSkelRead(id) {
+  if (!id) return null;
   // Already worked out on this page (SPA navigation, the same player twice).
   if (window.__svpSkelMem[id]) return window.__svpSkelMem[id];
   try {
@@ -9408,8 +9577,14 @@ window.svpRefresh = function () {
       svpFillWidth(el.parentElement);
       const parent = el.parentElement?.parentElement;
       // Shaped like this block last rendered, when that is known.
+      // A player inside a popup / lightbox or a banner is never shaped like
+      // the block on the page (that may be a button or a thumbnail): it gets
+      // the plain loader, which the dialog restyles as a spinner.
       el.innerHTML = svpSkelHtml(
-        svpSkelKey(el, svpSafeId(el.getAttribute("data-id"))),
+        el.hasAttribute("data-svp-inline") ||
+          el.hasAttribute("data-svp-banner-media")
+          ? ""
+          : svpSkelKey(el, svpSafeId(el.getAttribute("data-id"))),
       );
       svpFillWidth(parent);
     });

@@ -1,0 +1,90 @@
+/* The four value fields share ~55px each in the sidebar; Polaris's number
+   stepper ate most of that and clipped the value to a single glyph. Hide the
+   stepper (arrow keys still work) and tighten the input padding. */
+.svp-spacing-fields .Polaris-TextField__Spinner {
+  display: none;
+}
+
+.svp-spacing-fields .Polaris-TextField__Input {
+  padding-inline: var(--p-space-150);
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.svp-spacing-fields .Polaris-TextField__Input::-webkit-outer-spin-button,
+.svp-spacing-fields .Polaris-TextField__Input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.svp-spacing-fields .Polaris-Labelled__LabelWrapper {
+  min-width: 0;
+}
+
+.svp-spacing-fields .Polaris-Label__Text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.svp-spacing-fields .Polaris-TextField {
+  min-width: 0;
+}
+
+/* Labels sit centred over their centred values. */
+.svp-spacing-fields .Polaris-Labelled__LabelWrapper {
+  justify-content: center;
+}
+
+.svp-spacing-fields .Polaris-Label {
+  text-align: center;
+  width: 100%;
+}
+
+/* Link toggle: a square the same height as the inputs, bordered in both
+   states so it doesn't jump between "bare icon" and "grey box". */
+.svp-spacing-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: var(--p-border-width-025) solid var(--p-color-input-border);
+  border-radius: var(--p-border-radius-200);
+  background: var(--p-color-bg-surface);
+  color: var(--p-color-icon-secondary);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease,
+    color 120ms ease;
+}
+
+.svp-spacing-link .Polaris-Icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}
+
+.svp-spacing-link svg {
+  fill: currentColor;
+}
+
+.svp-spacing-link:hover {
+  background: var(--p-color-bg-surface-hover);
+  color: var(--p-color-icon);
+}
+
+.svp-spacing-link:focus-visible {
+  outline: var(--p-border-width-050) solid var(--p-color-border-focus);
+  outline-offset: var(--p-space-025);
+}
+
+.svp-spacing-link.is-linked {
+  background: var(--p-color-bg-fill-brand);
+  border-color: var(--p-color-bg-fill-brand);
+  color: var(--p-color-text-brand-on-bg-fill);
+}
+
+.svp-spacing-link.is-linked:hover {
+  background: var(--p-color-bg-fill-brand-hover);
+}

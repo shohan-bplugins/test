@@ -1,0 +1,21 @@
+{
+  "sectionLabel": "Domande frequenti",
+  "title": "Domande frequenti",
+  "subtitle": "Tutto quello che c’è da sapere su Video Player by bPlugins",
+  "q1": "Come aggiungo un player video al mio negozio Shopify?",
+  "a1": "Apri l’editor del tema di Shopify, seleziona “Aggiungi sezione” o “Aggiungi blocco”, cerca “Video Player by bPlugins” e aggiungilo alla pagina che preferisci. Puoi anche inserire un player ovunque usando il codice di incorporamento copiato dal tuo elenco di video.",
+  "q2": "Quali sorgenti video sono supportate?",
+  "a2": "Il piano Gratuito supporta i link di incorporamento di YouTube e Vimeo. Pro e Pro Plus supportano anche il caricamento diretto di file MP4, così puoi ospitare e trasmettere i tuoi video senza dipendere da una piattaforma di terze parti.",
+  "q3": "Perché il mio player video non appare sul negozio online?",
+  "a3": "Il motivo più comune è che l’incorporamento app è disattivato. Nella pagina Home, trova la scheda “Incorporamento app” e seleziona “Attiva incorporamento app”: si aprirà l’editor del tema con l’interruttore pronto. Ricordati poi di selezionare Salva nell’editor del tema.",
+  "q4": "Come personalizzo l’aspetto del player?",
+  "a4": "Seleziona “Modifica” accanto a un qualsiasi video nel tuo elenco per aprire il pannello di personalizzazione. Da lì puoi cambiare colori, controlli, riproduzione automatica, ripetizione, miniatura, raggio dei bordi e molto altro.",
+  "q5": "Posso mostrare più video in una griglia o in un carosello?",
+  "a5": "Sì. Pro e Pro Plus includono la funzionalità Video multipli/griglia, che ti permette di raggruppare i video in un carosello, uno slider o una griglia, tutti personalizzabili dallo stesso pannello delle impostazioni.",
+  "q6": "Come incorporo un video in una pagina prodotto o in un blog?",
+  "a6": "Dal tuo elenco di video, seleziona “Incorpora” accanto a un qualsiasi player per copiarne il codice di incorporamento, poi incolla lo snippet in una pagina Shopify, in un articolo del blog o in una sezione HTML personalizzata.",
+  "q7": "Qual è la differenza tra i piani Gratuito, Pro e Pro Plus?",
+  "a7": "Il piano Gratuito supporta fino a 5 player YouTube o Vimeo. Pro aggiunge il caricamento di MP4, la rimozione della filigrana, la personalizzazione avanzata e fino a 50 player. Pro Plus include tutto ciò che offre Pro, più un player white label, le statistiche e un account manager dedicato.",
+  "q8": "Come ottengo assistenza se qualcosa non funziona?",
+  "a8": "Contattaci dalla sezione Assistenza e risorse qui sopra oppure scrivi a <link>{email}</link>. I merchant con Pro Plus ricevono risposte prioritarie, di solito entro poche ore."
+}

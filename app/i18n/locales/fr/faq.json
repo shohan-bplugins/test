@@ -1,0 +1,21 @@
+{
+  "sectionLabel": "Questions fréquentes",
+  "title": "Questions fréquentes",
+  "subtitle": "Tout ce que vous devez savoir sur Video Player by bPlugins",
+  "q1": "Comment ajouter un lecteur vidéo à ma boutique Shopify ?",
+  "a1": "Ouvrez l’éditeur de thème Shopify, sélectionnez « Ajouter une section » ou « Ajouter un bloc », recherchez « Video Player by bPlugins » et ajoutez-le à la page souhaitée. Vous pouvez aussi placer un lecteur n’importe où grâce au code d’intégration copié depuis votre liste de vidéos.",
+  "q2": "Quelles sources vidéo sont prises en charge ?",
+  "a2": "Le forfait Gratuit prend en charge les liens d’intégration YouTube et Vimeo. Les forfaits Pro et Pro Plus permettent en plus d’importer directement des fichiers MP4, pour héberger et diffuser vos propres vidéos sans dépendre d’une plateforme tierce.",
+  "q3": "Pourquoi mon lecteur vidéo ne s’affiche-t-il pas sur la boutique en ligne ?",
+  "a3": "La raison la plus fréquente est que l’intégration d’application est désactivée. Sur la page Accueil, repérez la carte « Intégration d’application » et sélectionnez « Activer l’intégration d’application » : l’éditeur de thème s’ouvre avec l’option prête à être activée. N’oubliez pas de cliquer ensuite sur Enregistrer dans l’éditeur de thème.",
+  "q4": "Comment personnaliser l’apparence du lecteur ?",
+  "a4": "Sélectionnez « Modifier » à côté d’une vidéo dans votre liste pour ouvrir le panneau de personnalisation. Vous pourrez y modifier les couleurs, les commandes, la lecture automatique, la lecture en boucle, la miniature, l’arrondi des bordures et bien plus encore.",
+  "q5": "Puis-je afficher plusieurs vidéos dans une grille ou un carrousel ?",
+  "a5": "Oui. Les forfaits Pro et Pro Plus incluent la fonctionnalité Vidéos multiples / en grille : vous pouvez regrouper vos vidéos dans un carrousel, un diaporama ou une grille, le tout personnalisable depuis le même panneau de paramètres.",
+  "q6": "Comment intégrer une vidéo sur une page produit ou un article de blog ?",
+  "a6": "Dans votre liste de vidéos, sélectionnez « Intégrer » à côté d’un lecteur pour copier son code d’intégration, puis collez cet extrait dans n’importe quelle page Shopify, article de blog ou section HTML personnalisée.",
+  "q7": "Quelle est la différence entre les forfaits Gratuit, Pro et Pro Plus ?",
+  "a7": "Le forfait Gratuit prend en charge jusqu’à 5 lecteurs YouTube ou Vimeo. Pro ajoute l’importation de fichiers MP4, la suppression du filigrane, la personnalisation avancée et jusqu’à 50 lecteurs. Pro Plus comprend tout ce qu’offre Pro, ainsi qu’un lecteur en marque blanche, des statistiques et un gestionnaire de compte dédié.",
+  "q8": "Comment obtenir de l’aide si quelque chose ne fonctionne pas ?",
+  "a8": "Contactez-nous depuis la section Aide et ressources ci-dessus, ou écrivez à <link>{email}</link>. Les marchands Pro Plus bénéficient de réponses prioritaires, généralement en quelques heures."
+}

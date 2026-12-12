@@ -1,0 +1,43 @@
+/* ============================================================
+   Theme overrides — loaded AFTER Polaris so these win the cascade.
+   Recolors every Polaris primary button to the app's brand green
+   (--app-primary). Change the green in variables.css to update.
+   ============================================================ */
+
+:root {
+  /* Polaris "brand fill" tokens drive primary buttons (and other brand
+     surfaces). Map them to the app green. */
+  --p-color-bg-fill-brand: var(--app-primary, #178050);
+  --p-color-bg-fill-brand-hover: var(--app-primary-hover, #15734a);
+  --p-color-bg-fill-brand-active: #115c3b;
+  --p-color-bg-fill-brand-selected: #115c3b;
+  --p-color-bg-fill-brand-disabled: var(--app-primary-border, #a3d9bc);
+
+  /* Polaris web components (s-select, s-text-field, s-color-field…) draw
+     field borders at --p-border-width-0165, which nothing defines, so they
+     fall back to .04125rem (0.66px). Chrome rounds a sub-pixel border up to
+     1px; Safari on a 1x screen does not, so whole sides of the fields vanish
+     (seen on the Popup & Lightbox selects). Custom properties inherit into
+     shadow roots, so pinning it to 1px here fixes every s-* field. The
+     -f4125 suffix is polaris-1.js's build hash: if Safari borders break
+     again after a Polaris update, check the new suffix in the bundle. */
+  --p-border-width-0165-f4125: 1px;
+}
+
+/* Solid green primary buttons — drop Polaris's default gradient sheen so the
+   color reads as a clean brand green. */
+.Polaris-Button--variantPrimary {
+  --pc-button-bg-gradient: none;
+  --pc-button-bg: var(--app-primary, #178050);
+  --pc-button-bg_hover: var(--app-primary-hover, #15734a);
+  --pc-button-bg_active: #115c3b;
+  --pc-button-bg_disabled: var(--app-primary-border, #a3d9bc);
+}
+
+/* Crisp chat clearance. The bubble floats bottom-right (about 60px plus a 20px
+   offset) above all page content. Extra space under each page lets the last
+   row (e.g. a bottom-right Save or Next) scroll clear of it. Only applied once
+   the widget loads (app.jsx adds .vp-chat). */
+.vp-chat .Polaris-Page {
+  padding-block-end: calc(var(--p-space-400) + 80px);
+}

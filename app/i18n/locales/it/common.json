@@ -1,6 +1,7 @@
 {
   "save": "Salva",
   "saving": "Salvataggio…",
+  "saved": "Salvato",
   "cancel": "Annulla",
   "close": "Chiudi",
   "delete": "Elimina",
@@ -8,6 +9,7 @@
   "edit": "Modifica",
   "back": "Indietro",
   "next": "Avanti",
+  "previous": "Precedente",
   "done": "Fatto",
   "continue": "Continua",
   "confirm": "Conferma",
@@ -25,9 +27,14 @@
   "no": "No",
   "on": "Attivo",
   "off": "Disattivo",
+  "enabled": "Attivato",
+  "disabled": "Disattivato",
   "optional": "Facoltativo",
   "somethingWentWrong": "Si è verificato un errore. Riprova.",
   "unsavedChanges": "Modifiche non salvate",
   "discard": "Ignora",
-  "unlimited": "Illimitato"
+  "unlimited": "Illimitato",
+  "pro": "Pro",
+  "new": "Nuovo",
+  "playerNotReady": "Aggiungi un video e un poster, poi salva questo player prima di copiarne l'ID, il codice di incorporamento o l'iframe."
 }

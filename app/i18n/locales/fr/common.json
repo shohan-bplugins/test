@@ -1,6 +1,7 @@
 {
   "save": "Enregistrer",
   "saving": "Enregistrement…",
+  "saved": "Enregistré",
   "cancel": "Annuler",
   "close": "Fermer",
   "delete": "Supprimer",
@@ -8,6 +9,7 @@
   "edit": "Modifier",
   "back": "Retour",
   "next": "Suivant",
+  "previous": "Précédent",
   "done": "Terminé",
   "continue": "Continuer",
   "confirm": "Confirmer",
@@ -25,9 +27,14 @@
   "no": "Non",
   "on": "Activé",
   "off": "Désactivé",
+  "enabled": "Activé",
+  "disabled": "Désactivé",
   "optional": "Facultatif",
   "somethingWentWrong": "Une erreur s’est produite. Veuillez réessayer.",
   "unsavedChanges": "Modifications non enregistrées",
   "discard": "Ignorer",
-  "unlimited": "Illimité"
+  "unlimited": "Illimité",
+  "pro": "Pro",
+  "new": "Nouveau",
+  "playerNotReady": "Ajoutez une vidéo et une affiche, puis enregistrez ce lecteur avant de copier son ID, son code d'intégration ou son iframe."
 }

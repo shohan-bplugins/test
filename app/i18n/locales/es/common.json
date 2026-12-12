@@ -1,6 +1,7 @@
 {
   "save": "Guardar",
   "saving": "Guardando…",
+  "saved": "Guardado",
   "cancel": "Cancelar",
   "close": "Cerrar",
   "delete": "Eliminar",
@@ -8,6 +9,7 @@
   "edit": "Editar",
   "back": "Atrás",
   "next": "Siguiente",
+  "previous": "Anterior",
   "done": "Listo",
   "continue": "Continuar",
   "confirm": "Confirmar",
@@ -25,9 +27,14 @@
   "no": "No",
   "on": "Activado",
   "off": "Desactivado",
+  "enabled": "Activado",
+  "disabled": "Desactivado",
   "optional": "Opcional",
   "somethingWentWrong": "Algo salió mal. Inténtalo de nuevo.",
-  "unsavedChanges": "Cambios sin guardar",
+  "unsavedChanges": "Cambios no guardados",
   "discard": "Descartar",
-  "unlimited": "Ilimitado"
+  "unlimited": "Ilimitado",
+  "pro": "Pro",
+  "new": "Nuevo",
+  "playerNotReady": "Añade un vídeo y una miniatura y guarda este reproductor antes de copiar su ID, código de inserción o iframe."
 }

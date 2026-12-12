@@ -1,0 +1,11 @@
+{
+  "limit.unlimited": "無制限",
+  "limit.videos_one": "{count}本の動画",
+  "limit.videos_other": "{count}本の動画",
+  "usage.of": "{count} / {max}",
+  "usage.ofUnlimited": "{count} / 無制限",
+  "title.free": "無料",
+  "title.paid": "有料",
+  "title.pro": "Pro",
+  "title.proPlus": "Pro Plus"
+}

@@ -1,0 +1,118 @@
+/* The three dashboard status cards are Polaris React (Card, Badge, Banner,
+   ProgressBar…). The one thing Polaris has no prop for lives here: pinning
+   each card's action row to the bottom when the grid stretches the cards to
+   the same height. */
+
+/* Bottom-pinned card footers. The three status cards share one InlineGrid, so
+   grid stretches every card to the tallest one — but Polaris renders a Card as
+   ShadowBevel > Box, neither of which passes that height down to the content.
+   Without these rules the action row sits directly under the body and floats
+   mid-card on the two shorter cards. Each level below is a Polaris internal we
+   don't control, hence the structural `> *` selectors rather than classes. */
+.vp-status-card {
+  display: flex;
+  block-size: 100%;
+}
+
+/* ShadowBevel, then its Box. min-inline-size:0 on both so a long player title
+   inside can still shrink instead of stretching the card. */
+.vp-status-card > *,
+.vp-status-card > * > * {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.vp-status-card-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.vp-status-card-body {
+  flex: 1 1 auto;
+}
+
+/* `auto` does the pinning; the padding keeps the old 16px gap between the body
+   and the actions now that the footer is no longer a BlockStack child. */
+.vp-status-card-footer {
+  margin-block-start: auto;
+  padding-block-start: 16px;
+}
+
+/* A hairline above the action row ties it to its card and separates it from
+   the body, so the buttons read as the card's actions rather than more
+   content. Overrides the 16px top padding above to keep the cards compact. */
+.vp-status-card-body {
+  padding-block-end: var(--p-space-300);
+}
+
+.vp-status-card-footer {
+  padding-block-start: var(--p-space-300);
+  border-block-start: var(--p-border-width-025) solid var(--p-color-border-secondary);
+}
+
+/* Recent player rows: one line each — title, then when it was added, then the
+   copy actions. Hover tint is why this isn't a Polaris Box (Box has no hover
+   state). */
+.vp-player-row {
+  padding: var(--p-space-100) var(--p-space-100) var(--p-space-100) var(--p-space-300);
+  border-radius: var(--p-border-radius-200);
+  background: var(--p-color-bg-surface-secondary);
+  transition: background-color 120ms ease;
+}
+
+.vp-player-row:hover {
+  background: var(--p-color-bg-surface-secondary-hover);
+}
+
+/* min-inline-size:0 lets a long title truncate with an ellipsis instead of
+   pushing the action buttons out of the row; the date gives way first. */
+.vp-player-row-text {
+  display: flex;
+  align-items: baseline;
+  gap: var(--p-space-200);
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.vp-player-row-text > :first-child {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.vp-player-row-text > :nth-child(2) {
+  flex: 0 1000 auto;
+  min-inline-size: 0;
+}
+
+/* The copy buttons keep their full width and never break onto two lines
+   ("Copy" / "ID"); the title and date truncate instead. */
+.vp-player-row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-050);
+}
+
+.vp-player-row-actions .Polaris-Button,
+.vp-player-row-actions .Polaris-Button * {
+  white-space: nowrap;
+}
+
+/* Plan usage: "3 of unlimited players used" on one line, the 3 larger. */
+.vp-plan-usage {
+  margin: 0;
+  color: var(--p-color-text-secondary);
+}
+
+.vp-plan-stat {
+  margin-inline-end: var(--p-space-100);
+  color: var(--p-color-text);
+  font-size: var(--p-font-size-600);
+  font-weight: var(--p-font-weight-bold);
+  line-height: 1;
+}

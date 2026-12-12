@@ -1,0 +1,279 @@
+/* MediaCard — media picker tile. Polaris tokens with fallbacks, because the
+   card renders inside the App Bridge modal iframe as well as the page. */
+
+.media-card {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--p-border-radius-300, 12px);
+  border: var(--p-border-width-025, 1px) solid var(--p-color-border-secondary, #ebebeb);
+  background: var(--p-color-bg-surface, #fff);
+  transition:
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  animation: media-card-in 280ms ease backwards;
+}
+
+/* Hover: the card lifts, gets an accent outline and a soft shadow. */
+.media-card:hover,
+.media-card:has(:focus-visible) {
+  border-color: var(--app-primary, #178050);
+  box-shadow:
+    0 0 0 1px var(--app-primary, #178050),
+    0 10px 22px -8px rgba(23, 24, 24, 0.28);
+  transform: translateY(-3px);
+}
+
+.media-card:hover .media-card-name {
+  color: var(--app-primary, #178050);
+}
+
+@keyframes media-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.media-card.is-previewing {
+  border-color: var(--p-color-border-emphasis, #616161);
+  box-shadow: 0 0 0 1px var(--p-color-border-emphasis, #616161);
+}
+
+/* Selected: unmistakable at a glance — a thick ring in the app's green,
+   a tinted thumbnail, a filled check and a bold green name. */
+.media-card.is-selected {
+  --mc-accent: var(--app-primary, #178050);
+  border-color: var(--mc-accent);
+  box-shadow:
+    0 0 0 2px var(--mc-accent),
+    0 4px 12px -2px rgba(23, 128, 80, 0.35);
+  background: color-mix(in srgb, var(--mc-accent) 8%, #fff);
+}
+
+.media-card.is-selected .media-card-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--mc-accent) 22%, transparent);
+  pointer-events: none;
+}
+
+.media-card.is-selected .media-card-name {
+  color: var(--mc-accent);
+  font-weight: var(--p-font-weight-semibold, 650);
+}
+
+/* The whole card is the select button. */
+.media-card-hit {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+
+.media-card-hit:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: -2px;
+  border-radius: inherit;
+}
+
+/* Thumbnail: fixed 16:9 frame, image cover-cropped so every tile lines up. */
+.media-card-thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--p-color-bg-fill-tertiary, #e3e3e3);
+  color: var(--p-color-icon-secondary, #8a8a8a);
+}
+
+.media-card-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 200ms ease;
+}
+
+.media-card:hover .media-card-thumb img {
+  transform: scale(1.06);
+}
+
+/* Darken the thumbnail slightly and grow the play badge on hover. */
+.media-card-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 60%);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+
+.media-card:hover .media-card-thumb::before {
+  opacity: 1;
+}
+
+.media-card-play {
+  z-index: 1;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 180ms ease;
+}
+
+.media-card:hover .media-card-play {
+  transform: scale(1.18);
+  background: var(--app-primary, #178050);
+}
+
+.media-card-placeholder,
+.media-card-processing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: var(--p-font-size-275, 11px);
+}
+
+.media-card-play {
+  position: absolute;
+  inset-inline-start: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+
+.media-card-name {
+  display: block;
+  padding: var(--p-space-200, 8px) var(--p-space-300, 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--p-font-size-325, 13px);
+  font-weight: var(--p-font-weight-medium, 550);
+  line-height: var(--p-font-line-height-500, 20px);
+  color: var(--p-color-text, #303030);
+}
+
+/* Selection circle: hinted on hover, filled when selected. */
+.media-card-check {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  background: rgba(0, 0, 0, 0.25);
+  color: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.media-card:hover .media-card-check {
+  opacity: 1;
+}
+
+.media-card.is-selected .media-card-check {
+  opacity: 1;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #fff;
+  background: var(--mc-accent);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  z-index: 1;
+}
+
+/* Preview / remove: top corner, shown on hover or keyboard focus. */
+.media-card-actions {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.media-card:hover .media-card-actions,
+.media-card:focus-within .media-card-actions,
+.media-card.is-previewing .media-card-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .media-card-actions {
+    opacity: 1;
+  }
+}
+
+/* List layout: small thumbnail, name beside it. */
+.media-card.is-list .media-card-hit {
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-300, 12px);
+  padding: var(--p-space-200, 8px);
+  padding-inline-end: 88px; /* room for the action buttons */
+}
+
+.media-card.is-list .media-card-thumb {
+  flex: none;
+  width: 96px;
+  border-radius: var(--p-border-radius-200, 8px);
+}
+
+.media-card.is-list .media-card-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.media-card.is-list .media-card-check {
+  top: 14px;
+  inset-inline-start: 14px;
+}
+
+.media-card.is-list .media-card-actions {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-card,
+  .media-card-thumb img,
+  .media-card-thumb::before,
+  .media-card-play,
+  .media-card-check,
+  .media-card-actions {
+    transition: none;
+    animation: none;
+  }
+  .media-card:hover,
+  .media-card:has(:focus-visible),
+  .media-card:hover .media-card-thumb img,
+  .media-card:hover .media-card-play {
+    transform: none;
+  }
+}

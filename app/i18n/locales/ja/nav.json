@@ -1,11 +1,9 @@
 {
   "home": "ホーム",
-  "getStarted": "はじめに",
-  "products": "商品の3Dモデル",
-  "models": "3Dモデルライブラリ",
-  "analytics": "分析",
+  "videos": "動画",
+  "productVideo": "商品動画",
+  "analytics": "分析とレポート",
   "documentation": "ドキュメント",
-  "pricing": "料金プラン",
-  "setup": "設定",
-  "withNew": "{label}（新機能）"
+  "setup": "セットアップ",
+  "pricing": "料金プラン"
 }

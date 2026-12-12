@@ -1,0 +1,21 @@
+{
+  "sectionLabel": "Preguntas frecuentes",
+  "title": "Preguntas frecuentes",
+  "subtitle": "Todo lo que necesitas saber sobre Video Player by bPlugins",
+  "q1": "¿Cómo agrego un reproductor de video a mi tienda Shopify?",
+  "a1": "Ve al editor de temas de Shopify, selecciona “Agregar sección” o “Agregar bloque”, busca “Video Player by bPlugins” y agrégalo a la página que quieras. También puedes colocar un reproductor en cualquier lugar con el código de inserción copiado de tu lista de videos.",
+  "q2": "¿Qué fuentes de video se admiten?",
+  "a2": "El plan Gratis admite enlaces de inserción de YouTube y Vimeo. Pro y Pro Plus además admiten la carga directa de MP4, para que puedas alojar y transmitir tus propios videos sin depender de una plataforma externa.",
+  "q3": "¿Por qué mi reproductor de video no aparece en la tienda online?",
+  "a3": "La razón más común es que la incrustación de aplicación está desactivada. En tu panel, busca la tarjeta “Incrustación de aplicación” y selecciona “Activar incrustación de aplicación”: se abrirá el editor de temas con el interruptor listo. Recuerda seleccionar Guardar en el editor de temas después.",
+  "q4": "¿Cómo personalizo la apariencia del reproductor?",
+  "a4": "Selecciona “Editar” junto a cualquier video de tu lista para abrir el panel de personalización. Desde ahí puedes cambiar los colores, los controles, la reproducción automática, la repetición, la miniatura, el radio del borde y mucho más.",
+  "q5": "¿Puedo mostrar varios videos en una cuadrícula o un carrusel?",
+  "a5": "Sí. Pro y Pro Plus incluyen la función Video múltiple/en cuadrícula, para que puedas agrupar videos en un carrusel, un slider o una cuadrícula, todo personalizable desde el mismo panel de configuración.",
+  "q6": "¿Cómo inserto un video en una página de producto o de blog?",
+  "a6": "En tu lista de videos, selecciona “Insertar” junto a cualquier reproductor para copiar su código de inserción y luego pega ese fragmento en cualquier página de Shopify, entrada de blog o sección de HTML personalizado.",
+  "q7": "¿Cuál es la diferencia entre los planes Gratis, Pro y Pro Plus?",
+  "a7": "Gratis admite hasta 5 reproductores de YouTube o Vimeo. Pro agrega la carga de MP4, la eliminación de la marca de agua, la personalización avanzada y hasta 50 reproductores. Pro Plus incluye todo lo de Pro, además de un reproductor sin marca, estadísticas y un gerente de cuenta dedicado.",
+  "q8": "¿Cómo obtengo soporte si algo no funciona?",
+  "a8": "Contáctanos desde la sección Ayuda y recursos de arriba o escríbenos a <link>{email}</link>. Los comerciantes con Pro Plus reciben respuestas prioritarias, normalmente en pocas horas."
+}
