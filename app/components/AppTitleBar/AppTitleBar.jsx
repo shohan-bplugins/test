@@ -84,10 +84,17 @@ export default function AppTitleBar({
   return (
     <>
       <ui-title-bar title={title}>
+        {/* A button, not <a href>: App Bridge loads a link's href in the
+            app frame as a fresh page, without the embedded app's shop /
+            host / session token, so the app answered with its login page.
+            Remix's navigate stays in the app like the rest of the admin. */}
         {breadcrumb && (
-          <a variant="breadcrumb" href={breadcrumb.to}>
+          <button
+            variant="breadcrumb"
+            onClick={() => navigate(breadcrumb.to)}
+          >
             {breadcrumb.label}
-          </a>
+          </button>
         )}
         {children}
         {help && (
