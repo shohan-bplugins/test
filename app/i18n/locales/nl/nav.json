@@ -1,9 +1,11 @@
 {
   "home": "Start",
-  "videos": "Video’s",
-  "productVideo": "Productvideo",
-  "analytics": "Statistieken en rapporten",
+  "getStarted": "Aan de slag",
+  "products": "3D-modellen voor producten",
+  "models": "3D-modelbibliotheek",
+  "analytics": "Statistieken",
   "documentation": "Documentatie",
+  "pricing": "Prijzen",
   "setup": "Instellen",
-  "pricing": "Prijzen"
+  "withNew": "{label} ( Nieuw )"
 }

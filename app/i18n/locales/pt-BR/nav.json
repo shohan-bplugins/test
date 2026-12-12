@@ -1,9 +1,11 @@
 {
   "home": "Início",
-  "videos": "Vídeos",
-  "productVideo": "Vídeo do produto",
-  "analytics": "Análises e relatórios",
+  "getStarted": "Primeiros passos",
+  "products": "Modelos 3D de produtos",
+  "models": "Biblioteca de modelos 3D",
+  "analytics": "Análises",
   "documentation": "Documentação",
-  "setup": "Instalação",
-  "pricing": "Preços"
+  "pricing": "Preços",
+  "setup": "Configuração",
+  "withNew": "{label} ( Novo )"
 }

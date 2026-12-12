@@ -1,5 +1,6 @@
 {
+  "backTo": "العودة إلى {label}",
   "language": "اللغة",
-  "languageHelp": "يتبع الخيار التلقائي لغة لوحة إدارة Shopify.",
-  "languageAuto": "تلقائي (مطابقة لوحة إدارة Shopify)"
+  "languageAuto": "تلقائي (مطابق للغة إدارة Shopify)",
+  "languageHelp": "لغة هذا التطبيق. يستخدم الخيار التلقائي لغة إدارة Shopify لديك. لا يتأثر متجرك الإلكتروني بذلك."
 }

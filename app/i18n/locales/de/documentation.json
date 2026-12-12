@@ -1,5 +1,11 @@
 {
-  "preparing": "Dokumentation wird vorbereitet…",
-  "fetching": "Die neuesten Tutorials und Anleitungen werden geladen",
-  "frameTitle": "Dokumentation zu Video Player"
+  "heading": "Dokumentation",
+  "backLabel": "Dashboard",
+  "openSite": "Dokumentation öffnen",
+  "slow.heading": "Das dauert länger als üblich",
+  "slow.body": "Die Dokumentationsseite reagiert langsam. Du kannst sie stattdessen in einem neuen Tab öffnen.",
+  "slow.visit": "Zur Dokumentation",
+  "frameTitle": "3D-Viewer-Dokumentation",
+  "loadingLabel": "Dokumentation wird geladen",
+  "loading": "Dokumentation wird geladen…"
 }
