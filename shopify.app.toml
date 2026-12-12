@@ -1,0 +1,76 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "cc8d85cff99ae1e63dd524312d277b6a"
+name = "Video Player by bPlugins"
+application_url = "https://shopify-video-app-test.bplugins.com"
+embedded = true
+handle = "video-player-development"
+
+[build]
+automatically_update_urls_on_dev = true
+dev_store_url = "dev-shohan.myshopify.com"
+
+[webhooks]
+api_version = "2026-07"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/scopes_update"
+  topics = [ "app/scopes_update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/data_request"
+  compliance_topics = [ "customers/data_request" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/redact"
+  compliance_topics = [ "customers/redact" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/redact"
+  compliance_topics = [ "shop/redact" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/subscriptionsUpdate"
+  topics = [ "app_subscriptions/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = [ "app/uninstalled" ]
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_files,read_locales,read_themes,write_app_proxy,write_files,write_products,write_themes"
+
+[auth]
+redirect_urls = [
+  "https://shopify-video-app-test.bplugins.com/auth/callback",
+  "https://shopify-video-app-test.bplugins.com/auth/shopify/callback",
+  "https://shopify-video-app-test.bplugins.com/api/auth/callback"
+]
+
+[app_proxy]
+url = "https://shopify-video-app-test.bplugins.com/proxy"
+subpath = "svp-player"
+prefix = "apps"
+
+[pos]
+embedded = false
+
+[network_access]
+allowed_sources = [
+  "https://shopify-video-app.bplugins.com",
+  "https://shopify-video-app-test.bplugins.com",
+  "https://www.youtube.com",
+  "https://www.youtube-nocookie.com",
+  "https://i.ytimg.com",
+  "https://noembed.com",
+  "https://player.vimeo.com",
+  "https://vimeo.com",
+  "https://cdn.plyr.io",
+  "https://www.googleapis.com",
+  "https://dl.dropboxusercontent.com"
+]
+
+[access.admin]
+direct_api_mode = "online"
+embedded_app_direct_api_access = true
