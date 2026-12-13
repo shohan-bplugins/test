@@ -1,6 +1,7 @@
 import prisma from "../db.server";
 import { stripTags } from "./sanitize";
 import { driveStreamUrl, dropboxStreamUrl, isDriveFileId } from "./cloudVideo";
+import { ensureDriveImport } from "./driveImport.server";
 
 /**
  * Store picked Google Drive / Dropbox videos in the shop's library (upsert by
@@ -49,6 +50,9 @@ export async function saveLibraryFiles(shop, provider, files) {
       update: data,
     });
     saved.push(row);
+    // Copy it into the store's Shopify Files (background), so storefronts
+    // play it from Shopify's CDN instead of streaming it from Drive.
+    if (provider === "gdrive") ensureDriveImport(row);
   }
 
   return saved;

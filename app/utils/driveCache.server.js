@@ -258,6 +258,20 @@ export function cachedResponse(entry, rangeHeader, signal, extraHeaders = {}) {
   return new Response(body, { status: range ? 206 : 200, headers });
 }
 
+/** Resolves true once `entry` is fully on disk, false if it failed. */
+export function whenCached(entry) {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (entry.done || entry.dead) {
+        entry.events.off("progress", check);
+        resolve(entry.done && !entry.dead);
+      }
+    };
+    entry.events.on("progress", check);
+    check();
+  });
+}
+
 /** Test hook: forget every entry. */
 export function _resetDriveCache() {
   for (const e of [...entries.values()]) drop(e);

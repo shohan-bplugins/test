@@ -36,23 +36,25 @@ export function driveProxyUrl(shop, fileId) {
 
 /**
  * Replace every direct Drive API URL inside a stored video record (the main
- * url, and any nested in multi-video / playlist settings) with the app's
- * streaming URL. Leaves everything else untouched.
+ * url, and any nested in multi-video / playlist settings) with where it
+ * should play from: the Shopify copy when `shopifyUrls` (Drive id → URL, see
+ * driveImport.server) has one, otherwise the app's streaming URL. Leaves
+ * everything else untouched.
  */
-export function rewriteDriveUrls(value, shop, depth = 0) {
+export function rewriteDriveUrls(value, shop, shopifyUrls = null, depth = 0) {
   if (depth > 12 || value == null) return value;
   if (typeof value === "string") {
     const m = DRIVE_API_URL.exec(value);
     if (!m) return value;
-    return driveProxyUrl(shop, m[1]) || value;
+    return shopifyUrls?.get(m[1]) || driveProxyUrl(shop, m[1]) || value;
   }
   if (Array.isArray(value)) {
-    return value.map((v) => rewriteDriveUrls(v, shop, depth + 1));
+    return value.map((v) => rewriteDriveUrls(v, shop, shopifyUrls, depth + 1));
   }
   if (typeof value === "object") {
     const out = {};
     for (const [k, v] of Object.entries(value)) {
-      out[k] = rewriteDriveUrls(v, shop, depth + 1);
+      out[k] = rewriteDriveUrls(v, shop, shopifyUrls, depth + 1);
     }
     return out;
   }

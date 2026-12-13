@@ -1,6 +1,7 @@
 import prisma from "../db.server";
 import { sanitizeVideoRecord } from "../utils/sanitize";
 import { rewriteDriveUrls } from "../utils/driveStream.server";
+import { driveFileIds, shopifyUrlsForDrive } from "../utils/driveImport.server";
 
 
 export async function loader({ request }) {
@@ -55,9 +56,23 @@ if (request.method === "OPTIONS") {
     // saved before input sanitising existed cannot run there.
     data = data.map(sanitizeVideoRecord);
 
-    // Google Drive files play through this app's stream route: browsers
-    // streaming the direct Drive API URL get a 403 from Google.
-    data = data.map((item) => rewriteDriveUrls(item, item.shop));
+    // Google Drive files play from their Shopify copy once imported, and
+    // through this app's stream route until then (browsers streaming the
+    // direct Drive API URL get a 403 from Google).
+    const byShop = new Map();
+    for (const item of data) {
+      const ids = driveFileIds(item);
+      if (!ids.size) continue;
+      if (!byShop.has(item.shop)) byShop.set(item.shop, new Set());
+      ids.forEach((id) => byShop.get(item.shop).add(id));
+    }
+    const shopifyUrls = new Map();
+    for (const [shop, ids] of byShop) {
+      shopifyUrls.set(shop, await shopifyUrlsForDrive(shop, ids));
+    }
+    data = data.map((item) =>
+      rewriteDriveUrls(item, item.shop, shopifyUrls.get(item.shop)),
+    );
 
     // Hide video URLs if password-protected. The poster is kept on purpose:
     // it is what the storefront paints behind the password form, so a locked

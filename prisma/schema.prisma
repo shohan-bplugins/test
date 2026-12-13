@@ -80,6 +80,15 @@ model LibraryVideo {
   size       Int?
   createdAt  DateTime @default(now())
 
+  // Google Drive videos are copied into the store's Shopify Files so the
+  // storefront plays them from Shopify's CDN (utils/driveImport.server).
+  // importStatus: "processing" | "ready" | "failed"; null = not started.
+  shopifyFileId   String?
+  shopifyUrl      String?
+  importStatus    String?
+  importAttempts  Int       @default(0)
+  importCheckedAt DateTime?
+
   @@unique([shop, provider, externalId])
   @@index([shop, provider, createdAt])
 }

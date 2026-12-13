@@ -65,7 +65,11 @@ export const loader = async ({ params, request }) => {
   );
   const rangeHeader = request.headers.get("range");
   if (entry && servableFromCache(entry, parseRange(rangeHeader, entry.size))) {
-    return cachedResponse(entry, rangeHeader, request.signal, headers);
+    // hit: from the cache; fill: from the cache while it downloads.
+    return cachedResponse(entry, rangeHeader, request.signal, {
+      ...headers,
+      "x-svp-cache": entry.done ? "hit" : "fill",
+    });
   }
 
   const upstream = await fetchDriveMedia(fileId, await credentials(), request);
@@ -74,7 +78,11 @@ export const loader = async ({ params, request }) => {
     const status = upstream?.status === 404 ? 404 : 502;
     return new Response("Unavailable", { status, headers: CORS });
   }
-  return streamResponse(upstream, headers);
+  // pass: straight from Drive (not cacheable, or a range far ahead).
+  return streamResponse(upstream, {
+    ...headers,
+    "x-svp-cache": entry ? "pass-ahead" : "pass-uncached",
+  });
 };
 
 // Remix sends non-GET/HEAD here; only the CORS preflight is expected.
