@@ -7070,7 +7070,101 @@ function svpTagPlayer(p) {
     if (p && p.elements && p.elements.container)
       p.elements.container.__svpPlyr = p;
   } catch (e) {}
+  svpLayerCss();
+  svpHoverHold(p);
   return p;
+}
+
+// ── Controls stay up while the shopper hovers ────────────────────────────
+// Plyr hides its controls at once in two cases besides its usual 2 s after
+// the last mouse move: when the player gets a "mouseleave", and when the
+// video resumes after buffering with the pointer off the control bar. In
+// Safari both happen while the shopper is still over the video — a stream
+// that buffers often, or a mouseleave Safari sends when content under the
+// cursor changes — so the controls flashed for ~100 ms and vanished.
+//
+// So whatever hides them: if the pointer is inside the playing video and
+// moved less than 2 s ago, they come straight back, and hide when those
+// 2 s are up. "Inside" is the pointer's last position against the player's
+// box, not mouseenter / mouseleave, which are what Safari gets wrong.
+var SVP_HOVER_HOLD_MS = 2000;
+var svpPointer = { x: -1, y: -1, t: 0 };
+function svpTrackPointer() {
+  if (window.__svpPointerTracked) return;
+  window.__svpPointerTracked = true;
+  var at = function (e) {
+    svpPointer.x = e.clientX;
+    svpPointer.y = e.clientY;
+    svpPointer.t = Date.now();
+  };
+  document.addEventListener("mousemove", at, { capture: true, passive: true });
+  document.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "mouse") at(e);
+  }, { capture: true, passive: true });
+  // Leaving the window really is leaving every player.
+  document.addEventListener("mouseout", function (e) {
+    if (!e.relatedTarget) svpPointer.t = 0;
+  });
+}
+function svpPointerOver(el) {
+  if (!el || !svpPointer.t) return false;
+  var r = el.getBoundingClientRect();
+  return (
+    svpPointer.x >= r.left &&
+    svpPointer.x <= r.right &&
+    svpPointer.y >= r.top &&
+    svpPointer.y <= r.bottom
+  );
+}
+function svpHoverHold(p) {
+  var c = p && p.elements && p.elements.container;
+  if (!c || c.__svpHoverHold) return;
+  c.__svpHoverHold = true;
+  svpTrackPointer();
+  var timer = 0;
+  var onBar = function () {
+    var bar = p.elements && p.elements.controls;
+    return !!(bar && (bar.hover || bar.pressed));
+  };
+  var hold = function () {
+    if (!p.playing || !svpPointerOver(c)) return;
+    var left = svpPointer.t + SVP_HOVER_HOLD_MS - Date.now();
+    if (left <= 30) return;
+    p.toggleControls(true);
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      // Moved again since? Then the next hide gets held in turn.
+      if (Date.now() - svpPointer.t < SVP_HOVER_HOLD_MS - 30) return;
+      if (p.playing && !onBar()) p.toggleControls(false);
+    }, left);
+  };
+  try {
+    p.on("controlshidden", hold);
+  } catch (e) {}
+}
+
+// ── Everything on the video stays drawn above it ─────────────────────────
+// Safari on a Mac hands a playing (hardware-decoded, typically HD) video to
+// its own compositing layer. Page content positioned over it that has no
+// layer of its own can then be painted UNDER the video: the controls,
+// progress bar, product cards and overlay vanish or flicker while it plays,
+// although they are there and clickable. Giving each its own layer (a
+// no-op will-change), stacked above the video, keeps them on top.
+function svpLayerCss() {
+  if (document.getElementById("svp-layer-css")) return;
+  var st = document.createElement("style");
+  st.id = "svp-layer-css";
+  st.textContent =
+    // .plyr.plyr--video: one class stronger than plyr.css, which a theme
+    // may load after this.
+    ".plyr.plyr--video .plyr__video-wrapper{z-index:0}" +
+    ".plyr.plyr--video .plyr__controls,.plyr.plyr--video .plyr__control--overlaid," +
+    ".plyr.plyr--video .svp-shop,.plyr.plyr--video .h5vp_overlay,.plyr.plyr--video .svp-tc," +
+    ".plyr.plyr--video .plyr__captions{will-change:transform,opacity;" +
+    "-webkit-backface-visibility:hidden;backface-visibility:hidden}" +
+    ".plyr.plyr--video .plyr__controls{z-index:5}" +
+    ".plyr.plyr--video .svp-shop{z-index:6}";
+  document.head.appendChild(st);
 }
 
 function svpPopupWhenPlayer(ctx, cb) {
