@@ -3191,11 +3191,18 @@ function svpWatchMedia(media, mount, videoId) {
       report("No source URL was set. ");
     } else {
       try {
-        fetch(src, { method: "HEAD" })
+        // A 2-byte GET, not HEAD: some hosts answer HEAD with 200 while the
+        // real GET the <video> sends is refused (Google's Drive API returns
+        // 403 to browsers streaming a keyed URL), which a HEAD probe would
+        // misreport as a codec problem.
+        fetch(src, { headers: { Range: "bytes=0-1" } })
           .then(function (r) {
             var ct = "";
             try {
               ct = r.headers.get("content-type") || "";
+            } catch (e) {}
+            try {
+              if (r.body) r.body.cancel();
             } catch (e) {}
             report(
               r.ok

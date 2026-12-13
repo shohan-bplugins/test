@@ -1,6 +1,7 @@
 import prisma from "../db.server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { sanitizeVideoRecord } from "../utils/sanitize";
+import { rewriteDriveUrls } from "../utils/driveStream.server";
 import { clientIp, hit, isLimited } from "../utils/rateLimit.server";
 
 
@@ -90,6 +91,7 @@ export const loader = async ({ params, request }) => {
       where: { id: params.id },
       select: {
         id: true,
+        shop: true,
         videoType: true,
         url: true,
         poster: true,
@@ -108,7 +110,8 @@ export const loader = async ({ params, request }) => {
     if (samePassword(stored, password ?? "")) {
       // Sanitised like the main settings API, and the password itself is
       // never sent back — the visitor already knows it.
-      const clean = sanitizeVideoRecord(data);
+      const { shop, ...record } = data;
+      const clean = rewriteDriveUrls(sanitizeVideoRecord(record), shop);
       if (clean?.data?.passwordProtected) {
         clean.data = {
           ...clean.data,

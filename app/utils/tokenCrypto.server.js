@@ -64,6 +64,27 @@ export function signState(payload, ttlSeconds = 600) {
   return `${body}.${sig}`;
 }
 
+const tagKey = () =>
+  createHash("sha256").update(`svp-cloud-tag:${secret()}`).digest();
+
+/**
+ * A short, NON-expiring signature of `value`, for URLs that are saved into
+ * player settings and must keep working (e.g. the storefront Drive stream).
+ * Its own key, so a tag can never pass as a signed state or vice versa.
+ */
+export function signTag(value) {
+  return createHmac("sha256", tagKey())
+    .update(String(value))
+    .digest("base64url")
+    .slice(0, 32);
+}
+
+export function verifyTag(value, tag) {
+  const expected = Buffer.from(signTag(value));
+  const given = Buffer.from(String(tag || ""));
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 /** The payload of a valid, unexpired state, or null. */
 export function verifyState(state) {
   const [body, sig] = String(state || "").split(".");

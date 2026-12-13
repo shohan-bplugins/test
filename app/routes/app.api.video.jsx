@@ -1,5 +1,6 @@
 import prisma from "../db.server";
 import { sanitizeVideoRecord } from "../utils/sanitize";
+import { rewriteDriveUrls } from "../utils/driveStream.server";
 
 
 export async function loader({ request }) {
@@ -53,6 +54,10 @@ if (request.method === "OPTIONS") {
     // Clean every stored setting before it reaches a storefront, so a payload
     // saved before input sanitising existed cannot run there.
     data = data.map(sanitizeVideoRecord);
+
+    // Google Drive files play through this app's stream route: browsers
+    // streaming the direct Drive API URL get a 403 from Google.
+    data = data.map((item) => rewriteDriveUrls(item, item.shop));
 
     // Hide video URLs if password-protected. The poster is kept on purpose:
     // it is what the storefront paints behind the password form, so a locked
