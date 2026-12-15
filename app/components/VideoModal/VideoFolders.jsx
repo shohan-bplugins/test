@@ -8,20 +8,27 @@ import {
   ButtonGroup,
   Text,
 } from "@shopify/polaris";
-import { appFetch, connectAccount } from "./cloudPickers";
+import {
+  appFetch,
+  connectAccount,
+  pickFromDropbox,
+  preloadDropbox,
+} from "./cloudPickers";
 import { useT } from "../../i18n";
 
 const LIBRARY_URL = "/app/api/library";
 const CLOUD_URL = "/app/api/cloud";
 
-// Google Drive is back with the drive.file scope + Google Picker (the merchant
-// chooses videos; the app sees only those). Dropbox stays hidden; its full
-// version is kept in backup-cloud-storage/. To restore it, add "dropbox".
-export const FOLDERS = ["shopify", "youtube", "vimeo", "gdrive"];
-const CLOUD = new Set(["gdrive", "dropbox"]);
+// Google Drive uses a connected account with the drive.file scope + Google
+// Picker (the merchant chooses videos; the app sees only those). Dropbox uses
+// only the Dropbox Chooser: no OAuth, so the Dropbox app needs no production
+// approval and has no user limit. Picked videos are saved to the library.
+export const FOLDERS = ["shopify", "youtube", "vimeo", "gdrive", "dropbox"];
+// Folders with a connected account (OAuth + CloudBrowser).
+const CLOUD = new Set(["gdrive"]);
 // Folders whose videos come from our own library (LibraryVideo rows) rather
 // than Shopify Files.
-const LIBRARY = CLOUD;
+const LIBRARY = new Set(["gdrive", "dropbox"]);
 
 // Which folder a Shopify file node belongs in. YouTube/Vimeo links added in
 // the picker are stored by Shopify as ExternalVideo files with a `host`.
@@ -69,8 +76,8 @@ export function useVideoFolders(filteredFiles) {
   useEffect(() => {
     if (!isLibrary) return;
     if (list.state === "idle" && !list.data) list.load(LIBRARY_URL);
-    if (cloud.state === "idle" && !cloud.data) cloud.load(CLOUD_URL);
-  }, [isLibrary, list, cloud]);
+    if (isCloud && cloud.state === "idle" && !cloud.data) cloud.load(CLOUD_URL);
+  }, [isLibrary, isCloud, list, cloud]);
 
   // Refresh the library after an add or remove completes.
   const lastMutation = useRef(null);
@@ -143,7 +150,7 @@ export function useVideoFolders(filteredFiles) {
     disconnectCloud,
     reloadConnections,
     reloadLibrary,
-    libraryLoading: isLibrary && (!list.data || !connections),
+    libraryLoading: isLibrary && (!list.data || (isCloud && !connections)),
     saving: mutate.state !== "idle",
     addToLibrary,
     removeFromLibrary,
@@ -181,12 +188,11 @@ export function FolderTabs({ folder, setFolder }) {
 }
 
 /**
- * The top of the Google Drive / Dropbox folders, kept deliberately simple:
+ * The top of the Google Drive folder, kept deliberately simple:
  *
  *   • not connected → one card with a single "Connect" button. Connecting is
  *     a one-time step. Afterwards CloudBrowser lists the account's videos:
- *     for Google Drive only the ones chosen in the Google Picker (drive.file),
- *     for Dropbox every video, kept in sync.
+ *     only the ones chosen in the Google Picker (drive.file).
  *   • connected     → nothing here; CloudBrowser shows the account and
  *                     Disconnect in its own header (a single, stable bar).
  *
@@ -261,6 +267,88 @@ export function CloudFolderPanel({ provider, connection, reloadConnections }) {
               disabled={!configured}
             >
               {t(`account.${provider}.connect`)}
+            </Button>
+          </BlockStack>
+        </Box>
+      </Box>
+    </div>
+  );
+}
+
+/**
+ * The top of the Dropbox folder: a "Choose from Dropbox" button that opens
+ * the Dropbox Chooser. Picked videos get permanent shared links, which the
+ * server rewrites to stream URLs and saves to the library (listed below).
+ * The Chooser needs only the app key and the app's domains listed under
+ * "Chooser / Saver / Embedder domains" in the Dropbox App Console.
+ */
+export function DropboxChooserPanel({ config, saving, addToLibrary }) {
+  const t = useT("media");
+  const anchor = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const appKey = config?.dropboxAppKey || "";
+  // The modal content lives in its own iframe; the Chooser must open from it.
+  const frame = () => anchor.current?.ownerDocument?.defaultView || window;
+
+  // Load dropins.js ahead of the click, so the Chooser's popup opens inside
+  // the click's user activation and isn't blocked.
+  useEffect(() => {
+    if (appKey) preloadDropbox(frame(), appKey);
+  }, [appKey]);
+
+  const choose = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const picked = await pickFromDropbox(frame(), { appKey });
+      if (picked.length) addToLibrary("dropbox", picked);
+    } catch (err) {
+      console.error("[cloud] Dropbox Chooser failed:", err);
+      setError(t("cloud.openFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div ref={anchor}>
+      <Box padding="300">
+        <Box
+          padding="500"
+          background="bg-surface-secondary"
+          borderWidth="025"
+          borderColor="border"
+          borderRadius="300"
+        >
+          <BlockStack gap="300" inlineAlign="center">
+            <Box maxWidth="460px">
+              <BlockStack gap="100" inlineAlign="center">
+                <Text as="p" alignment="center">
+                  {t("cloud.dropbox.help")}
+                </Text>
+                <Text as="p" tone="subdued" variant="bodySm" alignment="center">
+                  {t("cloud.dropbox.shareNote")}
+                </Text>
+              </BlockStack>
+            </Box>
+
+            {!appKey ? (
+              <Banner tone="warning">{t("cloud.dropbox.notConfigured")}</Banner>
+            ) : null}
+            {error ? (
+              <Banner tone="critical" onDismiss={() => setError(null)}>
+                {error}
+              </Banner>
+            ) : null}
+
+            <Button
+              variant="primary"
+              onClick={choose}
+              loading={busy || saving}
+              disabled={!appKey}
+            >
+              {t("cloud.dropbox.add")}
             </Button>
           </BlockStack>
         </Box>

@@ -3,14 +3,14 @@ import { LEGAL, legalPage } from "../utils/legalPage.server";
 // Public Privacy Policy: /privacy. Keep it in step with what the app really
 // stores (prisma/schema.prisma, utils/purgeShopData.server.js) and sends to
 // third parties (shopify.server.js → SwipeOne, app.api.track → country.is,
-// cloud connections). The same URL is registered as the privacy policy with
+// cloud connections, Dropbox Chooser). The same URL is registered as the privacy policy with
 // Google (OAuth consent screen), Dropbox, TikTok and Meta; /privacy#data-deletion
 // is the data deletion instructions URL for Meta and TikTok.
 
 const { appName, company, email } = LEGAL;
 
 const body = `
-<p>This Privacy Policy explains what information ${appName} (the "App"), provided by ${company} ("we", "us"), collects when a Shopify merchant installs and uses it, how that information is used, and the choices available. It covers data we receive from Shopify and from the services you can choose to connect: <strong>Google Drive</strong>, <strong>Dropbox</strong>, <strong>TikTok</strong> and <strong>Instagram</strong>. By installing or using the App you agree to this policy.</p>
+<p>This Privacy Policy explains what information ${appName} (the "App"), provided by ${company} ("we", "us"), collects when a Shopify merchant installs and uses it, how that information is used, and the choices available. It covers data we receive from Shopify and from the services you can choose to use for your videos: <strong>Google Drive</strong>, <strong>Dropbox</strong>, <strong>TikTok</strong> and <strong>Instagram</strong>. By installing or using the App you agree to this policy.</p>
 
 <h2>1. Information we collect</h2>
 
@@ -29,16 +29,16 @@ const body = `
   <li>Support tickets, feedback and review responses you send us from within the App.</li>
 </ul>
 
-<h3>1.3 Connected accounts (optional)</h3>
-<p>You may connect a Google Drive, Dropbox, TikTok or Instagram account so you can use your videos from it. Connecting is always your choice, and you can disconnect at any time.</p>
+<h3>1.3 Connected accounts and Dropbox videos (optional)</h3>
+<p>You may connect a Google Drive, TikTok or Instagram account so you can use your videos from it, and you may pick videos from Dropbox with the Dropbox Chooser. Dropbox is never connected to the App: you choose each video in Dropbox's own window. Using any of these services is always your choice, and you can disconnect an account or remove a video at any time.</p>
 <div class="table-wrap"><table>
   <tr><th>Service</th><th>What we access</th><th>What we store</th></tr>
   <tr><td>Google Drive</td><td>Your account name and email address; the video files you choose in the Google Picker (name, file ID, thumbnail, file type, size) and their sharing setting. We cannot see any other file in your Drive.</td><td>Encrypted access and refresh tokens; account name and email; details of the videos you add</td></tr>
-  <tr><td>Dropbox</td><td>Your account name and email address; the list of video files in your Dropbox (name, path, file ID, thumbnail, size); a shared link for videos you select</td><td>Encrypted access and refresh tokens; account name and email; details of the videos you add</td></tr>
+  <tr><td>Dropbox</td><td>Only the video files you choose in the Dropbox Chooser: a shared link for each one, its file name, file ID and size. We do not receive your Dropbox account details and cannot see any other file in your Dropbox.</td><td>Details of the videos you add. No Dropbox tokens or account details.</td></tr>
   <tr><td>TikTok</td><td>Your basic profile (display name, avatar, open ID); the list of your public videos (ID, title, cover image, embed link)</td><td>Encrypted access and refresh tokens; profile name; details of the videos you add</td></tr>
   <tr><td>Instagram</td><td>Your Business or Creator account's basic profile (username, account ID); your media (ID, caption, thumbnail, permalink, media type)</td><td>Encrypted access token; username; details of the videos you add</td></tr>
 </table></div>
-<p>"Details of the videos you add" means the video's ID, name, a thumbnail link and the link used to play it. Tokens are encrypted at rest with AES-256-GCM. Refresh tokens never leave our servers. To open the Google Picker, a short-lived Google access token (valid for about one hour) is sent only to your own browser while you are signed in to the App's admin; tokens are never sent to your storefront or its visitors. <strong>We do not download, copy or re-host your video files</strong>: they play from the original service. With Google Drive, the App can only access the video files you choose in the Google Picker; it cannot see or open any other file in your Drive. We do not read documents, photos or any other non-video files in your Dropbox.</p>
+<p>"Details of the videos you add" means the video's ID, name, a thumbnail link and the link used to play it. Tokens are encrypted at rest with AES-256-GCM. Refresh tokens never leave our servers. To open the Google Picker, a short-lived Google access token (valid for about one hour) is sent only to your own browser while you are signed in to the App's admin; tokens are never sent to your storefront or its visitors. <strong>We do not download, copy or re-host your video files</strong>: they play from the original service. With Google Drive, the App can only access the video files you choose in the Google Picker; it cannot see or open any other file in your Drive. With Dropbox, the App never has access to your account: Dropbox shows you its Chooser window, and the App receives only a shared link for each video you pick there.</p>
 
 <h3>1.4 Storefront visitors (video analytics)</h3>
 <p>To show merchants how their videos perform, the video player on your storefront records anonymous viewing statistics. For each play we store:</p>
@@ -63,7 +63,7 @@ const body = `
   <li>To provide customer support and to send you service and onboarding messages about the App.</li>
   <li>To keep the App secure and prevent abuse (for example, rate limiting).</li>
 </ul>
-<p><strong>We never</strong> sell personal information; use it for advertising, ad targeting or profiling; use data from Google, Dropbox, TikTok or Instagram to train artificial intelligence or machine learning models; or post, upload, edit or delete content in your connected accounts. The only change we make in a connected account is the sharing setting of a video you select, described in sections 3 and 4.</p>
+<p><strong>We never</strong> sell personal information; use it for advertising, ad targeting or profiling; use data from Google, Dropbox, TikTok or Instagram to train artificial intelligence or machine learning models; or post, upload, edit or delete content in your connected accounts. The only change made in your accounts is the sharing setting of a video you select (for Dropbox, Dropbox itself creates the shared link when you pick a video in its Chooser), described in sections 3 and 4.</p>
 
 <h2>3. Google API Services (Google Drive)</h2>
 <p>When you connect Google Drive, the App asks for this permission:</p>
@@ -83,7 +83,7 @@ const body = `
 <p>You can remove access from the App (Disconnect) or from your <a href="https://myaccount.google.com/permissions" rel="noopener">Google Account permissions page</a>.</p>
 
 <h2>4. Dropbox, TikTok and Instagram</h2>
-<p><strong>Dropbox.</strong> The App requests the Dropbox permissions <code>account_info.read</code>, <code>files.metadata.read</code>, <code>files.content.read</code>, <code>sharing.read</code> and <code>sharing.write</code>. We use them to list the video files in your Dropbox and to create or reuse a shared link for a video you select so it can play on your storefront. We do not upload, move or delete your files. Our use follows the <a href="https://www.dropbox.com/developers/terms" rel="noopener">Dropbox API Terms and Conditions</a>. You can remove access from the App or from your <a href="https://www.dropbox.com/account/connected_apps" rel="noopener">Dropbox connected apps</a>.</p>
+<p><strong>Dropbox.</strong> The App uses the Dropbox Chooser and does not connect to your Dropbox account, so it requests no Dropbox permissions and stores no Dropbox tokens. When you click <strong>Choose from Dropbox</strong>, Dropbox opens its own window, where you sign in to Dropbox (not to the App) and pick videos. Dropbox then gives the App a shared link for each video you picked, and we store that link with the file's name, ID and size so the video can play on your storefront. We cannot list, open, upload, move or delete any other file in your Dropbox. Our use follows the <a href="https://www.dropbox.com/developers/terms" rel="noopener">Dropbox API Terms and Conditions</a>. To stop a video from playing, remove it in the App's Dropbox tab, or delete its shared link in Dropbox; deleting the link stops it from playing anywhere.</p>
 <p><strong>TikTok.</strong> The App uses TikTok Login Kit and the Display API with the scopes <code>user.info.basic</code> and <code>video.list</code>, to show your profile name and your public videos so you can choose which ones to display on your store. Videos play through TikTok's official embed player; we do not download or re-host them. We never post to TikTok or access private videos, messages, followers or analytics. Our use follows the <a href="https://www.tiktok.com/legal/page/global/tik-tok-developer-terms-of-service/en" rel="noopener">TikTok Developer Terms of Service</a>. You can remove access from the App or in TikTok under Settings and privacy → Security → Manage app permissions.</p>
 <p><strong>Instagram.</strong> The App uses the Instagram API with Instagram Login and the scope <code>instagram_business_basic</code>, which works only with Instagram Business or Creator accounts. We use it to show your username and media so you can choose which videos to display on your store, using Instagram's official embed. We never post, comment, send messages or read insights. Our use follows the <a href="https://developers.facebook.com/terms/" rel="noopener">Meta Platform Terms</a> and <a href="https://developers.facebook.com/devpolicy/" rel="noopener">Developer Policies</a>. You can remove access from the App or in Instagram under Settings → Website permissions → Apps and websites.</p>
 <p>Each service also processes your data under its own privacy policy: <a href="https://policies.google.com/privacy" rel="noopener">Google</a>, <a href="https://www.dropbox.com/privacy" rel="noopener">Dropbox</a>, <a href="https://www.tiktok.com/legal/privacy-policy" rel="noopener">TikTok</a> and <a href="https://privacycenter.instagram.com/policy" rel="noopener">Instagram (Meta)</a>.</p>
@@ -104,7 +104,7 @@ const body = `
 <h2>6. Data retention</h2>
 <ul>
   <li><strong>Connected account tokens and profile details</strong> are kept until you disconnect the account or uninstall the App, then deleted immediately.</li>
-  <li><strong>Library videos</strong> are kept until you remove them, disconnect the account or uninstall the App. Removing a video deletes our record of it, never the original file or post.</li>
+  <li><strong>Library videos</strong> (including videos picked from Dropbox) are kept until you remove them, disconnect the account or uninstall the App. Removing a video deletes our record of it, never the original file or post.</li>
   <li><strong>Players, settings, analytics and billing records</strong> are kept while the App is installed.</li>
   <li><strong>Uninstalling the App</strong> deletes all of the above, plus sessions and Shopify access tokens, from our database. Shopify's <code>shop/redact</code> request, sent 48 hours after uninstall, triggers the same deletion again as a guarantee.</li>
 </ul>
@@ -112,7 +112,7 @@ const body = `
 <h2 id="data-deletion">7. How to delete your data</h2>
 <p>You can remove the App's access and delete your data at any time, in any of these ways:</p>
 <ol>
-  <li><strong>Disconnect in the App.</strong> In the App's video picker, open the Google Drive, Dropbox, TikTok or Instagram tab and choose <strong>Disconnect</strong>. We revoke the token with the provider where supported and immediately delete it and the account's profile details.</li>
+  <li><strong>Disconnect in the App.</strong> In the App's video picker, open the Google Drive, TikTok or Instagram tab and choose <strong>Disconnect</strong>. We revoke the token with the provider where supported and immediately delete it and the account's profile details. Dropbox is never connected, so there is nothing to disconnect: remove the videos from the Dropbox tab to delete our record of them.</li>
   <li><strong>Revoke access at the provider</strong> using the links in sections 3 and 4. We can then no longer reach your account; use option 3 to have the remaining records deleted.</li>
   <li><strong>Email us.</strong> Send a message to <a href="mailto:${email}?subject=Data%20deletion%20request">${email}</a> with the subject "Data deletion request" and your store's myshopify.com domain (or the connected account's username). We confirm by email and delete the data within 30 days.</li>
   <li><strong>Uninstall the App</strong> from your Shopify admin. This deletes all of your data at once, as described in section 6.</li>

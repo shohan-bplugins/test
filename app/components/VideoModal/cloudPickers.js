@@ -192,11 +192,20 @@ export async function pickFromGoogleDrive(
  * "preview" links are permanent shared links; the server rewrites them to the
  * raw-content host for streaming. ("direct" links expire after four hours.)
  */
-export async function pickFromDropbox(win, { appKey }) {
-  await loadScript(win, DROPBOX_SRC, {
+function loadDropbox(win, appKey) {
+  return loadScript(win, DROPBOX_SRC, {
     id: "dropboxjs",
     "data-app-key": appKey,
   });
+}
+
+/** Load dropins.js early, so the Chooser opens straight from the click. */
+export function preloadDropbox(win, appKey) {
+  loadDropbox(win, appKey).catch(() => {});
+}
+
+export async function pickFromDropbox(win, { appKey }) {
+  await loadDropbox(win, appKey);
   return new Promise((resolve) => {
     win.Dropbox.choose({
       linkType: "preview",

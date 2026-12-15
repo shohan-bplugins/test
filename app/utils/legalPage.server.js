@@ -8,7 +8,7 @@ export const LEGAL = {
   appName: "Video Player by bPlugins",
   company: "bPlugins",
   email: "support@bplugins.com",
-  updated: "November 30, 2026",
+  updated: "December 15, 2026",
 };
 
 export function legalPage({ title, bodyHtml, request }) {

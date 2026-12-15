@@ -38,7 +38,12 @@ import {
 import VideoPreview from "../VideoPreview/VideoPreview";
 import { useT } from "../../i18n";
 import { filterByDateRange } from "../../utils/dateRange";
-import { CloudFolderPanel, FolderTabs, useVideoFolders } from "./VideoFolders";
+import {
+  CloudFolderPanel,
+  DropboxChooserPanel,
+  FolderTabs,
+  useVideoFolders,
+} from "./VideoFolders";
 import CloudBrowser from "./CloudBrowser";
 import UploadQueue from "./UploadQueue";
 import "./VideoModal.css";
@@ -671,6 +676,12 @@ const VideoModal = ({ video }) => {
                         connection={folders.connections?.[folders.folder]}
                         reloadConnections={folders.reloadConnections}
                         onDriveChanged={() => setDriveRefresh((n) => n + 1)}
+                      />
+                    ) : folders.folder === "dropbox" ? (
+                      <DropboxChooserPanel
+                        config={folders.config}
+                        saving={folders.saving}
+                        addToLibrary={folders.addToLibrary}
                       />
                     ) : null}
                     {showCloudBrowser ? (
