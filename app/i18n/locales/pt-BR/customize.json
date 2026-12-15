@@ -310,7 +310,7 @@
   "popup.swipe.horizontal": "Da esquerda para a direita (como os Stories do Instagram)",
   "popup.swipe.vertical": "De cima para baixo (como Reels e TikTok)",
   "popup.controls": "Controles do visualizador",
-  "popup.controls.help": "Botões sobre o vídeo no visualizador de stories e Shorts e Reels. Tela cheia só aparece em um story que abre em um canto.",
+  "popup.controls.help": "Botões sobre o vídeo no visualizador de stories e Shorts e Reels.",
   "popup.controls.playPause": "Reproduzir / pausar (toque no vídeo)",
   "popup.controls.sound": "Silenciar / ativar som",
   "popup.controls.fullscreen": "Tela cheia",

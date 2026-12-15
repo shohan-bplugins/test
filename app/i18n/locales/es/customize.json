@@ -310,7 +310,7 @@
   "popup.swipe.horizontal": "De izquierda a derecha (como las Historias de Instagram)",
   "popup.swipe.vertical": "De arriba abajo (como Reels y TikTok)",
   "popup.controls": "Controles del visor",
-  "popup.controls.help": "Botones sobre el vídeo en el visor de historias y de Shorts y Reels. Pantalla completa solo aparece en una historia que se abre en una esquina.",
+  "popup.controls.help": "Botones sobre el vídeo en el visor de historias y de Shorts y Reels.",
   "popup.controls.playPause": "Reproducir / pausar (toca el vídeo)",
   "popup.controls.sound": "Silenciar / activar sonido",
   "popup.controls.fullscreen": "Pantalla completa",

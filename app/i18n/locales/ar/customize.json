@@ -316,7 +316,7 @@
   "popup.swipe.horizontal": "من اليسار إلى اليمين (مثل قصص Instagram)",
   "popup.swipe.vertical": "من الأعلى إلى الأسفل (مثل Reels وTikTok)",
   "popup.controls": "عناصر التحكم في العارض",
-  "popup.controls.help": "الأزرار فوق الفيديو في عارض القصص وShorts وReels. يظهر زر ملء الشاشة فقط في القصة التي تُفتح في الزاوية.",
+  "popup.controls.help": "الأزرار فوق الفيديو في عارض القصص وShorts وReels.",
   "popup.controls.playPause": "تشغيل / إيقاف مؤقت (اضغط على الفيديو)",
   "popup.controls.sound": "كتم / إلغاء كتم الصوت",
   "popup.controls.fullscreen": "ملء الشاشة",

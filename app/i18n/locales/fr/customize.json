@@ -310,7 +310,7 @@
   "popup.swipe.horizontal": "De gauche à droite (comme les Stories Instagram)",
   "popup.swipe.vertical": "De haut en bas (comme les Reels et TikTok)",
   "popup.controls": "Commandes du lecteur",
-  "popup.controls.help": "Boutons sur la vidéo dans le lecteur Story et Shorts & Reels. Le plein écran n’apparaît que pour une story qui s’ouvre dans un coin.",
+  "popup.controls.help": "Boutons sur la vidéo dans le lecteur Story et Shorts & Reels.",
   "popup.controls.playPause": "Lecture / pause (toucher la vidéo)",
   "popup.controls.sound": "Couper / rétablir le son",
   "popup.controls.fullscreen": "Plein écran",

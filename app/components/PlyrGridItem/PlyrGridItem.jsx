@@ -122,8 +122,15 @@ const PlyrGridItem = ({
         // Omitting it is supported; the YT IFrame API works it out.
         embedSrc = `https://www.youtube.com/embed/${vid}?iv_load_policy=3&modestbranding=1&playsinline=1&showinfo=0&rel=0&enablejsapi=1`;
       } else {
-        const vid = video.split("/").pop();
-        embedSrc = `https://player.vimeo.com/video/${vid}`;
+        // Only the id and the unlisted-video hash. The rest of the URL's
+        // query (Shopify's embedUrl carries player params) must not reach the
+        // iframe: Plyr reads `autoplay` / `loop` from an iframe's src and
+        // turns them on over our options, so every Vimeo tile autoplayed
+        // even with Autoplay off.
+        const m = video.match(/vimeo\.com\/(?:[\w-]+\/)*?(\d+)(?:\/([\da-f]+))?/i);
+        const vid = m ? m[1] : video.split("/").pop().split("?")[0];
+        const hash = video.match(/[?&]h=([\da-f]+)/i)?.[1] || m?.[2] || "";
+        embedSrc = `https://player.vimeo.com/video/${vid}${hash ? `?h=${hash}` : ""}`;
       }
 
       mediaEl = document.createElement("div");

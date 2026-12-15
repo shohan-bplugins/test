@@ -308,7 +308,7 @@
   "popup.swipe.horizontal": "왼쪽에서 오른쪽 (Instagram 스토리처럼)",
   "popup.swipe.vertical": "위에서 아래 (릴스와 TikTok처럼)",
   "popup.controls": "뷰어 컨트롤",
-  "popup.controls.help": "스토리 및 쇼츠·릴스 뷰어에서 동영상 위에 표시되는 버튼입니다. 전체 화면은 모서리에서 열리는 스토리에서만 표시됩니다.",
+  "popup.controls.help": "스토리 및 쇼츠·릴스 뷰어에서 동영상 위에 표시되는 버튼입니다.",
   "popup.controls.playPause": "재생 / 일시정지 (동영상 탭)",
   "popup.controls.sound": "음소거 / 음소거 해제",
   "popup.controls.fullscreen": "전체 화면",

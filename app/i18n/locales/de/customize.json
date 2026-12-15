@@ -308,7 +308,7 @@
   "popup.swipe.horizontal": "Von links nach rechts (wie Instagram Stories)",
   "popup.swipe.vertical": "Von oben nach unten (wie Reels und TikTok)",
   "popup.controls": "Steuerelemente des Viewers",
-  "popup.controls.help": "Schaltflächen über dem Video im Story- und Shorts-&-Reels-Viewer. Vollbild erscheint nur bei einer Story, die sich in einer Ecke öffnet.",
+  "popup.controls.help": "Schaltflächen über dem Video im Story- und Shorts-&-Reels-Viewer.",
   "popup.controls.playPause": "Wiedergabe / Pause (Video antippen)",
   "popup.controls.sound": "Ton aus / ein",
   "popup.controls.fullscreen": "Vollbild",

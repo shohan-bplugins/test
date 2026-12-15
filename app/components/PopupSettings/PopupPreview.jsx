@@ -296,6 +296,25 @@ export default function PopupPreview({
 }) {
   const t = useT("customize");
   const [open, setOpen] = useState(null); // { index, auto }
+  // "svp-pp-in" goes on two frames after the popup is drawn (as on the store,
+  // svpPopupOpen), so the open animation (fade / zoom / slide) has a start
+  // state to transition from. Rendering with it already set showed no
+  // animation at all. Replays when the merchant changes the animation.
+  const [entered, setEntered] = useState(false);
+  const shown = !!open;
+  const openAnim = popup.style?.animation;
+  useEffect(() => {
+    setEntered(false);
+    if (!shown) return undefined;
+    let f2 = 0;
+    const f1 = requestAnimationFrame(() => {
+      f2 = requestAnimationFrame(() => setEntered(true));
+    });
+    return () => {
+      cancelAnimationFrame(f1);
+      cancelAnimationFrame(f2);
+    };
+  }, [shown, openAnim]);
   const carRef = useRef(null);
   const [carEnds, setCarEnds] = useState({ start: true, end: true });
   const [loading, setLoading] = useState(false);
@@ -1160,8 +1179,8 @@ export default function PopupPreview({
       <div
         className={
           story
-            ? `svp-pp-root svp-pp-in svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"}${reels ? " svp-pp-reels" : ""} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}${ctl.playPause ? "" : " svp-pp-snopause"}${scrubbing ? " svp-pp-sscrub" : ""}`
-            : `svp-pp-root svp-pp-in svp-pp-${lightbox ? "lightbox" : popup.mode} svp-pp-anim-${st.animation}${corner ? ` svp-pp-corner svp-pp-pos-${st.position}` : ""}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}`
+            ? `svp-pp-root${entered ? " svp-pp-in" : ""} svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"}${reels ? " svp-pp-reels" : ""} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}${ctl.playPause ? "" : " svp-pp-snopause"}${scrubbing ? " svp-pp-sscrub" : ""}`
+            : `svp-pp-root${entered ? " svp-pp-in" : ""} svp-pp-${lightbox ? "lightbox" : popup.mode} svp-pp-anim-${st.animation}${corner ? ` svp-pp-corner svp-pp-pos-${st.position}` : ""}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}`
         }
         style={{ "--svp-pp-ov": hexToRgba(st.overlayColor, st.overlayOpacity / 100) }}
         onPointerMove={multi ? wake : undefined}

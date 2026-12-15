@@ -539,7 +539,9 @@ export default function PopupSettings({
                   <Text as="p" variant="bodySm" tone="subdued">
                     {t("popup.controls.help")}
                   </Text>
-                  {VIEWER_CONTROLS.map((k) => (
+                  {/* No Fullscreen here: the button only exists on a story
+                      that opens in a corner, never in this lightbox viewer. */}
+                  {VIEWER_CONTROLS.filter((k) => k !== "fullscreen").map((k) => (
                     <ToggleControl
                       key={k}
                       label={t(`popup.controls.${k}`)}

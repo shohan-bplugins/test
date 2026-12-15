@@ -5873,10 +5873,10 @@ function svpPopupInjectCss() {
     "html.svp-pp-lock,html.svp-pp-lock body{overflow:hidden!important}" +
     ".svp-pp-root{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}" +
     ".svp-pp-root *{box-sizing:border-box}" +
-    ".svp-pp-backdrop{position:absolute;inset:0;background:var(--svp-pp-ov,rgba(0,0,0,.5));opacity:0;transition:opacity .25s ease}" +
-    ".svp-pp-dialog{position:relative;width:min(var(--svp-pp-w),calc(100vw - 32px),calc((100vh - var(--svp-pp-chrome,150px)) * var(--svp-pp-arn,1.7778)));opacity:0;transition:opacity .25s ease,transform .25s ease,width .3s ease;outline:none}" +
+    ".svp-pp-backdrop{position:absolute;inset:0;background:var(--svp-pp-ov,rgba(0,0,0,.5));opacity:0;transition:opacity .6s ease}" +
+    ".svp-pp-dialog{position:relative;width:min(var(--svp-pp-w),calc(100vw - 32px),calc((100vh - var(--svp-pp-chrome,150px)) * var(--svp-pp-arn,1.7778)));opacity:0;transition:opacity .7s ease,transform .8s cubic-bezier(.22,1,.36,1),width .3s ease;outline:none}" +
     "@supports(height:100dvh){.svp-pp-dialog{width:min(var(--svp-pp-w),calc(100vw - 32px),calc((100dvh - var(--svp-pp-chrome,150px)) * var(--svp-pp-arn,1.7778)))}}" +
-    ".svp-pp-anim-zoom .svp-pp-dialog{transform:scale(.92)}.svp-pp-anim-slide .svp-pp-dialog{transform:translateY(32px)}" +
+    ".svp-pp-anim-zoom .svp-pp-dialog{transform:scale(.55)}.svp-pp-anim-slide .svp-pp-dialog{transform:translateY(180px)}" +
     ".svp-pp-root.svp-pp-in .svp-pp-backdrop,.svp-pp-root.svp-pp-in .svp-pp-dialog{opacity:1;transform:none}" +
     ".svp-pp-stage{position:relative}" +
     ".svp-pp-media{position:relative;width:100%;aspect-ratio:var(--svp-pp-ar,16/9);background:#0b0b0b center/cover no-repeat;border-radius:12px;overflow:hidden}" +
@@ -5933,10 +5933,10 @@ function svpPopupInjectCss() {
     ".svp-pp-lightbox .svp-pp-close{position:relative;top:auto;right:auto;flex:none;width:44px;height:44px;margin-left:auto;background:rgba(255,255,255,.14)}" +
     ".svp-pp-lightbox .svp-pp-close:hover{background:rgba(255,255,255,.26)}" +
     ".svp-pp-main{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 16px}" +
-    ".svp-pp-frame{position:relative;width:min(var(--svp-pp-w),calc(100vw - var(--svp-pp-side,32px)),calc((100vh - var(--svp-pp-chrome,150px)) * var(--svp-pp-arn,1.7778)));transition:transform .25s ease,width .3s ease}" +
+    ".svp-pp-frame{position:relative;width:min(var(--svp-pp-w),calc(100vw - var(--svp-pp-side,32px)),calc((100vh - var(--svp-pp-chrome,150px)) * var(--svp-pp-arn,1.7778)));transition:transform .8s cubic-bezier(.22,1,.36,1),width .3s ease}" +
     "@supports(height:100dvh){.svp-pp-frame{width:min(var(--svp-pp-w),calc(100vw - var(--svp-pp-side,32px)),calc((100dvh - var(--svp-pp-chrome,150px)) * var(--svp-pp-arn,1.7778)))}}" +
     ".svp-pp-lightbox.svp-pp-multi{--svp-pp-side:160px}" +
-    ".svp-pp-lightbox.svp-pp-anim-zoom .svp-pp-frame{transform:scale(.94)}.svp-pp-lightbox.svp-pp-anim-slide .svp-pp-frame{transform:translateY(28px)}" +
+    ".svp-pp-lightbox.svp-pp-anim-zoom .svp-pp-frame{transform:scale(.55)}.svp-pp-lightbox.svp-pp-anim-slide .svp-pp-frame{transform:translateY(160px)}" +
     ".svp-pp-lightbox.svp-pp-in .svp-pp-frame{transform:none}" +
     ".svp-pp-lightbox .svp-pp-media{border-radius:10px;box-shadow:0 24px 80px rgba(0,0,0,.55)}" +
     ".svp-pp-lightbox .svp-pp-cta{width:max-content;max-width:100%;min-width:200px;margin:16px auto 0;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.3)}" +
@@ -6179,7 +6179,7 @@ function svpPopupInjectCss() {
     ".svp-pp-scorner.svp-pp-sdir-v .svp-pp-prev,.svp-pp-scorner.svp-pp-sdir-v .svp-pp-next{left:auto!important;right:6px!important;transform:translateY(-50%)}" +
     ".svp-pp-scorner.svp-pp-sdir-v .svp-pp-prev{top:calc(50% - 21px)!important}.svp-pp-scorner.svp-pp-sdir-v .svp-pp-next{top:calc(50% + 21px)!important}" +
     "@media(hover:none),(pointer:coarse){.svp-pp-scorner .svp-pp-nav{display:none}}" +
-    ".svp-pp-scorner.svp-pp-anim-slide .svp-pp-dialog,.svp-pp-scorner.svp-pp-anim-zoom .svp-pp-dialog{transform:translateY(16px);opacity:0;transition:opacity .25s ease,transform .25s ease}" +
+    ".svp-pp-scorner.svp-pp-anim-slide .svp-pp-dialog,.svp-pp-scorner.svp-pp-anim-zoom .svp-pp-dialog{transform:translateY(100px);opacity:0;transition:opacity .7s ease,transform .8s cubic-bezier(.22,1,.36,1)}" +
     ".svp-pp-scorner.svp-pp-in .svp-pp-dialog{transform:none;opacity:1}" +
     "@media(max-width:600px){.svp-pp-scorner .svp-pp-dialog{width:min(var(--svp-pp-cw,340px),62vw,calc((100vh - 90px) * .5625))}.svp-pp-spos-bottom-right .svp-pp-dialog,.svp-pp-spos-top-right .svp-pp-dialog{right:12px}.svp-pp-spos-bottom-left .svp-pp-dialog,.svp-pp-spos-top-left .svp-pp-dialog{left:12px}.svp-pp-spos-bottom-right .svp-pp-dialog,.svp-pp-spos-bottom-left .svp-pp-dialog{bottom:12px}.svp-pp-spos-top-right .svp-pp-dialog,.svp-pp-spos-top-left .svp-pp-dialog{top:12px}}" +
     "@media(max-width:600px){.svp-pp-reels .svp-pp-shead{padding-top:max(24px,calc(env(safe-area-inset-top,0px) + 20px))}.svp-pp-reels .svp-pp-sbar{top:max(10px,calc(env(safe-area-inset-top,0px) + 6px))}.svp-pp-reels .svp-pp-savatar,.svp-pp-reels .svp-pp-stitle{bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 16px))}}" +
@@ -10518,9 +10518,38 @@ window.svpRefresh = function () {
                         // Auto scroll never stops moving, and "all" keeps
                         // every video in view playing: no pause on scroll.
                         if (marquee || carouselPlay === "all") return;
+                        // Only videos the scroll took out of view. Pausing
+                        // all of them stopped the one the shopper had just
+                        // started: Firefox keeps an arrow's scroll creeping
+                        // for ~1s (it snaps a second time after reaching the
+                        // target), so a play clicked meanwhile was paused
+                        // 150ms later — "sometimes the video doesn't play".
                         clearTimeout(_scrollPauseTimer);
                         _scrollPauseTimer = setTimeout(() => {
-                          pauseAllPlayers();
+                          const tr = track.getBoundingClientRect();
+                          allPlyrInstances.forEach((p) => {
+                            try {
+                              if (
+                                !p ||
+                                !p.playing ||
+                                pipPlayers.has(p) ||
+                                fsPlayers.has(p)
+                              )
+                                return;
+                              const c = p.elements && p.elements.container;
+                              const r = c && c.getBoundingClientRect();
+                              if (!r || !(r.width > 0)) return;
+                              const seen =
+                                Math.max(
+                                  0,
+                                  Math.min(r.right, tr.right) -
+                                    Math.max(r.left, tr.left),
+                                ) / r.width;
+                              if (seen < 0.5) p.pause();
+                            } catch (e) {
+                              /* ignore destroyed players */
+                            }
+                          });
                         }, 150);
                       });
 

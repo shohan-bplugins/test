@@ -308,7 +308,7 @@
   "popup.swipe.horizontal": "左から右（Instagram ストーリーズ風）",
   "popup.swipe.vertical": "上から下（リール・TikTok 風）",
   "popup.controls": "ビューアーのコントロール",
-  "popup.controls.help": "ストーリーおよびショート＆リールのビューアーで動画の上に表示するボタン。全画面ボタンは隅に開くストーリーでのみ表示されます。",
+  "popup.controls.help": "ストーリーおよびショート＆リールのビューアーで動画の上に表示するボタン。",
   "popup.controls.playPause": "再生 / 一時停止（動画をタップ）",
   "popup.controls.sound": "ミュート / ミュート解除",
   "popup.controls.fullscreen": "全画面",

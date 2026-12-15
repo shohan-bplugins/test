@@ -308,7 +308,7 @@
   "popup.swipe.horizontal": "Van links naar rechts (zoals Instagram Stories)",
   "popup.swipe.vertical": "Van boven naar beneden (zoals Reels en TikTok)",
   "popup.controls": "Bediening van de viewer",
-  "popup.controls.help": "Knoppen over de video in de story- en Shorts & Reels-viewer. Volledig scherm verschijnt alleen bij een story die in een hoek opent.",
+  "popup.controls.help": "Knoppen over de video in de story- en Shorts & Reels-viewer.",
   "popup.controls.playPause": "Afspelen / pauzeren (tik op de video)",
   "popup.controls.sound": "Dempen / geluid aan",
   "popup.controls.fullscreen": "Volledig scherm",
