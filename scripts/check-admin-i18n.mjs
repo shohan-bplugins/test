@@ -13,8 +13,10 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+// fileURLToPath, not .pathname: .pathname keeps %20 for spaces in the path.
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const LOCALES = join(ROOT, "app/i18n/locales");
 const enOnly = process.argv.includes("--en-only");
 const problems = [];

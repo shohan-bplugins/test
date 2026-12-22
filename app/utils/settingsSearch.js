@@ -58,11 +58,14 @@ const SYNONYM_GROUPS = [
   ["mute", "muted", "sound", "volume", "audio", "silent"],
   ["autoplay", "automatic", "autostart"],
   ["loop", "repeat", "replay"],
+  ["share", "sharing", "social", "facebook", "whatsapp", "pinterest", "twitter"],
   ["captions", "caption", "subtitles", "subtitle", "cc", "vtt", "srt", "transcript"],
   ["watermark", "logo"],
   ["password", "protect", "protected", "lock", "private"],
   ["overlay", "cta", "headline"],
-  ["popup", "lightbox", "modal"],
+  // Popup and Lightbox are separate sections: "lightbox" is not a synonym
+  // of "popup", so each search finds its own section first.
+  ["popup", "modal"],
   ["shoppable", "product", "products", "cart", "buy", "shop"],
   ["controls", "control", "toolbar"],
   ["ratio", "aspect", "proportion"],

@@ -43,11 +43,11 @@ import {
   carouselTilesInView,
   carouselIsCentered,
   normalizePopup,
-  singlePlayerPopup,
+  popupLayout,
   storiesPopup,
+  isGridOpener,
 } from "../utils/popupSettings";
-import PopupSettings from "../components/PopupSettings/PopupSettings";
-import SinglePopupSettings from "../components/PopupSettings/SinglePopupSettings";
+import { PopupLightboxTabs } from "../components/PopupSettings/PopupSettings";
 import PopupPreview from "../components/PopupSettings/PopupPreview";
 import ShoppableSettings from "../components/ShoppableSettings/ShoppableSettings";
 import ShoppablePreview from "../components/ShoppableSettings/ShoppablePreview";
@@ -56,6 +56,11 @@ import { DEFAULT_SHOPPABLE, normalizeShoppable } from "../utils/shoppable";
 import { DEFAULT_BANNER, normalizeBanner } from "../utils/bannerSettings";
 import BannerSettings from "../components/BannerSettings/BannerSettings";
 import BannerPreview from "../components/BannerSettings/BannerPreview";
+import ShareSettings, {
+  useShareLabel,
+} from "../components/ShareSettings/ShareSettings";
+import { attachSharePreview } from "../components/ShareSettings/sharePreview";
+import { normalizeShare } from "../utils/shareSettings";
 import {
   fetchShopProducts,
   refreshTags,
@@ -79,9 +84,12 @@ import {
   ChevronLeftIcon,
   CheckIcon,
   ClipboardIcon,
-  PlayCircleIcon,
   CartIcon,
   ImageIcon,
+  LayoutPopupIcon,
+  ChevronDownIcon,
+  LayoutSidebarLeftIcon,
+  ShareIcon,
 } from "@shopify/polaris-icons";
 import {
   Banner,
@@ -166,7 +174,6 @@ export const links = () => [
   { rel: "stylesheet", href: captionsUrl },
 ];
 
-
 export const loader = async ({ params, request }) => {
   const { admin, session } = await authenticate.admin(request);
   // Confirm the stored plan against Shopify billing before anything reads it.
@@ -178,9 +185,12 @@ export const loader = async ({ params, request }) => {
       where: { id: params.id, shop: session.shop },
     });
     if (!stored)
-      throw new Response(getServerT(request, "customize")("errors.playerNotFound"), {
-        status: 404,
-      });
+      throw new Response(
+        getServerT(request, "customize")("errors.playerNotFound"),
+        {
+          status: 404,
+        },
+      );
     // Records saved before input sanitising existed are cleaned on the way out
     // too, so an old payload renders as text in the editor instead of running.
     const video = sanitizeVideoRecord(stored);
@@ -383,7 +393,10 @@ export const action = async ({ request }) => {
   const targetId = formData.get("id");
   if (targetId) {
     const owned = await prisma.video
-      .findFirst({ where: { id: String(targetId), shop: session.shop }, select: { id: true } })
+      .findFirst({
+        where: { id: String(targetId), shop: session.shop },
+        select: { id: true },
+      })
       .catch(() => null);
     if (!owned)
       return json(
@@ -394,8 +407,14 @@ export const action = async ({ request }) => {
 
   // Pagination cursors are opaque base64 tokens from Shopify; anything else is
   // dropped so it cannot alter the GraphQL query it is spliced into.
-  const endCursor = String(formData.get("endCursor") || "").replace(/[^A-Za-z0-9+/=_-]/g, "");
-  const startCursor = String(formData.get("startCursor") || "").replace(/[^A-Za-z0-9+/=_-]/g, "");
+  const endCursor = String(formData.get("endCursor") || "").replace(
+    /[^A-Za-z0-9+/=_-]/g,
+    "",
+  );
+  const startCursor = String(formData.get("startCursor") || "").replace(
+    /[^A-Za-z0-9+/=_-]/g,
+    "",
+  );
 
   if (endCursor) {
     // Helper function to fetch files
@@ -1197,16 +1216,12 @@ export const action = async ({ request }) => {
           watermark: parseSettings(formData.get("watermark")),
           overlay: parseSettings(formData.get("overlay")),
           captions: parseSettings(formData.get("captions")),
-          // Popup & Lightbox display mode — whitelisted field by field.
+          // Popup / Lightbox / Viewer Style — whitelisted field by field.
+          // Stories now live in the grid's View mode; the popup sections no
+          // longer offer them.
           popup: (() => {
-            // Stories now live in the grid's View mode; the popup panel no
-            // longer offers them.
-            const p = normalizePopup(parseSettings(formData.get("popup")));
-            const popup = { ...p, trigger: { ...p.trigger, view: "grid" } };
-            // A single player opens only as a centered lightbox.
-            return formData.get("playerType") === "multiple"
-              ? popup
-              : singlePlayerPopup(popup);
+            const p = popupLayout(parseSettings(formData.get("popup")));
+            return { ...p, trigger: { ...p.trigger, view: "grid" } };
           })(),
           translations: (() => {
             try {
@@ -1271,7 +1286,10 @@ export const action = async ({ request }) => {
         updateVideo = await prisma.video.update({
           where: { id: formData.get("id") },
           data: {
-            title: sanitizeSettings(String(formData.get("title") ?? ""), "title"),
+            title: sanitizeSettings(
+              String(formData.get("title") ?? ""),
+              "title",
+            ),
             videoType: cssValue(formData.get("videoType") ?? ""),
             url: safeUrl(String(formData.get("url") ?? "")),
             vimeo: safeUrl(String(formData.get("vimeo") ?? "")),
@@ -1282,7 +1300,12 @@ export const action = async ({ request }) => {
             repeat: formData.get("repeat") === "true" ? true : false,
             controls: parseSettings(formData.get("controls")),
             styles: parseSettings(formData.get("styles")),
-            options: parseSettings(formData.get("options")),
+            options: (() => {
+              // Social share is whitelisted like popup / banner: only known
+              // values are stored (utils/shareSettings.js).
+              const o = parseSettings(formData.get("options"));
+              return { ...o, share: normalizeShare(o.share) };
+            })(),
             data: mergedData,
           },
         });
@@ -1372,12 +1395,59 @@ const Customize = () => {
   const tNav = useT("nav");
   // Settings search keywords for sections drawn by custom components: the
   // search only sees labels passed as props, so feed it their own strings.
+  // Popup, Lightbox and Viewer Style each get the popup.* strings of their
+  // own controls.
+  const popupSearch = {
+    popup: useSearchText("customize", [
+      "popup.popup.",
+      "popup.trigger",
+      "popup.button.",
+      "popup.thumb.",
+      "popup.align",
+      "popup.selector",
+      "popup.link.",
+      "popup.size",
+      "popup.shape",
+      "popup.auto",
+      "popup.position",
+      "popup.background",
+      "popup.overlay",
+      "popup.closing",
+      "popup.showClose",
+      "popup.closeOn",
+    ]),
+    lightbox: useSearchText("customize", [
+      "popup.lightbox.",
+      "popup.size",
+      "popup.shape",
+      "popup.auto",
+      "popup.lbButtons",
+      "popup.gallery",
+      "popup.background",
+      "popup.overlay",
+      "popup.closing",
+      "popup.showClose",
+      "popup.closeOn",
+    ]),
+    viewer: useSearchText("customize", [
+      "popup.viewer",
+      "popup.swipe",
+      "popup.animation",
+      "popup.cta.",
+      "popup.controls",
+    ]),
+  };
   const searchWords = {
     videoItems: useSearchText("multiVideo", ["item."]),
     gridLayout: useSearchText("multiVideo", ["grid."]),
-    popup: useSearchText("customize", ["popup."]),
+    popupLightbox: [
+      popupSearch.popup,
+      popupSearch.lightbox,
+      popupSearch.viewer,
+    ].join(" \u0001 "),
     banner: useSearchText("customize", ["banner."]),
     shoppable: useSearchText("customize", ["shoppable."]),
+    share: useSearchText("customize", ["share."]),
   };
   const tc = useT("common");
   const tctl = useT("controls");
@@ -1404,6 +1474,19 @@ const Customize = () => {
   const goBack = useGoBack("/app/videos");
   const loaderData = useLoaderData({ data: location?.pathname?.split("/")[3] });
   const [isVideoReady, setIsVideoReady] = useState(false);
+  // Mobile only: the settings sidebar fills the screen (hiding the preview),
+  // so it starts minimized to an icon rail with the preview beside it. The toggle is hidden on
+  // wider screens, and the rail only applies there (CSS media query).
+  const [sidebarMini, setSidebarMini] = useState(true);
+  const [isNarrow, setIsNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const sync = () => setIsNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const sidebarCompact = isNarrow && sidebarMini;
 
   const { allFiles: initialFiles } = useLoaderData();
   const [files, setFiles] = useState(initialFiles);
@@ -1497,17 +1580,16 @@ const Customize = () => {
     const d = loaderData?.video?.data || {};
     return migrateLegacyStories(
       normalizePopup(d.popup || DEFAULT_POPUP),
-      d.gridSettings ? normalizeGridSettings(d.gridSettings) : DEFAULT_GRID_SETTINGS,
+      d.gridSettings
+        ? normalizeGridSettings(d.gridSettings)
+        : DEFAULT_GRID_SETTINGS,
       d.playerType === "multiple",
     );
   });
-  // A single player opens only as a centered lightbox, so one saved with a
-  // corner popup shows (and saves) as the lightbox.
-  const [popup, setPopup] = useState(() =>
-    loaderData?.video?.data?.playerType === "multiple"
-      ? initialLayout.popup
-      : singlePlayerPopup(initialLayout.popup),
-  );
+  // Popup (a window over the page), Lightbox (a full-screen viewer) and
+  // Viewer Style (how the video is presented) all edit this one object.
+  // Popup and Lightbox each have their own on / off; one at a time.
+  const [popup, setPopup] = useState(() => popupLayout(initialLayout.popup));
 
   // Video banner (Pro, single players). Missing on older players, so it
   // starts switched off and they keep the look they had.
@@ -1517,6 +1599,11 @@ const Customize = () => {
 
   // Shoppable video (Pro): product tags inside the video. Missing on older
   // players, so it starts switched off with no products.
+  // Social share button (options.share): off by default.
+  const [share, setShare] = useState(() =>
+    normalizeShare(loaderData?.video?.options?.share),
+  );
+  const shareLabel = useShareLabel();
   const [shoppable, setShoppable] = useState(() =>
     normalizeShoppable(loaderData?.video?.data?.shoppable || DEFAULT_SHOPPABLE),
   );
@@ -1640,11 +1727,23 @@ const Customize = () => {
       ),
     }));
 
-  const removeCaptionTrack = (index) =>
+  const removeCaptionTrack = (index) => {
     setCaptions((prev) => ({
       ...prev,
       tracks: prev.tracks.filter((_, i) => i !== index),
     }));
+    setCapOpen((o) => o.filter((_, i) => i !== index));
+  };
+
+  // Which track cards are expanded, in the same order as captions.tracks.
+  // Saved tracks start collapsed; newly added ones open.
+  const [capOpen, setCapOpen] = useState([]);
+  const toggleCaptionCard = (index) =>
+    setCapOpen((o) => {
+      const next = [...o];
+      next[index] = !o[index];
+      return next;
+    });
 
   // Only one track can be the browser default, so setting one clears the rest.
   const setDefaultCaptionTrack = (index) =>
@@ -1667,15 +1766,19 @@ const Customize = () => {
   const capDraggedRef = useRef(false);
 
   const moveCaptionTrack = (from, to) => {
-    setCaptions((prev) => {
-      const tracks = [...(prev.tracks || [])];
-      if (from < 0 || from >= tracks.length) return prev;
-      const [moved] = tracks.splice(from, 1);
+    const total = (captions?.tracks || []).length;
+    if (from < 0 || from >= total) return;
+    const reorder = (list) => {
+      const arr = [...list];
+      const [moved] = arr.splice(from, 1);
       // Account for the removed item shifting later positions left by one.
       const target = from < to ? to - 1 : to;
-      tracks.splice(Math.max(0, Math.min(target, tracks.length)), 0, moved);
-      return { ...prev, tracks };
-    });
+      arr.splice(Math.max(0, Math.min(target, arr.length)), 0, moved);
+      return arr;
+    };
+    setCaptions((prev) => ({ ...prev, tracks: reorder(prev.tracks || []) }));
+    // The open / closed state moves with its card.
+    setCapOpen((o) => reorder(Array.from({ length: total }, (_, i) => !!o[i])));
   };
 
   const capDragReset = () => {
@@ -1689,11 +1792,14 @@ const Customize = () => {
       e.dataTransfer.effectAllowed = "move";
       try {
         e.dataTransfer.setData("text/plain", String(i));
-        // Use the chip itself as the drag ghost, grabbed at the cursor, so the
-        // image tracks the pointer instead of the browser's washed-out default.
-        const rect = e.currentTarget.getBoundingClientRect();
+        // Use the card itself as the drag ghost (dragged by its handle),
+        // grabbed at the cursor, so the image tracks the pointer instead of
+        // the browser's washed-out default.
+        const ghost =
+          e.currentTarget.closest(".vp-cap-track") || e.currentTarget;
+        const rect = ghost.getBoundingClientRect();
         e.dataTransfer.setDragImage(
-          e.currentTarget,
+          ghost,
           e.clientX - rect.left,
           e.clientY - rect.top,
         );
@@ -1706,13 +1812,13 @@ const Customize = () => {
         setCapInsertAt(i);
       }, 0);
     },
+    // Cards stack vertically, so the drop side follows the cursor's Y.
     over: (e, i) => {
       if (capDragIndex === null) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
-      // Chips flow horizontally, so the drop side follows the cursor's X.
       const rect = e.currentTarget.getBoundingClientRect();
-      const at = e.clientX - rect.left > rect.width / 2 ? i + 1 : i;
+      const at = e.clientY - rect.top > rect.height / 2 ? i + 1 : i;
       if (at !== capInsertAt) setCapInsertAt(at);
     },
     // Dropping on the container's empty space appends to the end.
@@ -1737,13 +1843,14 @@ const Customize = () => {
         capDraggedRef.current = false;
       }, 0);
     },
-    // Move a chip with the keyboard so reordering isn't mouse-only.
+    // Move a card with the keyboard (focus its handle) so reordering isn't
+    // mouse-only.
     keyDown: (e, i) => {
       const total = (captions?.tracks || []).length;
-      if (e.key === "ArrowLeft" && i > 0) {
+      if (e.key === "ArrowUp" && i > 0) {
         e.preventDefault();
         moveCaptionTrack(i, i - 1);
-      } else if (e.key === "ArrowRight" && i < total - 1) {
+      } else if (e.key === "ArrowDown" && i < total - 1) {
         e.preventDefault();
         moveCaptionTrack(i, i + 2);
       }
@@ -1756,6 +1863,11 @@ const Customize = () => {
   const insertCaptionTracks = (added) => {
     if (!added?.length) return;
     setCaptionError("");
+    const before = (captions?.tracks || []).length;
+    setCapOpen((o) => [
+      ...Array.from({ length: before }, (_, i) => !!o[i]),
+      ...added.map(() => true),
+    ]);
     setCaptions((prev) => {
       const existing = prev.tracks || [];
       const tracks = [...existing, ...added];
@@ -1860,6 +1972,9 @@ const Customize = () => {
   const [file, setFile] = useState([]);
   const [uploadedAndSelectedFile, setUploadedAndSelectedFile] = useState([]);
   const [uploadedAndSelectedImg, setUploadedAndSelectedImg] = useState([]);
+  // What the shared image picker ("upload-img") is choosing for: the
+  // poster (default) or the popup's custom thumbnail.
+  const imgTargetRef = useRef("poster");
   const [uploadedAndSelectedLogo, setUploadedAndSelectedLogo] = useState([]);
   const loading =
     ["loading", "submitting"]?.includes(nav.state) && nav.formMethod === "PUT";
@@ -2046,7 +2161,11 @@ const Customize = () => {
     // that reaches the page is put straight back.
     const pin = (e) => {
       const t = e.target;
-      if (t === document || t === document.documentElement || t === document.body) {
+      if (
+        t === document ||
+        t === document.documentElement ||
+        t === document.body
+      ) {
         if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
         return;
       }
@@ -2193,7 +2312,14 @@ const Customize = () => {
     const imgThumb =
       uploadedAndSelectedImg?.preview?.image?.url ||
       uploadedAndSelectedImg?.preview?.image?.src;
-    if (imgThumb) {
+    if (imgThumb && imgTargetRef.current === "popupThumb") {
+      // Picked for the popup's custom thumbnail (Popup → Thumbnail image).
+      imgTargetRef.current = "poster";
+      setPopup((p) => ({
+        ...p,
+        trigger: { ...p.trigger, thumbnailImage: imgThumb },
+      }));
+    } else if (imgThumb) {
       // For multi-video, update the active item's poster
       if (isMultiplePlayer && activeItemIndex !== null) {
         setMultiItems((prev) =>
@@ -2351,7 +2477,10 @@ const Customize = () => {
     if (!isMultiplePlayer || !trackId || mode === "click") return;
     const track = document.getElementById(trackId);
     if (!track) return;
-    const style = view === "carousel" ? gridSettings.carouselStyle || "standard" : "standard";
+    const style =
+      view === "carousel"
+        ? gridSettings.carouselStyle || "standard"
+        : "standard";
     const tiles = () => Array.from(track.children);
     const playerAt = (i) =>
       tiles()[i]?.querySelector(".plyr-grid-container")?.__svpPlyr || null;
@@ -2565,9 +2694,7 @@ const Customize = () => {
     if (!track) return;
     const style = gridSettings.carouselStyle || "standard";
     const cols = gridSettings.columns?.[activeDevice] || 1;
-    if (
-      !carouselCanLoop(multiItems.length, carouselTilesInView(style, cols))
-    )
+    if (!carouselCanLoop(multiItems.length, carouselTilesInView(style, cols)))
       return;
     const loop = createCarouselLoop(track, style);
     track.__svpLoop = loop;
@@ -2800,19 +2927,19 @@ const Customize = () => {
       };
 
       const showMark = () => {
-          cleanup();
-          currentTag = "watermark-" + Math.round(Math.random() * 1000);
-          const span = document.createElement(currentTag);
-          span.innerText = content;
-          span.setAttribute(
-            "style",
-            `position:absolute; display:block !important; opacity:1 !important; z-index: 100; color: ${color}; top: ${Math.round(
-              Math.random() * 90,
-            )}% !important; left: ${Math.round(
-              Math.random() * 70,
-            )}% !important; transform: none !important; pointer-events: none;`,
-          );
-          playerContainer.appendChild(span);
+        cleanup();
+        currentTag = "watermark-" + Math.round(Math.random() * 1000);
+        const span = document.createElement(currentTag);
+        span.innerText = content;
+        span.setAttribute(
+          "style",
+          `position:absolute; display:block !important; opacity:1 !important; z-index: 100; color: ${color}; top: ${Math.round(
+            Math.random() * 90,
+          )}% !important; left: ${Math.round(
+            Math.random() * 70,
+          )}% !important; transform: none !important; pointer-events: none;`,
+        );
+        playerContainer.appendChild(span);
       };
 
       onPlay = () => {
@@ -3652,11 +3779,22 @@ const Customize = () => {
   // the popup. So there's no separate "On your store" page: the player
   // preview is it, with the dialog drawn over it. Mirrors
   // svpPopupGridOpener in svp-player.js.
-  const gridOpener =
-    popupActive && isMultiplePlayer && popup.trigger?.type === "thumbnail";
+  // With "One thumbnail" it shows a single thumbnail instead (the store
+  // preview draws it), and the popup still holds every video.
+  const gridOpener = popupActive && isGridOpener(popup, isMultiplePlayer);
+  // For the Popup and Lightbox sections: the link snippet's id, and the
+  // shared image picker for the custom thumbnail (its pick lands on the
+  // popup thumbnail, not the poster: see the effect on
+  // uploadedAndSelectedImg).
+  const popupPlayerId =
+    loaderData?.video?.id || location?.pathname?.split("/")[3] || "";
+  const pickPopupThumb = () => {
+    imgTargetRef.current = "popupThumb";
+    setUploadedAndSelectedImg(null);
+    shopify.modal.show("upload-img");
+  };
   const [gridPopupReq, setGridPopupReq] = useState(null);
   // Its shape comes from the grid / player, not the popup's "Video shape".
-  const gridOpenerPopup = useMemo(() => ({ ...popup, shape: "auto" }), [popup]);
   const openGridPopup = useCallback(
     (index, el) => setGridPopupReq({ index, el }),
     [],
@@ -3748,7 +3886,8 @@ const Customize = () => {
     if (!c.play) hide.push(`${P} .plyr__controls [data-plyr="play"]`);
     if (!c.fastForward)
       hide.push(`${P} .plyr__controls [data-plyr="fast-forward"]`);
-    if (!c.progress) hide.push(`${P} .plyr__controls .plyr__progress__container`);
+    if (!c.progress)
+      hide.push(`${P} .plyr__controls .plyr__progress__container`);
     if (!c.currentTime) hide.push(`${P} .plyr__controls .plyr__time--current`);
     if (!c.duration) hide.push(`${P} .plyr__controls .plyr__time--duration`);
     if (!c.muted) hide.push(`${P} .plyr__controls [data-plyr="mute"]`);
@@ -3767,7 +3906,9 @@ const Customize = () => {
     if (!c.download) hide.push(`${P} .plyr__controls [data-plyr="download"]`);
     if (!c.fullscreen)
       hide.push(`${P} .plyr__controls [data-plyr="fullscreen"]`);
-    return hide.length ? `${hide.join(",\n")} { display: none !important; }` : "";
+    return hide.length
+      ? `${hide.join(",\n")} { display: none !important; }`
+      : "";
   }, [
     controlsByDevice,
     activeDevice,
@@ -4025,6 +4166,24 @@ const Customize = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actionData?.saveId]);
 
+  // Social share in the preview: the storefront's Share button and menu on
+  // the preview player. Its control bar is always built (unticked controls
+  // are only hidden by CSS), so with every control off the button floats over
+  // the video here too, as it does on the storefront.
+  const shareControlsOff = !Object.values(
+    controlsByDevice?.[activeDevice] || {},
+  ).some(Boolean);
+  const previewShare = useMemo(
+    () => (shareControlsOff ? { ...share, placement: "overlay" } : share),
+    [share, shareControlsOff],
+  );
+  useEffect(() => {
+    if (!player) return undefined;
+    return attachSharePreview(player, previewShare, shareLabel);
+    // shareLabel is a new function each render but only reads translations.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, previewShare, locale]);
+
   const save = () => {
     const controls = {
       playLarge,
@@ -4057,6 +4216,7 @@ const Customize = () => {
       muted: mutedOptions,
       autoHideControls: hideControls,
       hideEmbedUi,
+      share,
     };
 
     const isBlank = (v) => !v || !String(v).trim();
@@ -4092,8 +4252,7 @@ const Customize = () => {
 
     if (issues.length) {
       setToastContent({
-        content:
-          issues.length >= 2 ? t("toast.fillRequiredFields") : issues[0],
+        content: issues.length >= 2 ? t("toast.fillRequiredFields") : issues[0],
         error: true,
       });
       setToastActive(true);
@@ -4316,9 +4475,25 @@ const Customize = () => {
               accessibilityLabel={tc("back")}
               onClick={goBack}
             />
-            <Text as="h3" variant="headingMd">
-              {t("header.title")}
-            </Text>
+            <span className="svp-sidebar-toggle">
+              <Button
+                icon={LayoutSidebarLeftIcon}
+                variant="tertiary"
+                pressed={!sidebarMini}
+                aria-pressed={!sidebarMini}
+                accessibilityLabel={
+                  sidebarMini
+                    ? t("header.showSettings")
+                    : t("header.hideSettings")
+                }
+                onClick={() => setSidebarMini((v) => !v)}
+              />
+            </span>
+            <span className="svp-header-title">
+              <Text as="h3" variant="headingMd" truncate>
+                {t("header.title")}
+              </Text>
+            </span>
           </InlineStack>
 
           {/* Device switcher. The bespoke silhouettes stay as inline SVG —
@@ -4327,55 +4502,55 @@ const Customize = () => {
               because s-button renders into shadow DOM and cannot take the
               brand colour (see app/utils/polarisWebComponents.js). */}
           <InlineStack gap="300" blockAlign="center" wrap={false}>
-          {((popupActive && !gridOpener) || bannerActive) && (
-            <ButtonGroup variant="segmented">
+            {((popupActive && !gridOpener) || bannerActive) && (
+              <ButtonGroup variant="segmented">
+                <Button
+                  size="micro"
+                  pressed={previewTab === "store"}
+                  aria-pressed={previewTab === "store"}
+                  onClick={() => setPreviewTab("store")}
+                >
+                  {t("popup.preview.tabStore")}
+                </Button>
+                <Button
+                  size="micro"
+                  pressed={previewTab === "player"}
+                  aria-pressed={previewTab === "player"}
+                  onClick={() => setPreviewTab("player")}
+                >
+                  {t("popup.preview.tabPlayer")}
+                </Button>
+              </ButtonGroup>
+            )}
+            <ButtonGroup segmented>
               <Button
                 size="micro"
-                pressed={previewTab === "store"}
-                aria-pressed={previewTab === "store"}
-                onClick={() => setPreviewTab("store")}
+                pressed={activeDevice === "desktop"}
+                aria-pressed={activeDevice === "desktop"}
+                accessibilityLabel={t("header.desktopPreview")}
+                onClick={() => setActiveDevice("desktop")}
               >
-                {t("popup.preview.tabStore")}
+                <DesktopIcon active={activeDevice === "desktop"} />
               </Button>
               <Button
                 size="micro"
-                pressed={previewTab === "player"}
-                aria-pressed={previewTab === "player"}
-                onClick={() => setPreviewTab("player")}
+                pressed={activeDevice === "tablet"}
+                aria-pressed={activeDevice === "tablet"}
+                accessibilityLabel={t("header.tabletPreview")}
+                onClick={() => setActiveDevice("tablet")}
               >
-                {t("popup.preview.tabPlayer")}
+                <TabletIcon active={activeDevice === "tablet"} />
+              </Button>
+              <Button
+                size="micro"
+                pressed={activeDevice === "mobile"}
+                aria-pressed={activeDevice === "mobile"}
+                accessibilityLabel={t("header.mobilePreview")}
+                onClick={() => setActiveDevice("mobile")}
+              >
+                <MobileIcon active={activeDevice === "mobile"} />
               </Button>
             </ButtonGroup>
-          )}
-          <ButtonGroup segmented>
-            <Button
-              size="micro"
-              pressed={activeDevice === "desktop"}
-              aria-pressed={activeDevice === "desktop"}
-              accessibilityLabel={t("header.desktopPreview")}
-              onClick={() => setActiveDevice("desktop")}
-            >
-              <DesktopIcon active={activeDevice === "desktop"} />
-            </Button>
-            <Button
-              size="micro"
-              pressed={activeDevice === "tablet"}
-              aria-pressed={activeDevice === "tablet"}
-              accessibilityLabel={t("header.tabletPreview")}
-              onClick={() => setActiveDevice("tablet")}
-            >
-              <TabletIcon active={activeDevice === "tablet"} />
-            </Button>
-            <Button
-              size="micro"
-              pressed={activeDevice === "mobile"}
-              aria-pressed={activeDevice === "mobile"}
-              accessibilityLabel={t("header.mobilePreview")}
-              onClick={() => setActiveDevice("mobile")}
-            >
-              <MobileIcon active={activeDevice === "mobile"} />
-            </Button>
-          </ButtonGroup>
           </InlineStack>
 
           <ButtonGroup>
@@ -4394,8 +4569,11 @@ const Customize = () => {
                 );
                 showToast(t("toast.embedCodeCopied"));
               }}
+              accessibilityLabel={t("header.copyEmbedCode")}
             >
-              {t("header.copyEmbedCode")}
+              <span className="svp-header-label">
+                {t("header.copyEmbedCode")}
+              </span>
             </Button>
             <Button
               icon={copying.id ? CheckIcon : ClipboardIcon}
@@ -4410,21 +4588,22 @@ const Customize = () => {
                 navigator.clipboard.writeText(loaderData?.id);
                 showToast(t("toast.idCopied"));
               }}
+              accessibilityLabel={t("header.copyId")}
             >
-              {t("header.copyId")}
+              <span className="svp-header-label">{t("header.copyId")}</span>
             </Button>
-            <Button
-              variant="primary"
-              loading={flag(loading)}
-              onClick={save}
-            >
+            <Button variant="primary" loading={flag(loading)} onClick={save}>
               {tc("save")}
             </Button>
           </ButtonGroup>
         </div>
-        <div className="main-container">
+        <div
+          className={`main-container${sidebarCompact ? " sidebar-mini" : ""}`}
+        >
           <div className="sidebar">
             <Accordion
+              compact={sidebarCompact}
+              onCompactPick={() => setSidebarMini(false)}
               defaultOpenId={
                 isMultiplePlayer
                   ? t("section.videoItems")
@@ -4452,7 +4631,11 @@ const Customize = () => {
                     setUploadedAndSelectedFile={setUploadedAndSelectedFile}
                     setUploadedAndSelectedImg={setUploadedAndSelectedImg}
                     activeItemIndex={activeItemIndex}
-                    setActiveItemIndex={setActiveItemIndex}
+                    setActiveItemIndex={(i) => {
+                      // An item's poster picker: the pick is its poster.
+                      imgTargetRef.current = "poster";
+                      setActiveItemIndex(i);
+                    }}
                     shoppable={shoppable}
                     setShoppable={setShoppable}
                     shopAllowed={isPremium}
@@ -4523,7 +4706,9 @@ const Customize = () => {
                             content:
                               safariFix === null
                                 ? t("codec.webmFix")
-                                : t("codec.webmWorking", { percent: safariFix }),
+                                : t("codec.webmWorking", {
+                                    percent: safariFix,
+                                  }),
                             onAction: fixForSafari,
                             disabled: safariFix !== null,
                           }}
@@ -4571,6 +4756,7 @@ const Customize = () => {
                       disabled={isLoading}
                       pickLabel={t("global.choosePoster")}
                       onPick={() => {
+                        imgTargetRef.current = "poster";
                         shopify.modal.show("upload-img");
                         imageFiles.filter((file) => {
                           const currentUrl =
@@ -4706,10 +4892,7 @@ const Customize = () => {
                     as a side effect of importing a component this route never
                     rendered. It matches the header and GridSettings switchers
                     now, so it no longer depends on that. */}
-                  <Box
-                    paddingBlockStart="100"
-                    paddingBlockEnd="small-300"
-                  >
+                  <Box paddingBlockStart="100" paddingBlockEnd="small-300">
                     <ButtonGroup>
                       {["desktop", "tablet", "mobile"].map((d) => (
                         <Button
@@ -5064,12 +5247,18 @@ const Customize = () => {
                 </Collapse>
               )}
 
+              {/* Popup (a window over the page) and Lightbox (a full-screen
+                  viewer), one section with three tabs: Popup, Lightbox
+                  (each with its own on / off; only one is on at a time)
+                  and Style (what both share, and the Viewer Style). */}
               <Collapse
-                title={t("section.popup")}
-                keywords={searchWords.popup}
+                title={t("section.popupLightbox")}
+                keywords={searchWords.popupLightbox}
                 pro={!isPremium}
-                leftIcon={<Icon source={PlayCircleIcon} />}
-                activeOption={popup.mode !== "inline" && !storiesView && !bannerActive}
+                leftIcon={<Icon source={LayoutPopupIcon} />}
+                activeOption={
+                  popup.mode !== "inline" && !storiesView && !bannerActive
+                }
               >
                 {storiesView ? (
                   <Text as="p" tone="subdued">
@@ -5081,22 +5270,13 @@ const Customize = () => {
                   <Text as="p" tone="subdued">
                     {t("popup.bannerNote")}
                   </Text>
-                ) : isMultiplePlayer ? (
-                  <PopupSettings
-                    popup={popup}
-                    onChange={setPopup}
-                    videos={popupVideos}
-                    ratio={popupRatio}
-                    isMultiple
-                    playerId={loaderData?.video?.id || location?.pathname?.split("/")[3] || ""}
-                  />
                 ) : (
-                  // Single players get the short panel: fewer options,
-                  // grouped into steps.
-                  <SinglePopupSettings
+                  <PopupLightboxTabs
                     popup={popup}
                     onChange={setPopup}
-                    playerId={loaderData?.video?.id || location?.pathname?.split("/")[3] || ""}
+                    isMultiple={isMultiplePlayer}
+                    playerId={popupPlayerId}
+                    onPickImage={pickPopupThumb}
                   />
                 )}
               </Collapse>
@@ -5120,7 +5300,9 @@ const Customize = () => {
                           prev?.enabled ? { ...prev, enabled: false } : prev;
                         setPasswordProtect(off);
                         setPopup((prev) =>
-                          prev.mode === "inline" ? prev : { ...prev, mode: "inline" },
+                          prev.mode === "inline"
+                            ? prev
+                            : { ...prev, mode: "inline" },
                         );
                         setWatermark(off);
                         setOverlay(off);
@@ -5153,6 +5335,19 @@ const Customize = () => {
                   onActiveItem={setShopItem}
                   activeTag={shopTag}
                   onActiveTag={setShopTag}
+                />
+              </Collapse>
+
+              <Collapse
+                title={t("section.share")}
+                keywords={searchWords.share}
+                leftIcon={<Icon source={ShareIcon} />}
+                activeOption={share.enabled && share.networks.length > 0}
+              >
+                <ShareSettings
+                  share={share}
+                  onChange={setShare}
+                  controlsOff={shareControlsOff}
                 />
               </Collapse>
 
@@ -5197,7 +5392,10 @@ const Customize = () => {
                             "watermarkText",
                             watermark?.text,
                             (newValue) =>
-                              setWatermark((prev) => ({ ...prev, text: newValue })),
+                              setWatermark((prev) => ({
+                                ...prev,
+                                text: newValue,
+                              })),
                           )}
                         />
                       </>
@@ -5255,173 +5453,185 @@ const Customize = () => {
 
                   {captions?.enabled && (
                     <>
-                      {(captions?.tracks || []).length > 0 && (
-                        <>
-                          <div
-                            className={`vp-cap-chips${capDragIndex !== null ? " dragging" : ""}`}
-                            onDragOver={capDnd.overContainer}
-                            onDrop={capDnd.drop}
-                          >
-                            {(captions.tracks || []).map((track, i) => (
-                              <React.Fragment key={i}>
-                                {capInsertAt === i && capDragIndex !== null && (
-                                  <span
-                                    className="vp-cap-bar"
+                      {(captions?.tracks || []).length > 1 && (
+                        <Box paddingBlockStart="100">
+                          <Text as="p" variant="bodyXs" tone="subdued">
+                            {t("captions.cardsHelp")}
+                          </Text>
+                        </Box>
+                      )}
+
+                      {/* One card per language: drag its handle (or focus it
+                        and press ↑ ↓) to reorder; the header opens it. */}
+                      <div
+                        className={`vp-cap-list${capDragIndex !== null ? " dragging" : ""}`}
+                        onDragOver={capDnd.overContainer}
+                        onDrop={capDnd.drop}
+                      >
+                        {(captions?.tracks || []).map((track, index) => {
+                          const open = !!capOpen[index];
+                          const langName = languageName(track.srclang, locale);
+                          return (
+                            <React.Fragment key={index}>
+                              {capDragIndex !== null &&
+                                capInsertAt === index && (
+                                  <div
+                                    className="vp-cap-cardbar"
                                     aria-hidden="true"
                                   />
                                 )}
-                                <CustomButton
-                                  type="button"
-                                  draggable
-                                  onDragStart={(e) => capDnd.start(e, i)}
-                                  onDragOver={(e) => capDnd.over(e, i)}
-                                  onDrop={capDnd.drop}
-                                  onDragEnd={capDnd.end}
-                                  onKeyDown={(e) => capDnd.keyDown(e, i)}
-                                  onClick={() => {
-                                    // Ignore the stray click that can follow a drop.
-                                    if (capDraggedRef.current) return;
-                                    setDefaultCaptionTrack(i);
-                                  }}
-                                  className={`vp-cap-chip${track.default ? " is-default" : ""}${
-                                    capDragIndex === i ? " is-dragging" : ""
-                                  }`}
-                                  title={
-                                    track.default
-                                      ? t("captions.chipDefaultTitle", {
-                                          language: languageName(
-                                            track.srclang,
-                                            locale,
-                                          ),
+                              <div
+                                className={`vp-cap-track${
+                                  duplicateCaptionLangs.has(
+                                    (track.srclang || "").toLowerCase(),
+                                  )
+                                    ? " is-duplicate"
+                                    : ""
+                                }${open ? " is-open" : ""}${
+                                  capDragIndex === index ? " is-dragging" : ""
+                                }`}
+                                onDragOver={(e) => capDnd.over(e, index)}
+                                onDrop={capDnd.drop}
+                              >
+                                <div className="vp-cap-head">
+                                  <span
+                                    className="vp-cap-handle"
+                                    role="button"
+                                    tabIndex={0}
+                                    draggable
+                                    aria-label={t("captions.dragHandle", {
+                                      language: langName,
+                                    })}
+                                    title={t("captions.dragHandle", {
+                                      language: langName,
+                                    })}
+                                    onDragStart={(e) => capDnd.start(e, index)}
+                                    onDragEnd={capDnd.end}
+                                    onKeyDown={(e) => capDnd.keyDown(e, index)}
+                                  >
+                                    <Icon source={DragHandleIcon} />
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="vp-cap-toggle"
+                                    aria-expanded={open}
+                                    onClick={() => toggleCaptionCard(index)}
+                                  >
+                                    <span className="vp-cap-title">
+                                      {track.default && (
+                                        <span
+                                          className="vp-cap-star"
+                                          title={t("captions.showByDefault")}
+                                        >
+                                          ★
+                                        </span>
+                                      )}
+                                      <span className="vp-cap-name">
+                                        {track.label || langName}
+                                      </span>
+                                      <span className="vp-cap-file">
+                                        {track?.filename
+                                          ? track.filename
+                                          : t("captions.unnamedFile")}
+                                      </span>
+                                    </span>
+                                    <span
+                                      className="vp-cap-chevron"
+                                      aria-hidden="true"
+                                    >
+                                      <Icon source={ChevronDownIcon} />
+                                    </span>
+                                  </button>
+                                  <Button
+                                    tone="critical"
+                                    size="slim"
+                                    accessibilityLabel={
+                                      track.filename
+                                        ? t("captions.removeFile", {
+                                            name: track.filename,
+                                          })
+                                        : t("captions.removeTrack")
+                                    }
+                                    onClick={() => removeCaptionTrack(index)}
+                                  >
+                                    {tc("remove")}
+                                  </Button>
+                                </div>
+
+                                {open && (
+                                  <div className="vp-cap-body">
+                                    <TextInput
+                                      type="text"
+                                      label={t("captions.trackLabel")}
+                                      position="top"
+                                      inputStyle={{
+                                        maxWidth: "100%",
+                                        margin: "5px 0 10px 0",
+                                      }}
+                                      style={{
+                                        display: "grid",
+                                        padding: "0px",
+                                      }}
+                                      value={track.label}
+                                      onChange={(newValue) =>
+                                        updateCaptionTrack(index, {
+                                          label: newValue,
                                         })
-                                      : t("captions.chipMakeDefaultTitle", {
-                                          language: languageName(
-                                            track.srclang,
-                                            locale,
-                                          ),
+                                      }
+                                    />
+
+                                    <SelectInput
+                                      position="top"
+                                      label={t("captions.language")}
+                                      options={captionLanguageOptions}
+                                      value={track.srclang}
+                                      onChange={(newValue) =>
+                                        updateCaptionTrack(index, {
+                                          srclang: newValue,
+                                          // Keep the player label in step with the language
+                                          // unless the merchant renamed it themselves.
+                                          label:
+                                            track.label ===
+                                            languageName(track.srclang)
+                                              ? languageName(newValue)
+                                              : track.label,
                                         })
-                                  }
-                                >
-                                  {track.default && (
-                                    <Text as="span" aria-hidden="true">
-                                      ★
-                                    </Text>
-                                  )}
-                                  {languageName(track.srclang, locale)}
-                                </CustomButton>
-                              </React.Fragment>
-                            ))}
-                            {/* Marker for dropping after the last chip. */}
-                            {capDragIndex !== null &&
-                              capInsertAt ===
-                                (captions.tracks || []).length && (
-                                <span
-                                  className="vp-cap-bar"
-                                  aria-hidden="true"
-                                />
-                              )}
-                          </div>
-                          <Box paddingBlockEnd="150">
-                            <Text as="p" variant="bodyXs" tone="subdued">
-                              {t("captions.chipsHelp")}
-                            </Text>
-                          </Box>
-                        </>
-                      )}
+                                      }
+                                    />
 
-                      {(captions?.tracks || []).map((track, index) => (
-                        <div
-                          key={index}
-                          className={`vp-cap-track${
-                            duplicateCaptionLangs.has(
-                              (track.srclang || "").toLowerCase(),
-                            )
-                              ? " is-duplicate"
-                              : ""
-                          }`}
-                        >
-                          <InlineStack
-                            gap="200"
-                            blockAlign="center"
-                            align="space-between"
-                          >
-                            <Text
-                              as="span"
-                              variant="bodySm"
-                              fontWeight="semibold"
-                              truncate
-                            >
-                              {track?.filename
-                                ? track.filename
-                                : t("captions.unnamedFile")}
-                            </Text>
-                            <Button
-                              tone="critical"
-                              accessibilityLabel={
-                                track.filename
-                                  ? t("captions.removeFile", {
-                                      name: track.filename,
-                                    })
-                                  : t("captions.removeTrack")
-                              }
-                              onClick={() => removeCaptionTrack(index)}
-                            >
-                              {tc("remove")}
-                            </Button>
-                          </InlineStack>
+                                    {duplicateCaptionLangs.has(
+                                      (track.srclang || "").toLowerCase(),
+                                    ) && (
+                                      <Text as="span" tone="critical">
+                                        {t("captions.duplicateLanguage")}
+                                      </Text>
+                                    )}
 
-                          <TextInput
-                            type="text"
-                            label={t("captions.trackLabel")}
-                            position="top"
-                            inputStyle={{
-                              maxWidth: "100%",
-                              margin: "5px 0 10px 0",
-                            }}
-                            style={{ display: "grid", padding: "0px" }}
-                            value={track.label}
-                            onChange={(newValue) =>
-                              updateCaptionTrack(index, { label: newValue })
-                            }
-                          />
-
-                          <SelectInput
-                            position="top"
-                            label={t("captions.language")}
-                            options={captionLanguageOptions}
-                            value={track.srclang}
-                            onChange={(newValue) =>
-                              updateCaptionTrack(index, {
-                                srclang: newValue,
-                                // Keep the player label in step with the language
-                                // unless the merchant renamed it themselves.
-                                label:
-                                  track.label === languageName(track.srclang)
-                                    ? languageName(newValue)
-                                    : track.label,
-                              })
-                            }
-                          />
-
-                          {duplicateCaptionLangs.has(
-                            (track.srclang || "").toLowerCase(),
-                          ) && (
-                            <Text as="span" tone="critical">
-                              {t("captions.duplicateLanguage")}
-                            </Text>
+                                    <ToggleControl
+                                      label={t("captions.showByDefault")}
+                                      value={!!track.default}
+                                      onChange={(newValue) =>
+                                        newValue
+                                          ? setDefaultCaptionTrack(index)
+                                          : updateCaptionTrack(index, {
+                                              default: false,
+                                            })
+                                      }
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </React.Fragment>
+                          );
+                        })}
+                        {capDragIndex !== null &&
+                          capInsertAt === (captions?.tracks || []).length && (
+                            <div
+                              className="vp-cap-cardbar"
+                              aria-hidden="true"
+                            />
                           )}
-
-                          <ToggleControl
-                            label={t("captions.showByDefault")}
-                            value={!!track.default}
-                            onChange={(newValue) =>
-                              newValue
-                                ? setDefaultCaptionTrack(index)
-                                : updateCaptionTrack(index, { default: false })
-                            }
-                          />
-                        </div>
-                      ))}
+                      </div>
 
                       {(captions?.tracks || []).length === 0 &&
                         !captionError && (
@@ -5552,7 +5762,10 @@ const Customize = () => {
                             "overlayText",
                             overlay.text,
                             (newValue) =>
-                              setOverlay((prev) => ({ ...prev, text: newValue })),
+                              setOverlay((prev) => ({
+                                ...prev,
+                                text: newValue,
+                              })),
                           )}
                         />
                       </>
@@ -5759,21 +5972,24 @@ const Customize = () => {
                     (hidden by .ppv-on) so switching back is instant. */}
                 {/* Shoppable video: the product cards / hotspots over the
                     single player's preview (portalled into Plyr). */}
-                {isPremium && !isMultiplePlayer && !showStorePreview && player && (
-                  <ShoppablePreview
-                    shoppable={shoppable}
-                    player={player}
-                    activeTag={shopTag}
-                    onMoveTag={(id, x, y) =>
-                      setShoppable((prev) => ({
-                        ...prev,
-                        tags: prev.tags.map((tag) =>
-                          tag.id === id ? { ...tag, x, y } : tag,
-                        ),
-                      }))
-                    }
-                  />
-                )}
+                {isPremium &&
+                  !isMultiplePlayer &&
+                  !showStorePreview &&
+                  player && (
+                    <ShoppablePreview
+                      shoppable={shoppable}
+                      player={player}
+                      activeTag={shopTag}
+                      onMoveTag={(id, x, y) =>
+                        setShoppable((prev) => ({
+                          ...prev,
+                          tags: prev.tags.map((tag) =>
+                            tag.id === id ? { ...tag, x, y } : tag,
+                          ),
+                        }))
+                      }
+                    />
+                  )}
                 {showStorePreview && bannerActive && (
                   <BannerPreview
                     banner={banner}
@@ -5789,10 +6005,13 @@ const Customize = () => {
                     videos={popupVideos}
                     ratio={popupRatio}
                     isMultiple={isMultiplePlayer}
+                    captionTracks={previewCaptionTracks}
                     gridColumns={gridSettings?.columns}
                     gridGap={gridSettings?.gap}
                     gridViewMode={gridSettings?.viewMode}
-                    storiesWrap={storiesView && gridSettings?.stories?.layout === "wrap"}
+                    storiesWrap={
+                      storiesView && gridSettings?.stories?.layout === "wrap"
+                    }
                     device={activeDevice}
                   />
                 )}
@@ -5800,10 +6019,11 @@ const Customize = () => {
                   <PopupPreview
                     dialogOnly
                     requestOpen={gridPopupReq}
-                    popup={gridOpenerPopup}
+                    popup={popup}
                     videos={popupVideos}
                     ratio={popupRatio}
-                    isMultiple
+                    isMultiple={isMultiplePlayer}
+                    captionTracks={previewCaptionTracks}
                     device={activeDevice}
                   />
                 )}
@@ -5891,63 +6111,66 @@ const Customize = () => {
                               previewGridCols,
                             );
                             return (
-                            <div
-                              key={`grid-${idx}-${item.video}-${playerReinitKey}`}
-                              style={
-                                previewGridLayout === "masonry"
-                                  ? {
-                                      breakInside: "avoid",
-                                      marginBottom: `${previewGridGap}px`,
-                                    }
-                                  : tile.big
+                              <div
+                                key={`grid-${idx}-${item.video}-${playerReinitKey}`}
+                                style={
+                                  previewGridLayout === "masonry"
                                     ? {
-                                        // Its own 16:9 shape (about two rows
-                                        // tall), stretched to the rows it
-                                        // spans; the player covers it.
-                                        gridColumn: tile.col,
-                                        gridRow: tile.row,
-                                        position: "relative",
-                                        aspectRatio: "16 / 9",
-                                        alignSelf: "stretch",
-                                        minWidth: 0,
+                                        breakInside: "avoid",
+                                        marginBottom: `${previewGridGap}px`,
                                       }
-                                    : {
-                                        gridColumn: tile.col || undefined,
-                                        gridRow: tile.row || undefined,
-                                        alignSelf: "start",
-                                        minWidth: 0,
-                                      }
-                              }
-                            >
-                              {nav.state === "loading" ? (
-                                skeletonLoaderJSX
-                              ) : (
-                                <ClientOnly fallback={skeletonLoaderJSX}>
-                                  {() => (
-                                    <PlyrGridItem
-                                      video={item.video}
-                                      poster={item.poster}
-                                      borderRadius={`${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`}
-                                      options={{
-                                        ...previewGridOptions,
-                                        autoPlay: idx === 0 ? autoPlay : false,
-                                      }}
-                                      overlay={overlay}
-                                      watermark={watermark}
-                                      columns={gridSettings?.columns}
-                                      viewMode={gridSettings?.viewMode}
-                                      activeDevice={activeDevice}
-                                      aspectRatio={tile.ratio || undefined}
-                                      fill={tile.big}
-                                      {...previewShopProps(item)}
-                                      {...gridOpenerProps(idx, item)}
-                                      {...cornerProps}
-                                      ratio={currentRatioData?.values}
-                                    />
-                                  )}
-                                </ClientOnly>
-                              )}
-                            </div>
+                                    : tile.big
+                                      ? {
+                                          // Its own 16:9 shape (about two rows
+                                          // tall), stretched to the rows it
+                                          // spans; the player covers it.
+                                          gridColumn: tile.col,
+                                          gridRow: tile.row,
+                                          position: "relative",
+                                          aspectRatio: "16 / 9",
+                                          alignSelf: "stretch",
+                                          minWidth: 0,
+                                        }
+                                      : {
+                                          gridColumn: tile.col || undefined,
+                                          gridRow: tile.row || undefined,
+                                          alignSelf: "start",
+                                          minWidth: 0,
+                                        }
+                                }
+                              >
+                                {nav.state === "loading" ? (
+                                  skeletonLoaderJSX
+                                ) : (
+                                  <ClientOnly fallback={skeletonLoaderJSX}>
+                                    {() => (
+                                      <PlyrGridItem
+                                        share={previewShare}
+                                        shareLabel={shareLabel}
+                                        video={item.video}
+                                        poster={item.poster}
+                                        borderRadius={`${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`}
+                                        options={{
+                                          ...previewGridOptions,
+                                          autoPlay:
+                                            idx === 0 ? autoPlay : false,
+                                        }}
+                                        overlay={overlay}
+                                        watermark={watermark}
+                                        columns={gridSettings?.columns}
+                                        viewMode={gridSettings?.viewMode}
+                                        activeDevice={activeDevice}
+                                        aspectRatio={tile.ratio || undefined}
+                                        fill={tile.big}
+                                        {...previewShopProps(item)}
+                                        {...gridOpenerProps(idx, item)}
+                                        {...cornerProps}
+                                        ratio={currentRatioData?.values}
+                                      />
+                                    )}
+                                  </ClientOnly>
+                                )}
+                              </div>
                             );
                           })}
                         </div>
@@ -6001,6 +6224,8 @@ const Customize = () => {
                                   <ClientOnly fallback={skeletonLoaderJSX}>
                                     {() => (
                                       <PlyrGridItem
+                                        share={previewShare}
+                                        shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}
                                         borderRadius={`${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`}
@@ -6016,8 +6241,8 @@ const Customize = () => {
                                         activeDevice={activeDevice}
                                         {...previewShopProps(item)}
                                         {...gridOpenerProps(idx, item)}
-                                      {...cornerProps}
-                                      ratio={currentRatioData?.values}
+                                        {...cornerProps}
+                                        ratio={currentRatioData?.values}
                                       />
                                     )}
                                   </ClientOnly>
@@ -6026,42 +6251,52 @@ const Customize = () => {
                             ))}
                           </CustomBox>
                           {/* Arrows and dots: Grid / Layout → Arrows & dots. */}
-                          {carouselDots > 1 && gridSettings?.slideEffect !== "marquee" && (
-                            <CarouselNav
-                              nav={gridSettings?.nav}
-                              brand={brandColor}
-                              count={carouselDots}
-                              prevLabel={t("popup.preview.prev")}
-                              nextLabel={t("popup.preview.next")}
-                              dotLabel={(i) =>
-                                t("popup.preview.count", { n: i + 1, total: carouselDots })
-                              }
-                              onPrev={() =>
-                                carouselMove(
-                                  document.getElementById("multi-carousel-track"),
-                                  carouselStyle,
-                                  previewGridCols,
-                                  -1,
-                                )
-                              }
-                              onNext={() =>
-                                carouselMove(
-                                  document.getElementById("multi-carousel-track"),
-                                  carouselStyle,
-                                  previewGridCols,
-                                  1,
-                                )
-                              }
-                              onDot={(i) =>
-                                carouselGoTo(
-                                  document.getElementById("multi-carousel-track"),
-                                  carouselStyle,
-                                  previewGridCols,
-                                  i,
-                                )
-                              }
-                            />
-                          )}
+                          {carouselDots > 1 &&
+                            gridSettings?.slideEffect !== "marquee" && (
+                              <CarouselNav
+                                nav={gridSettings?.nav}
+                                brand={brandColor}
+                                count={carouselDots}
+                                prevLabel={t("popup.preview.prev")}
+                                nextLabel={t("popup.preview.next")}
+                                dotLabel={(i) =>
+                                  t("popup.preview.count", {
+                                    n: i + 1,
+                                    total: carouselDots,
+                                  })
+                                }
+                                onPrev={() =>
+                                  carouselMove(
+                                    document.getElementById(
+                                      "multi-carousel-track",
+                                    ),
+                                    carouselStyle,
+                                    previewGridCols,
+                                    -1,
+                                  )
+                                }
+                                onNext={() =>
+                                  carouselMove(
+                                    document.getElementById(
+                                      "multi-carousel-track",
+                                    ),
+                                    carouselStyle,
+                                    previewGridCols,
+                                    1,
+                                  )
+                                }
+                                onDot={(i) =>
+                                  carouselGoTo(
+                                    document.getElementById(
+                                      "multi-carousel-track",
+                                    ),
+                                    carouselStyle,
+                                    previewGridCols,
+                                    i,
+                                  )
+                                }
+                              />
+                            )}
                         </CustomBox>
                       ) : (
                         /* ===== SLIDER VIEW ===== */
@@ -6074,7 +6309,8 @@ const Customize = () => {
                           style={{
                             position: "relative",
                             width: "100%",
-                            maxWidth: activeDevice === "mobile" ? "100%" : "80%",
+                            maxWidth:
+                              activeDevice === "mobile" ? "100%" : "80%",
                             margin: "0 auto",
                             textAlign: "center",
                           }}
@@ -6117,6 +6353,8 @@ const Customize = () => {
                                   <ClientOnly fallback={skeletonLoaderJSX}>
                                     {() => (
                                       <PlyrGridItem
+                                        share={previewShare}
+                                        shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}
                                         borderRadius={`${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`}
@@ -6132,8 +6370,8 @@ const Customize = () => {
                                         activeDevice={activeDevice}
                                         {...previewShopProps(item)}
                                         {...gridOpenerProps(idx, item)}
-                                      {...cornerProps}
-                                      ratio={currentRatioData?.values}
+                                        {...cornerProps}
+                                        ratio={currentRatioData?.values}
                                       />
                                     )}
                                   </ClientOnly>
@@ -6143,42 +6381,76 @@ const Customize = () => {
                           </CustomBox>
 
                           {/* Arrows and dots: Grid / Layout → Arrows & dots. */}
-                          {multiItems.length > 1 && gridSettings?.slideEffect !== "marquee" && (
-                            <CarouselNav
-                              nav={gridSettings?.nav}
-                              brand={brandColor}
-                              count={multiItems.length}
-                              prevLabel={t("popup.preview.prev")}
-                              nextLabel={t("popup.preview.next")}
-                              dotLabel={(i) =>
-                                t("popup.preview.count", { n: i + 1, total: multiItems.length })
-                              }
-                              onPrev={() => {
-                                const track = document.getElementById("multi-slider-track");
-                                if (!track) return;
-                                if (track.scrollLeft <= 0) {
-                                  // At the first slide: go to the last.
-                                  track.scrollTo({ left: track.scrollWidth - track.clientWidth, behavior: "smooth" });
-                                } else {
-                                  track.scrollBy({ left: -track.offsetWidth, behavior: "smooth" });
+                          {multiItems.length > 1 &&
+                            gridSettings?.slideEffect !== "marquee" && (
+                              <CarouselNav
+                                nav={gridSettings?.nav}
+                                brand={brandColor}
+                                count={multiItems.length}
+                                prevLabel={t("popup.preview.prev")}
+                                nextLabel={t("popup.preview.next")}
+                                dotLabel={(i) =>
+                                  t("popup.preview.count", {
+                                    n: i + 1,
+                                    total: multiItems.length,
+                                  })
                                 }
-                              }}
-                              onNext={() => {
-                                const track = document.getElementById("multi-slider-track");
-                                if (!track) return;
-                                if (Math.ceil(track.scrollLeft + track.clientWidth) >= track.scrollWidth - 10) {
-                                  // At the last slide: back to the first.
-                                  track.scrollTo({ left: 0, behavior: "smooth" });
-                                } else {
-                                  track.scrollBy({ left: track.offsetWidth, behavior: "smooth" });
-                                }
-                              }}
-                              onDot={(i) => {
-                                const track = document.getElementById("multi-slider-track");
-                                track?.scrollTo({ left: track.offsetWidth * i, behavior: "smooth" });
-                              }}
-                            />
-                          )}
+                                onPrev={() => {
+                                  const track =
+                                    document.getElementById(
+                                      "multi-slider-track",
+                                    );
+                                  if (!track) return;
+                                  if (track.scrollLeft <= 0) {
+                                    // At the first slide: go to the last.
+                                    track.scrollTo({
+                                      left:
+                                        track.scrollWidth - track.clientWidth,
+                                      behavior: "smooth",
+                                    });
+                                  } else {
+                                    track.scrollBy({
+                                      left: -track.offsetWidth,
+                                      behavior: "smooth",
+                                    });
+                                  }
+                                }}
+                                onNext={() => {
+                                  const track =
+                                    document.getElementById(
+                                      "multi-slider-track",
+                                    );
+                                  if (!track) return;
+                                  if (
+                                    Math.ceil(
+                                      track.scrollLeft + track.clientWidth,
+                                    ) >=
+                                    track.scrollWidth - 10
+                                  ) {
+                                    // At the last slide: back to the first.
+                                    track.scrollTo({
+                                      left: 0,
+                                      behavior: "smooth",
+                                    });
+                                  } else {
+                                    track.scrollBy({
+                                      left: track.offsetWidth,
+                                      behavior: "smooth",
+                                    });
+                                  }
+                                }}
+                                onDot={(i) => {
+                                  const track =
+                                    document.getElementById(
+                                      "multi-slider-track",
+                                    );
+                                  track?.scrollTo({
+                                    left: track.offsetWidth * i,
+                                    behavior: "smooth",
+                                  });
+                                }}
+                              />
+                            )}
                         </CustomBox>
                       )}
                     </CustomBox>
@@ -6207,7 +6479,7 @@ const Customize = () => {
                       {/* Not keyed: only the inner player remounts on a
                           rebuild, so the frame keeps its size and position. */}
                       <CustomBox
-                        className="starVideoPlayer"
+                        className={`starVideoPlayer${gridOpener ? " ppv-opener" : ""}`}
                         style={{
                           // A visible-overflow box with aspect-ratio grows to
                           // fit taller content, so the raw <video>/<iframe>
@@ -6322,6 +6594,25 @@ const Customize = () => {
                                 ))}
                             </video>
                           </CustomBox>
+                        )}
+                        {/* Lightbox: the player stays as it is and a click
+                            on it opens the video in the lightbox, as on the
+                            store (svpPopupGridOpener). */}
+                        {gridOpener && (
+                          <button
+                            type="button"
+                            className="ppv-single-open"
+                            aria-haspopup="dialog"
+                            aria-label={t("popup.preview.play")}
+                            onClick={(e) => {
+                              try {
+                                player?.pause?.();
+                              } catch {
+                                // not ready
+                              }
+                              openGridPopup(0, e.currentTarget);
+                            }}
+                          />
                         )}
                       </CustomBox>
                     </>

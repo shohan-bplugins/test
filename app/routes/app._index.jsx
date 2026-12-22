@@ -535,11 +535,27 @@ export const loader = async ({ request }) => {
     cachedConfig && Date.now() - cachedConfig.at < CONFIG_TTL_MS
       ? cachedConfig.config
       : null;
+  // The check is several serial Admin API calls (plus a signed-URL download
+  // for large files), and any one of them can fail transiently: throttling, a
+  // slow CDN, a token refresh. That used to surface as "Couldn't check your
+  // theme" until the merchant pressed Recheck, which only worked because it
+  // simply ran the check again. So retry here first. This runs in the
+  // streamed promise, so it never delays the page's first paint.
+  const checkWithRetry = async () => {
+    const delays = [400, 1200];
+    let cfg = await checkAppBlockConfig();
+    for (const ms of delays) {
+      if (cfg.appEmbed !== null) break;
+      await new Promise((r) => setTimeout(r, ms));
+      cfg = await checkAppBlockConfig();
+    }
+    return cfg;
+  };
   const configPromise = freshConfig || (async () => {
     const cfg = await timed(
       marks,
       "4. app-block config (GraphQL, streamed on cache miss)",
-      checkAppBlockConfig(),
+      checkWithRetry(),
     );
     const now = Date.now();
     // An unknown result (theme unreachable) isn't cached: the next load or

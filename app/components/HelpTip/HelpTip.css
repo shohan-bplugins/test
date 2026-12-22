@@ -1,0 +1,78 @@
+/* Help tooltips (HelpTip.jsx): the "?" sits right after its label's text,
+   no gap. Class names keep the pp- prefix of the Popup & Lightbox panel,
+   where they started. */
+.pp-line {
+  margin: 0;
+  font-size: var(--p-font-size-325, 13px);
+  line-height: var(--p-font-line-height-500, 20px);
+  font-weight: var(--p-font-weight-regular, 450);
+}
+
+.pp-line--small {
+  font-size: var(--p-font-size-300, 12px);
+  font-weight: var(--p-font-weight-medium, 550);
+}
+
+.pp-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.pp-label--heading {
+  font-size: var(--p-font-size-325, 13px);
+  font-weight: var(--p-font-weight-semibold, 650);
+}
+
+.pp-label-text {
+  min-width: 0;
+}
+
+.pp-label .pp-help {
+  margin-inline-start: -1px;
+}
+
+/* A field (select, text, upload) with its label drawn above it. */
+.pp-field-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-100, 4px);
+}
+
+/* A switch with its label drawn to the right of it. */
+.pp-switch-help {
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-200, 8px);
+}
+
+.pp-switch-help > s-switch {
+  flex: none;
+}
+
+.pp-switch-help .pp-label-text {
+  cursor: pointer;
+}
+
+.pp-help {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  cursor: help;
+}
+
+.pp-help .Polaris-Icon {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.pp-help:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: 1px;
+}

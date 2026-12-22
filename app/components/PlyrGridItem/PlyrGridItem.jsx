@@ -5,6 +5,7 @@ import { tileCtrls } from "../../utils/tileControls";
 import { CustomBox } from "../../utils/polarisWebComponents";
 import { cssValue, escapeHtml, safeUrl } from "../../utils/sanitize";
 import { guardOverlay } from "../../utils/overlayGuard";
+import { attachSharePreview } from "../ShareSettings/sharePreview";
 
 /**
  * A single Plyr.io player for use in the multiple-video grid preview.
@@ -18,6 +19,9 @@ const PlyrGridItem = ({
   video,
   poster,
   borderRadius,
+  // Social share: the storefront's Share button on each tile.
+  share = null,
+  shareLabel,
   options = {},
   overlay,
   watermark,
@@ -50,6 +54,8 @@ const PlyrGridItem = ({
   cornerControls = false,
   cornerLabels = null,
 }) => {
+  const shareLabelRef = useRef(shareLabel);
+  shareLabelRef.current = shareLabel;
   const containerRef = useRef(null);
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;
@@ -382,6 +388,15 @@ const PlyrGridItem = ({
     cornerControls,
     ownRatio ? plyrRatio : "",
   ]);
+
+  // Social share in the preview, as svpShareAttach adds it to each grid item
+  // on the storefront.
+  useEffect(() => {
+    if (!player || !share) return undefined;
+    return attachSharePreview(player, share, (n) =>
+      shareLabelRef.current ? shareLabelRef.current(n) : n,
+    );
+  }, [player, share]);
 
   return (
     <>

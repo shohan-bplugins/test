@@ -100,6 +100,14 @@ export const DEFAULT_STOREFRONT_STRINGS = {
   shop_error: "Couldn’t add this to your cart. Please try again.",
   shop_unavailable: "This product is no longer available.",
   shop_description: "Description",
+  share: "Share",
+  share_on: "Share on {network}",
+  share_copy_link: "Copy link",
+  share_link_copied: "Link copied",
+  share_more: "More options",
+  share_email: "Email",
+  share_page_cta: "Shop now",
+  share_page_watch: "Watch on {shop}",
 };
 
 /**

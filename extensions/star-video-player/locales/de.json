@@ -95,7 +95,15 @@
       "shop_unavailable": "Dieses Produkt ist nicht mehr verfügbar.",
       "shop_description": "Beschreibung",
       "story_swipe_up": "Nach oben wischen für mehr",
-      "story_swipe": "Wischen für mehr"
+      "story_swipe": "Wischen für mehr",
+      "share": "Teilen",
+      "share_on": "Auf {network} teilen",
+      "share_copy_link": "Link kopieren",
+      "share_link_copied": "Link kopiert",
+      "share_more": "Weitere Optionen",
+      "share_email": "E-Mail",
+      "share_page_cta": "Jetzt shoppen",
+      "share_page_watch": "Auf {shop} ansehen"
     }
   }
 }

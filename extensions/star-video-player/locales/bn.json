@@ -95,7 +95,15 @@
       "shop_unavailable": "এই পণ্যটি আর পাওয়া যাচ্ছে না।",
       "shop_description": "বিবরণ",
       "story_swipe_up": "আরও দেখতে উপরে সোয়াইপ করুন",
-      "story_swipe": "আরও দেখতে সোয়াইপ করুন"
+      "story_swipe": "আরও দেখতে সোয়াইপ করুন",
+      "share": "শেয়ার করুন",
+      "share_on": "{network}-এ শেয়ার করুন",
+      "share_copy_link": "লিঙ্ক কপি করুন",
+      "share_link_copied": "লিঙ্ক কপি হয়েছে",
+      "share_more": "আরও বিকল্প",
+      "share_email": "ইমেল",
+      "share_page_cta": "এখনই কিনুন",
+      "share_page_watch": "{shop}-এ দেখুন"
     }
   }
 }

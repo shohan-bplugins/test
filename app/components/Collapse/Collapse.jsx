@@ -195,6 +195,11 @@ export const Accordion = ({
   children,
   defaultOpenId = null,
   searchable = true,
+  // Icon-only rail (customize page on mobile): sections show just their
+  // icon, and tapping one opens it and calls onCompactPick so the page can
+  // expand the sidebar again.
+  compact = false,
+  onCompactPick,
 }) => {
   const t = useT("controls");
   const [openId, setOpenId] = useState(defaultOpenId);
@@ -299,9 +304,11 @@ export const Accordion = ({
         visible: searching ? visibleSet : null,
         revealFor,
         clearReveal,
+        compact,
+        onCompactPick,
       }}
     >
-      <div className="svp-accordion">
+      <div className={`svp-accordion${compact ? " is-compact" : ""}`}>
         {searchable && (
           <div className="svp-accordion__search" role="search">
             <div
@@ -481,6 +488,13 @@ const Collapse = ({
 
   const handleToggle = () => {
     userOpenedRef.current = !isOpen;
+    if (accordion?.compact) {
+      // In the icon rail a tap always opens the section, never closes it.
+      userOpenedRef.current = true;
+      accordion.setOpenId(title);
+      accordion.onCompactPick?.(title);
+      return;
+    }
     if (accordion) {
       accordion.setOpenId(accordion.openId === title ? null : title);
     } else {
@@ -510,6 +524,7 @@ const Collapse = ({
         className="svp-collapse__header"
         onClick={handleToggle}
         aria-expanded={isOpen}
+        title={accordion?.compact ? title : undefined}
         aria-label={
           isOpen
             ? t("collapse.collapse", { title })

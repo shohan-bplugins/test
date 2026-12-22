@@ -95,7 +95,15 @@
       "shop_unavailable": "لم يعد هذا المنتج متاحًا.",
       "shop_description": "الوصف",
       "story_swipe_up": "اسحب لأعلى للمزيد",
-      "story_swipe": "اسحب للمزيد"
+      "story_swipe": "اسحب للمزيد",
+      "share": "مشاركة",
+      "share_on": "المشاركة على {network}",
+      "share_copy_link": "نسخ الرابط",
+      "share_link_copied": "تم نسخ الرابط",
+      "share_more": "خيارات أخرى",
+      "share_email": "البريد الإلكتروني",
+      "share_page_cta": "تسوق الآن",
+      "share_page_watch": "شاهد على {shop}"
     }
   }
 }

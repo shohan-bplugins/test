@@ -165,8 +165,12 @@
 }
 
 .svp-collapse.is-open {
-  border-color: var(--p-color-border, #d4d4d4);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  /* The open section stands out: the brand colour, doubled by a 1px ring
+     so it reads as a 2px border without shifting the layout. */
+  border-color: var(--app-primary, #178050);
+  box-shadow:
+    0 0 0 1px var(--app-primary, #178050),
+    0 4px 14px rgba(0, 0, 0, 0.06);
 }
 
 .svp-collapse__header {

@@ -30,6 +30,7 @@ const TextInput = ({
   maxLength,
   error,
   helpText,
+  labelHidden = false,
 }) => {
   // `type="password"` gets a reveal toggle. Masked input is the right default
   // for a field whose value is a secret, but this one is set by the merchant
@@ -44,6 +45,7 @@ const TextInput = ({
     <TextField
       type={isPassword && revealed ? "text" : type}
       label={label}
+      labelHidden={labelHidden}
       value={value ?? ""}
       onChange={(newValue) => onChange(newValue)}
       placeholder={placeholder || label}

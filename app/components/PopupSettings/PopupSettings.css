@@ -2,88 +2,9 @@
    (PopupPreview.jsx). Admin only; the storefront has its own copy of the
    modal styles in svp-player.js. */
 
-.pp-modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.pp-mode {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 10px;
-  border: 1px solid var(--p-color-border, #e3e3e3);
-  border-radius: 10px;
-  background: var(--p-color-bg-surface, #fff);
-  cursor: pointer;
-  text-align: start;
-  font: inherit;
-  color: inherit;
-  min-width: 0;
-}
-
-.pp-mode:hover {
-  background: var(--p-color-bg-surface-hover, #f7f7f7);
-}
-
-.pp-mode:focus-visible,
 .pp-preset:focus-visible {
   outline: 2px solid var(--p-color-border-focus, #005bd3);
   outline-offset: 1px;
-}
-
-.pp-mode.is-active {
-  border-color: var(--p-color-border-emphasis, #303030);
-  box-shadow: inset 0 0 0 1px var(--p-color-border-emphasis, #303030);
-}
-
-.pp-mode svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  margin-bottom: 4px;
-}
-
-.pp-mode-name {
-  font-weight: 650;
-  font-size: 13px;
-}
-
-.pp-mode-help {
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--p-color-text-secondary, #616161);
-}
-
-.pp-page {
-  fill: #f1f1f1;
-  stroke: #d4d4d4;
-}
-
-.pp-dim {
-  fill: #303030;
-}
-
-.pp-line {
-  fill: #c9c9c9;
-}
-
-.pp-video {
-  fill: #4a4a4a;
-}
-
-.pp-shadow {
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
-}
-
-.pp-play {
-  fill: #fff;
-}
-
-.pp-mode.is-active .pp-video {
-  fill: var(--p-color-bg-fill-brand, #303030);
 }
 
 .pp-presets {
@@ -626,14 +547,134 @@
   font-weight: 650;
 }
 
-.pp-modes--two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 /* An uploaded file in the preview dialog: Plyr, letterboxed like the store. */
 .ppv-plyr-file video {
   width: 100%;
   height: 100%;
   object-fit: contain;
   background: #000;
+}
+/* Help text in an info icon (HelpTip / WithHelp in PopupSettings.jsx). */
+/* Lightbox fullscreen in the preview (its Fullscreen button). In the
+   browser's fullscreen the lightbox is still inside the device frame, whose
+   container units (cqw / cqh) would keep the video preview-sized: size it
+   against the screen instead. Without the browser's fullscreen it is drawn
+   over the whole app area (.ppv-lb-portal, out of the frame), where the
+   store's own CSS sizes it against the window. */
+.ppv-stage .svp-pp-root.ppv-lb-big {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: #000;
+}
+
+.ppv-stage .svp-pp-lightbox.ppv-lb-big .svp-pp-frame {
+  width: min(var(--svp-pp-w),
+      calc(100vw - var(--svp-pp-side, 32px)),
+      calc((100vh - var(--svp-pp-chrome, 150px)) * var(--svp-pp-arn, 1.7778))) !important;
+}
+
+.ppv-lb-portal .svp-pp-root {
+  z-index: 2147483000;
+  background: #000;
+}
+
+/* Lightbox mode, single player in the customizer: the player stays as it
+   is, its control bar hidden, and a click anywhere on it opens the lightbox
+   (as svpPopupGridOpener does on the store). */
+.starVideoPlayer.ppv-opener .plyr__controls {
+  display: none !important;
+}
+
+.ppv-single-open {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ppv-single-open:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: -4px;
+}
+
+/* Popup & Lightbox section: Popup / Lightbox / Style tabs. */
+.pp-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--p-color-bg-fill-secondary, #f1f1f1);
+}
+
+.pp-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--p-color-text-secondary, #616161);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.pp-tab:hover {
+  color: var(--p-color-text, #303030);
+}
+
+.pp-tab.is-active {
+  background: var(--p-color-bg-surface, #fff);
+  color: var(--p-color-text, #303030);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* Locked while the other mode is on (tooltip says why). Tooltip wraps it
+   in a div: that div is the grid cell. */
+.pp-tabs > div {
+  display: flex;
+  min-width: 0;
+}
+
+.pp-tabs > div > .pp-tab {
+  flex: 1 1 auto;
+}
+
+.pp-tab.is-locked,
+.pp-tab.is-locked:hover {
+  color: var(--p-color-text-disabled, #b5b5b5);
+  cursor: not-allowed;
+}
+
+.pp-tab:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: 1px;
+}
+
+.pp-tab-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--p-color-icon-secondary, #8a8a8a);
+}
+
+.pp-tab-dot.is-on {
+  background: var(--p-color-bg-fill-success, #29845a);
 }

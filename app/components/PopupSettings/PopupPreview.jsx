@@ -12,10 +12,12 @@
  * scrolling", and moving the cursor out of the top triggers "exit intent".
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
 import {
   fallbackPoster,
   isStoriesView,
+  lightboxClasses,
   popupShape,
   videoSource,
   viewerIsStory,
@@ -34,37 +36,46 @@ function cardMax(popup, shape) {
   return tw && tw < cap ? tw : cap;
 }
 
-// Mirrors svpPopupWidth() in svp-player.js.
-function frameWidth(popup, shape) {
+// Mirrors svpPopupWidth() in svp-player.js. `px`: an uploaded file's real
+// width, for the "Original" size.
+function frameWidth(popup, shape, px) {
+  if (popup.style.size === "custom") return popup.style.width || 800;
+  if (popup.style.size === "original" && px > 0) return px;
   const portrait = shape[0] < shape[1];
   const square = shape[0] === shape[1];
-  const i = Math.max(0, SIZES.indexOf(popup.style.size));
+  const found = SIZES.indexOf(popup.style.size);
+  const i = found < 0 ? 2 : found;
   const corner = popup.mode === "popup" && popup.style.position !== "center";
   // The lightbox is a full-screen viewer: much larger caps (the screen's
   // height still limits it), "Full" fills the screen.
-  const table = popup.mode === "lightbox"
-    ? portrait
-      ? [420, 540, 680, 4000]
-      : square
-        ? [600, 800, 1000, 4000]
-        : [860, 1180, 1520, 4000]
-    : corner
-    ? portrait
-      ? [200, 240, 280, 320]
-      : square
-        ? [260, 300, 340, 400]
-        : [320, 400, 480, 560]
-    : portrait
-      ? [300, 360, 420, 520]
-      : square
-        ? [380, 520, 680, 900]
-        : [520, 760, 1000, 4000];
+  const table =
+    popup.mode === "lightbox"
+      ? portrait
+        ? [420, 540, 680, 4000]
+        : square
+          ? [600, 800, 1000, 4000]
+          : [860, 1180, 1520, 4000]
+      : corner
+        ? portrait
+          ? [200, 240, 280, 320]
+          : square
+            ? [260, 300, 340, 400]
+            : [320, 400, 480, 560]
+        : portrait
+          ? [300, 360, 420, 520]
+          : square
+            ? [380, 520, 680, 900]
+            : [520, 760, 1000, 4000];
   return table[i];
 }
 
 function hexToRgba(hex, alpha) {
   let h = String(hex || "#000").replace("#", "");
-  if (h.length <= 4) h = h.split("").map((c) => c + c).join("");
+  if (h.length <= 4)
+    h = h
+      .split("")
+      .map((c) => c + c)
+      .join("");
   const n = parseInt(h.slice(0, 6), 16) || 0;
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
@@ -79,14 +90,18 @@ function embedSrc(item, muted) {
   }
   if (src === "vimeo") {
     const id = vimeoId(item.url);
-    return id ? `https://player.vimeo.com/video/${id}?autoplay=1&muted=${muted ? 1 : 0}` : "";
+    return id
+      ? `https://player.vimeo.com/video/${id}?autoplay=1&muted=${muted ? 1 : 0}`
+      : "";
   }
   if (src === "tiktok") {
     const m = String(item.url).match(/(?:video\/|player\/v1\/)(\d+)/);
     return m ? `https://www.tiktok.com/player/v1/${m[1]}?autoplay=1` : "";
   }
   if (src === "instagram") {
-    const m = String(item.url).match(/instagram\.com\/(?:p|reel|reels|tv)\/([\w-]+)/i);
+    const m = String(item.url).match(
+      /instagram\.com\/(?:p|reel|reels|tv)\/([\w-]+)/i,
+    );
     return m ? `https://www.instagram.com/reel/${m[1]}/embed` : "";
   }
   return "";
@@ -115,22 +130,48 @@ const StoryIcon = {
   back10: (
     <>
       <path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" />
-      <text x="12" y="16.2" textAnchor="middle" fontSize="6.6" fontWeight="700" fontFamily="Arial,Helvetica,sans-serif">10</text>
+      <text
+        x="12"
+        y="16.2"
+        textAnchor="middle"
+        fontSize="6.6"
+        fontWeight="700"
+        fontFamily="Arial,Helvetica,sans-serif"
+      >
+        10
+      </text>
     </>
   ),
   fwd10: (
     <>
       <path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" />
-      <text x="12" y="16.2" textAnchor="middle" fontSize="6.6" fontWeight="700" fontFamily="Arial,Helvetica,sans-serif">10</text>
+      <text
+        x="12"
+        y="16.2"
+        textAnchor="middle"
+        fontSize="6.6"
+        fontWeight="700"
+        fontFamily="Arial,Helvetica,sans-serif"
+      >
+        10
+      </text>
     </>
   ),
   pause: <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />,
   play: <path d="M8 5v14l11-7z" />,
   // Same as SVP_PP_ICON in svp-player.js (solid rounded icons).
-  fs: <path d="M6 14c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1H7v-2c0-.55-.45-1-1-1zm0-4c.55 0 1-.45 1-1V7h2c.55 0 1-.45 1-1s-.45-1-1-1H6c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm11 7h-2c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1v-3c0-.55-.45-1-1-1s-1 .45-1 1v2zM14 6c0 .55.45 1 1 1h2v2c0 .55.45 1 1 1s1-.45 1-1V6c0-.55-.45-1-1-1h-3c-.55 0-1 .45-1 1z" />,
-  fsExit: <path d="M6 16h2v2c0 .55.45 1 1 1s1-.45 1-1v-3c0-.55-.45-1-1-1H6c-.55 0-1 .45-1 1s.45 1 1 1zm2-8H6c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1V6c0-.55-.45-1-1-1s-1 .45-1 1v2zm7 11c.55 0 1-.45 1-1v-2h2c.55 0 1-.45 1-1s-.45-1-1-1h-3c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm1-11V6c0-.55-.45-1-1-1s-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1h-2z" />,
-  sound: <path d="M3 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L7 9H4c-.55 0-1 .45-1 1zm13.5 2A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.45v.2c0 .38.25.71.6.85C17.18 6.53 19 9.06 19 12s-1.82 5.47-4.4 6.5c-.36.14-.6.47-.6.85v.2c0 .63.63 1.07 1.21.85C18.6 19.11 21 15.84 21 12s-2.4-7.11-5.79-8.4c-.58-.23-1.21.22-1.21.85z" />,
-  muted: <path d="M3.63 3.63a.996.996 0 0 0 0 1.41L7.29 8.7 7 9H4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71v-4.17l4.18 4.18c-.49.37-1.02.68-1.6.91-.36.15-.58.53-.58.92 0 .72.73 1.18 1.39.91.8-.33 1.55-.77 2.22-1.31l1.34 1.34a.996.996 0 1 0 1.41-1.41L5.05 3.63c-.39-.39-1.02-.39-1.42 0zM19 12c0 .82-.15 1.61-.41 2.34l1.53 1.53c.56-1.17.88-2.48.88-3.87 0-3.83-2.4-7.11-5.78-8.4-.59-.23-1.22.23-1.22.86v.19c0 .38.25.71.61.85C17.18 6.54 19 9.06 19 12zm-8.71-6.29-.17.17L12 7.76V6.41c0-.89-1.08-1.33-1.71-.7zM16.5 12A4.5 4.5 0 0 0 14 7.97v1.79l2.48 2.48c.01-.08.02-.16.02-.24z" />,
+  fs: (
+    <path d="M6 14c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1H7v-2c0-.55-.45-1-1-1zm0-4c.55 0 1-.45 1-1V7h2c.55 0 1-.45 1-1s-.45-1-1-1H6c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm11 7h-2c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1v-3c0-.55-.45-1-1-1s-1 .45-1 1v2zM14 6c0 .55.45 1 1 1h2v2c0 .55.45 1 1 1s1-.45 1-1V6c0-.55-.45-1-1-1h-3c-.55 0-1 .45-1 1z" />
+  ),
+  fsExit: (
+    <path d="M6 16h2v2c0 .55.45 1 1 1s1-.45 1-1v-3c0-.55-.45-1-1-1H6c-.55 0-1 .45-1 1s.45 1 1 1zm2-8H6c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1V6c0-.55-.45-1-1-1s-1 .45-1 1v2zm7 11c.55 0 1-.45 1-1v-2h2c.55 0 1-.45 1-1s-.45-1-1-1h-3c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm1-11V6c0-.55-.45-1-1-1s-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1h-2z" />
+  ),
+  sound: (
+    <path d="M3 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L7 9H4c-.55 0-1 .45-1 1zm13.5 2A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.45v.2c0 .38.25.71.6.85C17.18 6.53 19 9.06 19 12s-1.82 5.47-4.4 6.5c-.36.14-.6.47-.6.85v.2c0 .63.63 1.07 1.21.85C18.6 19.11 21 15.84 21 12s-2.4-7.11-5.79-8.4c-.58-.23-1.21.22-1.21.85z" />
+  ),
+  muted: (
+    <path d="M3.63 3.63a.996.996 0 0 0 0 1.41L7.29 8.7 7 9H4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71v-4.17l4.18 4.18c-.49.37-1.02.68-1.6.91-.36.15-.58.53-.58.92 0 .72.73 1.18 1.39.91.8-.33 1.55-.77 2.22-1.31l1.34 1.34a.996.996 0 1 0 1.41-1.41L5.05 3.63c-.39-.39-1.02-.39-1.42 0zM19 12c0 .82-.15 1.61-.41 2.34l1.53 1.53c.56-1.17.88-2.48.88-3.87 0-3.83-2.4-7.11-5.78-8.4-.59-.23-1.22.23-1.22.86v.19c0 .38.25.71.61.85C17.18 6.54 19 9.06 19 12zm-8.71-6.29-.17.17L12 7.76V6.41c0-.89-1.08-1.33-1.71-.7zM16.5 12A4.5 4.5 0 0 0 14 7.97v1.79l2.48 2.48c.01-.08.02-.16.02-.24z" />
+  ),
 };
 // Grey placeholder lines that stand in for the merchant's own page content.
 const Lines = ({ widths }) => (
@@ -149,6 +190,11 @@ const Lines = ({ widths }) => (
  * Plyr's destroy() swaps the element it was built on, so it is built on a
  * child this component creates itself, never on a React-owned node.
  */
+const html5Tracks = (provider, tracks) =>
+  provider === "html5" && Array.isArray(tracks)
+    ? tracks.filter((t) => t && t.src)
+    : [];
+
 function PlyrEmbed({
   provider,
   embedId,
@@ -158,12 +204,19 @@ function PlyrEmbed({
   poster,
   muted,
   bare = false,
+  // Caption tracks ({ label, srclang, default, src }), uploads only: the
+  // storefront's lightbox / popup player has them too.
+  tracks = null,
   onReady,
   onEnded,
   onRatio,
   onPlayer,
 }) {
   const hostRef = useRef(null);
+  const capTracks = html5Tracks(provider, tracks);
+  const tracksKey = capTracks
+    .map((t) => t.src + (t.default ? "*" : ""))
+    .join("|");
   const cb = useRef({ onReady, onEnded, onRatio, onPlayer });
   cb.current = { onReady, onEnded, onRatio, onPlayer };
   const html5 = provider === "html5";
@@ -181,6 +234,15 @@ function PlyrEmbed({
       if (poster) el.setAttribute("data-poster", poster);
       if (muted) el.muted = true;
       el.src = src;
+      capTracks.forEach((t) => {
+        const tr = document.createElement("track");
+        tr.kind = "captions";
+        tr.label = t.label;
+        tr.srclang = t.srclang;
+        tr.src = t.src;
+        if (t.default) tr.default = true;
+        el.appendChild(tr);
+      });
       // The file's real size, so the dialog fits it (learnSize).
       el.addEventListener("loadedmetadata", () =>
         cb.current.onRatio?.(el.videoWidth, el.videoHeight),
@@ -205,12 +267,40 @@ function PlyrEmbed({
           // The story viewer draws its own controls.
           controls: bare
             ? []
-            : ["play-large", "play", "progress", "current-time", "mute", "volume", "settings", "fullscreen"],
-          settings: ["quality", "speed"],
+            : [
+                "play-large",
+                "play",
+                "progress",
+                "current-time",
+                "mute",
+                "volume",
+                ...(capTracks.length ? ["captions"] : []),
+                "settings",
+                "fullscreen",
+              ],
+          settings: capTracks.length
+            ? ["captions", "quality", "speed"]
+            : ["quality", "speed"],
+          captions: {
+            active: capTracks.some((t) => t.default),
+            update: true,
+          },
           fullscreen: { enabled: true, fallback: true, iosNative: false },
           storage: { enabled: false },
-          youtube: { rel: 0, showinfo: 0, iv_load_policy: 3, modestbranding: 1, playsinline: 1 },
-          vimeo: { byline: false, portrait: false, title: false, transparent: false, playsinline: true },
+          youtube: {
+            rel: 0,
+            showinfo: 0,
+            iv_load_policy: 3,
+            modestbranding: 1,
+            playsinline: 1,
+          },
+          vimeo: {
+            byline: false,
+            portrait: false,
+            title: false,
+            transparent: false,
+            playsinline: true,
+          },
         });
         if (muted) player.muted = true;
         cb.current.onPlayer?.(player);
@@ -222,8 +312,14 @@ function PlyrEmbed({
           const poll = () => {
             if (dead) return;
             const r = player.embed?.ratio;
-            const parts = typeof r === "string" ? r.split(":") : Array.isArray(r) ? r : null;
-            if (parts?.length === 2) cb.current.onRatio?.(parseFloat(parts[0]), parseFloat(parts[1]));
+            const parts =
+              typeof r === "string"
+                ? r.split(":")
+                : Array.isArray(r)
+                  ? r
+                  : null;
+            if (parts?.length === 2)
+              cb.current.onRatio?.(parseFloat(parts[0]), parseFloat(parts[1]));
             else if (++tries < 25) setTimeout(poll, 200);
           };
           poll();
@@ -233,7 +329,9 @@ function PlyrEmbed({
           player.elements?.container?.classList.add("svp-embed-ended");
           cb.current.onEnded?.();
         });
-        player.on("play", () => player.elements?.container?.classList.remove("svp-embed-ended"));
+        player.on("play", () =>
+          player.elements?.container?.classList.remove("svp-embed-ended"),
+        );
         // Some browsers block autoplay with sound; never leave the spinner up.
         setTimeout(ready, 4000);
       })
@@ -248,9 +346,16 @@ function PlyrEmbed({
       }
       host.innerHTML = "";
     };
-  }, [provider, embedId, src, poster, muted, bare, html5]);
+    // tracksKey stands for capTracks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider, embedId, src, poster, muted, bare, html5, tracksKey]);
 
-  return <div ref={hostRef} className={`ppv-plyr${html5 ? " ppv-plyr-file" : " svp-hide-embed-ui"}`} />;
+  return (
+    <div
+      ref={hostRef}
+      className={`ppv-plyr${html5 ? " ppv-plyr-file" : " svp-hide-embed-ui"}`}
+    />
+  );
 }
 
 // The storefront loader (spinner over the poster), until the media is ready.
@@ -280,6 +385,8 @@ const Loader = () => (
  *   it) and this draws only the dialog over it, opened by `requestOpen`
  * @param {object}  props.requestOpen { index, el }: index into `videos`; a
  *   new object each time opens it again
+ * @param {Array}   props.captionTracks a single upload's caption tracks
+ *   ({ label, srclang, default, src }), shown in the popup / lightbox player
  */
 export default function PopupPreview({
   popup,
@@ -293,6 +400,7 @@ export default function PopupPreview({
   device = "desktop",
   dialogOnly = false,
   requestOpen = null,
+  captionTracks = null,
 }) {
   const t = useT("customize");
   const [open, setOpen] = useState(null); // { index, auto }
@@ -341,16 +449,26 @@ export default function PopupPreview({
 
   const items = videos
     .filter((v) => v && v.url)
-    .map((v) => ({ ...v, poster: v.poster || fallbackPoster(v.url, v.videoType) }));
-  const shapeOf = (item) => popupShape(popup.shape, item?.url, item?.videoType, ratio);
+    .map((v) => ({
+      ...v,
+      poster: v.poster || fallbackPoster(v.url, v.videoType),
+    }));
+  const shapeOf = (item) =>
+    popupShape(
+      popup.shape,
+      item?.url,
+      item?.videoType,
+      ratio,
+      popup.customRatio,
+    );
   // The dialog frame on "Auto" follows the video itself (mirrors
   // ctx.frameOf in svp-player.js): real size once known, 16:9 for YouTube and
   // Vimeo, the player's ratio for a file until its size loads.
   const [natural, setNatural] = useState({});
-  // A lightbox always fits the video; a popup only on "Auto".
+  // Popup and Lightbox alike: "Auto" fits the video, any other shape is kept.
   const frameOf = (item) => {
     if (story) return [9, 16];
-    if (popup.mode !== "lightbox" && popup.shape !== "auto") return shapeOf(item);
+    if (popup.shape !== "auto") return shapeOf(item);
     if (natural[item.url]) return natural[item.url];
     const s = videoSource(item.url, item.videoType);
     if (s === "shorts" || s === "tiktok" || s === "instagram") return [9, 16];
@@ -359,12 +477,18 @@ export default function PopupPreview({
   };
   const learnSize = (url, w, h) => {
     if (!(w > 0 && h > 0)) return;
-    setNatural((n) => (n[url] && n[url][0] === w && n[url][1] === h ? n : { ...n, [url]: [w, h] }));
+    setNatural((n) =>
+      n[url] && n[url][0] === w && n[url][1] === h
+        ? n
+        : { ...n, [url]: [w, h] },
+    );
   };
   const tr = popup.trigger;
   // Over the real grid there is no fake store page to scroll or leave, so
   // auto-open isn't previewed there.
-  const ao = dialogOnly ? { ...popup.autoOpen, enabled: false } : popup.autoOpen;
+  const ao = dialogOnly
+    ? { ...popup.autoOpen, enabled: false }
+    : popup.autoOpen;
   // Stories view: bubbles on the page (mirrors ctx.storyTrigger in svp-player.js).
   const storyTrigger = isStoriesView(popup, isMultiple);
   // The viewer's buttons (style.controls; mirrors svpStoryCtl): all on
@@ -380,7 +504,10 @@ export default function PopupPreview({
   // The story viewer (mirrors ctx.story): story bubbles, and a grid player
   // in lightbox mode, open in it.
   const story =
-    storyTrigger || (isMultiple && popup.mode === "lightbox" && viewerIsStory(popup.style?.viewer));
+    storyTrigger ||
+    (isMultiple &&
+      popup.mode === "lightbox" &&
+      viewerIsStory(popup.style?.viewer));
   // Shorts & Reels layout of the same viewer (mirrors ctx.reels).
   const reels = story && !storyTrigger && popup.style?.viewer === "reels";
   // Story-only options (storiesPopup): swipe direction, where it opens,
@@ -401,6 +528,44 @@ export default function PopupPreview({
   // "Full screen" for the corner card (mirrors svpStorySetExpanded): the
   // card grows to the middle over a dark overlay.
   const [inFullscreen, setInFullscreen] = useState(false);
+  // The Classic lightbox's top-bar buttons (players with several videos):
+  // the slideshow (play / pause: move on to the next video when one ends),
+  // sound and fullscreen. Its Plyr, re-rendered on its volume events, and
+  // whether the lightbox is in the browser's fullscreen. Mirrors svpLbTools*
+  // in svp-player.js.
+  const [lbAuto, setLbAuto] = useState(true);
+  const [lbPlayer, setLbPlayer] = useState(null);
+  const [, setLbTick] = useState(0);
+  const lbRootRef = useRef(null);
+  const [lbFs, setLbFs] = useState(false);
+  // Where the admin frame blocks the browser's fullscreen: the lightbox is
+  // drawn over the whole app area instead (a portal to <body>, out of the
+  // preview's device frame).
+  const [lbMax, setLbMax] = useState(false);
+  useEffect(() => {
+    if (!lbPlayer?.on) return undefined;
+    const bump = () => setLbTick((n) => n + 1);
+    const evs = ["play", "playing", "pause", "ended", "volumechange"];
+    evs.forEach((ev) => lbPlayer.on(ev, bump));
+    bump();
+    return () => {
+      evs.forEach((ev) => {
+        try {
+          lbPlayer.off(ev, bump);
+        } catch {
+          // destroyed already
+        }
+      });
+    };
+  }, [lbPlayer]);
+  useEffect(() => {
+    const onFs = () =>
+      setLbFs(
+        !!lbRootRef.current && document.fullscreenElement === lbRootRef.current,
+      );
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
   const toggleFullscreen = () => setInFullscreen((v) => !v);
   // Which ends of the bubble row have more to scroll to (mirrors
   // svpStoryScroller in svp-player.js).
@@ -418,16 +583,25 @@ export default function PopupPreview({
   const hold = useRef({ timer: 0, held: false, down: false, x: 0, y: 0 });
   const pausedRef = useRef(false);
 
-  const start = useCallback((index, auto, el) => {
-    openerRef.current = el || null;
-    goDirRef.current = 0;
-    setLoading(true);
-    // Stories open muted, as on the store (svpPopupOpen).
-    if (story) setStoryMuted(true);
-    setOpen({ index, auto });
-  }, [story]);
+  const start = useCallback(
+    (index, auto, el) => {
+      openerRef.current = el || null;
+      goDirRef.current = 0;
+      setLoading(true);
+      // Stories open muted, as on the store (svpPopupOpen).
+      if (story) setStoryMuted(true);
+      // The slideshow starts on or off as set (ctx.autoNext on the store).
+      setLbAuto(popup.style?.gallery?.autoNext !== false);
+      setOpen({ index, auto });
+    },
+    [story, popup.style?.gallery?.autoNext],
+  );
   const close = useCallback(() => {
     setInFullscreen(false);
+    setLbMax(false);
+    if (lbRootRef.current && document.fullscreenElement === lbRootRef.current) {
+      document.exitFullscreen?.().catch(() => {});
+    }
     setOpen(null);
     setTimeout(() => openerRef.current?.focus?.(), 0);
   }, []);
@@ -449,8 +623,12 @@ export default function PopupPreview({
     const stage = stageRef.current;
     const host = stage?.parentElement;
     if (!dialogOpen || !host) return undefined;
-    const prev = { overflow: host.style.overflow, position: host.style.position };
-    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    const prev = {
+      overflow: host.style.overflow,
+      position: host.style.position,
+    };
+    if (getComputedStyle(host).position === "static")
+      host.style.position = "relative";
     stage.style.top = `${host.scrollTop}px`;
     stage.style.left = `${host.scrollLeft}px`;
     stage.style.width = `${host.clientWidth}px`;
@@ -660,11 +838,21 @@ export default function PopupPreview({
       const dy = e.clientY - h.y;
       const along = vertical ? dy : dx;
       const across = vertical ? dx : dy;
-      if (items.length > 1 && Math.abs(along) > 40 && Math.abs(along) > Math.abs(across) * 1.2) {
+      if (
+        items.length > 1 &&
+        Math.abs(along) > 40 &&
+        Math.abs(along) > Math.abs(across) * 1.2
+      ) {
         go(along < 0 ? 1 : -1);
         return;
       }
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - h.t < 600 && ctl.playPause) togglePause();
+      if (
+        Math.abs(dx) < 12 &&
+        Math.abs(dy) < 12 &&
+        Date.now() - h.t < 600 &&
+        ctl.playPause
+      )
+        togglePause();
     },
     onPointerCancel: () => {
       hold.current.down = false;
@@ -695,7 +883,8 @@ export default function PopupPreview({
     };
     update();
     row.addEventListener("scroll", update, { passive: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    const ro =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
     ro?.observe(row);
     return () => {
       row.removeEventListener("scroll", update);
@@ -710,12 +899,19 @@ export default function PopupPreview({
     const onKey = (e) => {
       if (e.key === "Escape") {
         if (inFullscreen) setInFullscreen(false);
+        else if (lbMax) setLbMax(false);
         else close();
-      }
-      else if (story && e.key === " " && !e.target?.closest?.("button,a,input,textarea")) {
+      } else if (
+        story &&
+        e.key === " " &&
+        !e.target?.closest?.("button,a,input,textarea")
+      ) {
         e.preventDefault();
         togglePause();
-      } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target?.closest?.(".svp-pp-sbar")) {
+      } else if (
+        (e.key === "ArrowRight" || e.key === "ArrowLeft") &&
+        e.target?.closest?.(".svp-pp-sbar")
+      ) {
         // The progress bar seeks with ←/→ itself (its own onKeyDown).
       } else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
@@ -729,14 +925,18 @@ export default function PopupPreview({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, close, go, story, togglePause, vertical, inFullscreen]);
+  }, [open, close, go, story, togglePause, vertical, inFullscreen, lbMax]);
 
   // ---- Auto-open simulation. Re-arms whenever its settings change or the
   // merchant presses "Replay". ----
   const autoSig = `${ao.enabled}.${ao.on}.${ao.delaySeconds}.${ao.scrollPercent}.${popup.mode}`;
   useEffect(() => {
     autoDoneRef.current = false;
-    setAutoState((s) => ({ run: s.run + 1, left: ao.delaySeconds, done: false }));
+    setAutoState((s) => ({
+      run: s.run + 1,
+      left: ao.delaySeconds,
+      done: false,
+    }));
     if (pageRef.current) pageRef.current.scrollTop = 0;
   }, [autoSig, ao.delaySeconds]);
 
@@ -779,11 +979,17 @@ export default function PopupPreview({
     autoDoneRef.current = false;
     setOpen(null);
     if (pageRef.current) pageRef.current.scrollTop = 0;
-    setAutoState((s) => ({ run: s.run + 1, left: ao.delaySeconds, done: false }));
+    setAutoState((s) => ({
+      run: s.run + 1,
+      left: ao.delaySeconds,
+      done: false,
+    }));
   };
 
   const thumb = (item, index, small) => {
     const shape = shapeOf(item);
+    // The single thumbnail can use the merchant's own image (svpPopupThumbHtml).
+    const img = (!small && tr.thumbnailImage) || item.poster;
     return (
       <button
         key={index}
@@ -800,11 +1006,13 @@ export default function PopupPreview({
           "--svp-pp-pc": tr.playIconColor,
         }}
       >
-        {item.poster ? <img src={item.poster} alt="" /> : null}
+        {img ? <img src={img} alt="" /> : null}
         <span className={`svp-pp-play${tr.pulse ? " svp-pp-pulse" : ""}`}>
           <PlayIcon />
         </span>
-        {tr.showTitle && item.title ? <span className="svp-pp-cap">{item.title}</span> : null}
+        {tr.showTitle && item.title ? (
+          <span className="svp-pp-cap">{item.title}</span>
+        ) : null}
       </button>
     );
   };
@@ -816,7 +1024,9 @@ export default function PopupPreview({
   } else if (tr.type === "selector") {
     block = (
       <div className="ppv-empty">
-        {tr.selector ? t("popup.preview.opensFrom", { selector: tr.selector }) : t("popup.preview.noSelector")}
+        {tr.selector
+          ? t("popup.preview.opensFrom", { selector: tr.selector })
+          : t("popup.preview.noSelector")}
       </div>
     );
   } else if (tr.type === "button") {
@@ -827,7 +1037,11 @@ export default function PopupPreview({
           className={`svp-pp-btn svp-pp-btn--${tr.buttonStyle}`}
           aria-haspopup="dialog"
           onClick={(e) => start(0, false, e.currentTarget)}
-          style={{ "--svp-pp-bg": tr.buttonBg, "--svp-pp-fg": tr.buttonColor, "--svp-pp-br": `${tr.buttonRadius}px` }}
+          style={{
+            "--svp-pp-bg": tr.buttonBg,
+            "--svp-pp-fg": tr.buttonColor,
+            "--svp-pp-br": `${tr.buttonRadius}px`,
+          }}
         >
           <PlayIcon />
           <span>{tr.buttonText || t("popup.button.defaultText")}</span>
@@ -838,14 +1052,18 @@ export default function PopupPreview({
     // Mirrors svpStoryBubblesHtml: the grid's gap (4–40px); on a phone the
     // bubbles are 82% size and the gap at most 12px. The storefront does the
     // phone part with a media query, which can't see this device frame.
-    const sgap = Math.min(40, Math.max(4, Number.isFinite(Number(gridGap)) ? Number(gridGap) : 16));
+    const sgap = Math.min(
+      40,
+      Math.max(4, Number.isFinite(Number(gridGap)) ? Number(gridGap) : 16),
+    );
     const phone = device === "mobile";
     block = (
       <div
         ref={storyWrapRef}
         className={`svp-pp-swrap${storiesWrap ? " svp-pp-wrap" : ""}${storyEdges.l ? " svp-pp-ovl" : ""}${storyEdges.r ? " svp-pp-ovr" : ""}`}
         style={{
-          "--svp-pp-n": phone && storiesWrap ? Math.min(4, items.length) : items.length,
+          "--svp-pp-n":
+            phone && storiesWrap ? Math.min(4, items.length) : items.length,
           "--svp-pp-bs": `${tr.bubbleSize}px`,
           "--svp-pp-sgap": `${sgap}px`,
           ...(phone
@@ -854,76 +1072,96 @@ export default function PopupPreview({
                 "--svp-pp-g": `${Math.min(sgap, 12)}px`,
                 // The storefront's phone rule for "wrap" is a media query.
                 ...(storiesWrap
-                  ? { "--svp-pp-bz": "clamp(min(52px,var(--svp-pp-bmax)),var(--svp-pp-fit),var(--svp-pp-bmax))" }
+                  ? {
+                      "--svp-pp-bz":
+                        "clamp(min(52px,var(--svp-pp-bmax)),var(--svp-pp-fit),var(--svp-pp-bmax))",
+                    }
                   : {}),
               }
             : {}),
         }}
       >
-      <div
-        className={`svp-pp-stories svp-pp-st-${tr.align}`}
-        role="list"
-        style={{
-          "--svp-pp-r1": tr.ringFrom,
-          "--svp-pp-r2": tr.ringTo,
-        }}
-      >
-        {items.map((it, i) => (
-          <button
-            key={`${i}:${it.url}`}
-            type="button"
-            role="listitem"
-            className={`svp-pp-bubble${seen.has(it.url) ? " svp-pp-seen" : ""}`}
-            aria-haspopup="dialog"
-            aria-label={it.title || t("popup.preview.count", { n: i + 1, total: items.length })}
-            onClick={(e) => start(i, false, e.currentTarget)}
-          >
-            <span className="svp-pp-ring">
-              <span className="svp-pp-bimg">
-                {sOpts.bubblePlay && videoSource(it.url, it.videoType) === "file" ? (
-                  <video
-                    src={it.url}
-                    poster={it.poster || undefined}
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    tabIndex={-1}
-                    aria-hidden="true"
-                  />
-                ) : it.poster ? (
-                  <img src={it.poster} alt="" />
-                ) : videoSource(it.url, it.videoType) === "file" ? (
-                  <video src={`${it.url}#t=0.5`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" />
-                ) : (
-                  <PlayIcon />
-                )}
+        <div
+          className={`svp-pp-stories svp-pp-st-${tr.align}`}
+          role="list"
+          style={{
+            "--svp-pp-r1": tr.ringFrom,
+            "--svp-pp-r2": tr.ringTo,
+          }}
+        >
+          {items.map((it, i) => (
+            <button
+              key={`${i}:${it.url}`}
+              type="button"
+              role="listitem"
+              className={`svp-pp-bubble${seen.has(it.url) ? " svp-pp-seen" : ""}`}
+              aria-haspopup="dialog"
+              aria-label={
+                it.title ||
+                t("popup.preview.count", { n: i + 1, total: items.length })
+              }
+              onClick={(e) => start(i, false, e.currentTarget)}
+            >
+              <span className="svp-pp-ring">
+                <span className="svp-pp-bimg">
+                  {sOpts.bubblePlay &&
+                  videoSource(it.url, it.videoType) === "file" ? (
+                    <video
+                      src={it.url}
+                      poster={it.poster || undefined}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    />
+                  ) : it.poster ? (
+                    <img src={it.poster} alt="" />
+                  ) : videoSource(it.url, it.videoType) === "file" ? (
+                    <video
+                      src={`${it.url}#t=0.5`}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <PlayIcon />
+                  )}
+                </span>
               </span>
-            </span>
-            {tr.bubbleLabels && it.title ? <span className="svp-pp-blabel">{it.title}</span> : null}
-          </button>
-        ))}
-      </div>
-      {/* Mouse helpers, as on the storefront; a phone just swipes. */}
-      {!phone &&
-        [-1, 1].map((dir) => (
-          <button
-            key={dir}
-            type="button"
-            className={`svp-pp-sarrow svp-pp-sarrow-${dir < 0 ? "prev" : "next"}`}
-            tabIndex={-1}
-            aria-hidden="true"
-            onClick={() => {
-              const row = storyWrapRef.current?.querySelector(".svp-pp-stories");
-              row?.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: "smooth" });
-            }}
-          >
-            <Chevron dir={dir < 0 ? "prev" : "next"} />
-          </button>
-        ))}
+              {tr.bubbleLabels && it.title ? (
+                <span className="svp-pp-blabel">{it.title}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+        {/* Mouse helpers, as on the storefront; a phone just swipes. */}
+        {!phone &&
+          [-1, 1].map((dir) => (
+            <button
+              key={dir}
+              type="button"
+              className={`svp-pp-sarrow svp-pp-sarrow-${dir < 0 ? "prev" : "next"}`}
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => {
+                const row =
+                  storyWrapRef.current?.querySelector(".svp-pp-stories");
+                row?.scrollBy({
+                  left: dir * row.clientWidth * 0.8,
+                  behavior: "smooth",
+                });
+              }}
+            >
+              <Chevron dir={dir < 0 ? "prev" : "next"} />
+            </button>
+          ))}
       </div>
     );
-  } else if (isMultiple) {
+  } else if (isMultiple && tr.display !== "one") {
     // The merchant's columns for this device, as on the storefront; a
     // slider shows one at a time.
     const slider = gridViewMode === "slider";
@@ -931,7 +1169,12 @@ export default function PopupPreview({
     const max = cardMax(popup, shapeOf(items[0]));
     const gap = device === "mobile" ? 12 : 16;
     const fallback = device === "mobile" ? 1 : device === "tablet" ? 2 : 3;
-    const c = slider ? 1 : Math.max(1, Math.min(items.length, Number(gridColumns?.[device]) || fallback));
+    const c = slider
+      ? 1
+      : Math.max(
+          1,
+          Math.min(items.length, Number(gridColumns?.[device]) || fallback),
+        );
     const vars = {
       "--svp-pp-cd": c,
       "--svp-pp-ct": c,
@@ -943,7 +1186,10 @@ export default function PopupPreview({
     };
     block = carousel ? (
       // Carousel / slider (svpPopupCarousel): a snapping row with arrows.
-      <div className={`svp-pp-car svp-pp-gal-${tr.align}${carEnds.start && carEnds.end ? " svp-pp-cfit" : ""}`} style={vars}>
+      <div
+        className={`svp-pp-car svp-pp-gal-${tr.align}${carEnds.start && carEnds.end ? " svp-pp-cfit" : ""}`}
+        style={vars}
+      >
         <div
           className="svp-pp-ctrack"
           ref={(el) => {
@@ -970,10 +1216,15 @@ export default function PopupPreview({
             type="button"
             className={`svp-pp-cnav ${dir < 0 ? "svp-pp-cprev" : "svp-pp-cnext"}`}
             disabled={dir < 0 ? carEnds.start : carEnds.end}
-            aria-label={t(dir < 0 ? "popup.preview.prev" : "popup.preview.next")}
+            aria-label={t(
+              dir < 0 ? "popup.preview.prev" : "popup.preview.next",
+            )}
             onClick={() => {
               const el = carRef.current;
-              el?.scrollBy({ left: dir * (el.clientWidth + gap), behavior: "smooth" });
+              el?.scrollBy({
+                left: dir * (el.clientWidth + gap),
+                behavior: "smooth",
+              });
             }}
           >
             <Chevron dir={dir < 0 ? "prev" : "next"} />
@@ -986,7 +1237,11 @@ export default function PopupPreview({
       </div>
     );
   } else {
-    block = <div className={`svp-pp-row svp-pp-al-${tr.align}`}>{thumb(items[0], 0, false)}</div>;
+    block = (
+      <div className={`svp-pp-row svp-pp-al-${tr.align}`}>
+        {thumb(items[0], 0, false)}
+      </div>
+    );
   }
 
   // ---- Auto-open status chip ----
@@ -1018,29 +1273,66 @@ export default function PopupPreview({
     const lightbox = story ? !storyCorner : popup.mode === "lightbox";
     const corner = !story && popup.mode === "popup" && st.position !== "center";
     const multi = items.length > 1;
+    // A grid player in Lightbox mode shown in the Story / Shorts & Reels
+    // viewer: the Lightbox buttons apply to it too (ctx.lbStory on the store).
+    const lbStory = story && !storyTrigger && !storyCorner && multi;
+    const gal = st.gallery || {};
     const slide = goDirRef.current
       ? vertical
-        ? goDirRef.current > 0 ? " svp-pp-in-u" : " svp-pp-in-d"
-        : goDirRef.current > 0 ? " svp-pp-in-l" : " svp-pp-in-r"
+        ? goDirRef.current > 0
+          ? " svp-pp-in-u"
+          : " svp-pp-in-d"
+        : goDirRef.current > 0
+          ? " svp-pp-in-l"
+          : " svp-pp-in-r"
       : "";
     const phone = device === "mobile";
     const hasMeta = (tr.showTitle && item.title) || multi;
     // Mirrors svpPopupShow(): the height the frame must leave free.
     const chrome = story
-      ? (phone ? 0 : 48) + (popup.cta.enabled ? 62 : 0)
+      ? (phone ? 0 : 48) +
+        (popup.cta.enabled ? 62 : 0) +
+        (lbStory ? (phone ? 56 : 64) : 0) +
+        (lbStory && gal.strip !== false ? (phone ? 72 : 88) : 0)
       : lightbox
-      ? (phone ? 56 : 64) + (multi ? (phone ? 72 : 88) : phone ? 12 : 20) + (popup.cta.enabled ? 62 : 0)
-      : 24 + (popup.cta.enabled ? 58 : 0);
+        ? (phone ? 56 : 64) +
+          (multi && st.gallery?.strip !== false
+            ? phone
+              ? 72
+              : 88
+            : phone
+              ? 12
+              : 20) +
+          (popup.cta.enabled ? 62 : 0)
+        : 24 + (popup.cta.enabled ? 58 : 0);
     const src = videoSource(item.url, item.videoType);
-    const plyrProvider = src === "youtube" || src === "shorts" ? "youtube" : src === "vimeo" ? "vimeo" : "";
-    const plyrId = plyrProvider === "youtube" ? youTubeId(item.url) : plyrProvider === "vimeo" ? vimeoId(item.url) : "";
+    const plyrProvider =
+      src === "youtube" || src === "shorts"
+        ? "youtube"
+        : src === "vimeo"
+          ? "vimeo"
+          : "";
+    const plyrId =
+      plyrProvider === "youtube"
+        ? youTubeId(item.url)
+        : plyrProvider === "vimeo"
+          ? vimeoId(item.url)
+          : "";
     const iframe = src !== "file" && !plyrId ? embedSrc(item, open.auto) : "";
     // Mirrors the storefront: next video first, "close on end" only after the last.
-    const onEnded = () =>
-      multi && open.index < items.length - 1
-        ? go(1)
-        : (story || st.closeOnEnd) && close();
-    const countText = t("popup.preview.count", { n: open.index + 1, total: items.length });
+    // The lightbox's slideshow (classic or story viewer) can be paused:
+    // then it stays on the video that ended.
+    const autoNext =
+      lbStory || (!story && popup.mode === "lightbox") ? lbAuto : true;
+    const onEnded = () => {
+      const last = open.index >= items.length - 1;
+      if (!last && autoNext) go(1);
+      else if (last && (story || st.closeOnEnd)) close();
+    };
+    const countText = t("popup.preview.count", {
+      n: open.index + 1,
+      total: items.length,
+    });
     const navHoverProps = {
       onPointerEnter: () => {
         navHover.current = true;
@@ -1071,7 +1363,9 @@ export default function PopupPreview({
       <div
         key={`m${open.index}`}
         className={`svp-pp-media${story ? slide : ""}`}
-        style={item.poster ? { backgroundImage: `url("${item.poster}")` } : undefined}
+        style={
+          item.poster ? { backgroundImage: `url("${item.poster}")` } : undefined
+        }
       >
         {src === "file" && !story ? (
           // Popup / classic lightbox: the storefront plays uploads in Plyr.
@@ -1081,6 +1375,8 @@ export default function PopupPreview({
             src={item.url}
             poster={item.poster || ""}
             muted={!!open.auto}
+            tracks={multi ? null : captionTracks}
+            onPlayer={lightbox ? setLbPlayer : undefined}
             onReady={() => setLoading(false)}
             onRatio={(w, h) => learnSize(item.url, w, h)}
             onEnded={onEnded}
@@ -1095,11 +1391,23 @@ export default function PopupPreview({
             autoPlay
             muted={open.auto || (story && storyMuted)}
             playsInline
-            onLoadedMetadata={(e) => learnSize(item.url, e.currentTarget.videoWidth, e.currentTarget.videoHeight)}
+            onLoadedMetadata={(e) =>
+              learnSize(
+                item.url,
+                e.currentTarget.videoWidth,
+                e.currentTarget.videoHeight,
+              )
+            }
             onLoadedData={() => setLoading(false)}
             onError={() => setLoading(false)}
             onEnded={onEnded}
-            style={{ width: "100%", height: "100%", display: "block", objectFit: "contain", background: "#000" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              display: "block",
+              objectFit: "contain",
+              background: "#000",
+            }}
           />
         ) : plyrId ? (
           <PlyrEmbed
@@ -1108,7 +1416,7 @@ export default function PopupPreview({
             embedId={plyrId}
             muted={!!open.auto}
             bare={story}
-            onPlayer={story ? setPlayer : undefined}
+            onPlayer={story ? setPlayer : lightbox ? setLbPlayer : undefined}
             onReady={() => setLoading(false)}
             onRatio={(w, h) => learnSize(item.url, w, h)}
             onEnded={onEnded}
@@ -1122,17 +1430,37 @@ export default function PopupPreview({
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => setLoading(false)}
-            style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              border: 0,
+              display: "block",
+            }}
           />
         ) : null}
-        {loading && !(story && src === "file") && (src === "file" || iframe || plyrId) ? <Loader /> : null}
+        {loading &&
+        !(story && src === "file") &&
+        (src === "file" || iframe || plyrId) ? (
+          <Loader />
+        ) : null}
         {/* Stories: the uploaded videos either side start loading now, so a
             swipe to them plays at once with no loader (like the storefront). */}
         {story && multi
           ? [1, -1].map((d) => {
               const n = items[(open.index + d + items.length) % items.length];
-              return n && n !== item && videoSource(n.url, n.videoType) === "file" ? (
-                <video key={`pre${d}:${n.url}`} src={n.url} preload="auto" muted playsInline tabIndex={-1} aria-hidden="true" style={{ display: "none" }} />
+              return n &&
+                n !== item &&
+                videoSource(n.url, n.videoType) === "file" ? (
+                <video
+                  key={`pre${d}:${n.url}`}
+                  src={n.url}
+                  preload="auto"
+                  muted
+                  playsInline
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  style={{ display: "none" }}
+                />
               ) : null;
             })
           : null}
@@ -1140,10 +1468,22 @@ export default function PopupPreview({
     );
     const nav = multi ? (
       <>
-        <button type="button" className="svp-pp-nav svp-pp-prev" aria-label={t("popup.preview.prev")} onClick={() => go(-1)} {...navHoverProps}>
+        <button
+          type="button"
+          className="svp-pp-nav svp-pp-prev"
+          aria-label={t("popup.preview.prev")}
+          onClick={() => go(-1)}
+          {...navHoverProps}
+        >
           <Chevron dir="prev" />
         </button>
-        <button type="button" className="svp-pp-nav svp-pp-next" aria-label={t("popup.preview.next")} onClick={() => go(1)} {...navHoverProps}>
+        <button
+          type="button"
+          className="svp-pp-nav svp-pp-next"
+          aria-label={t("popup.preview.next")}
+          onClick={() => go(1)}
+          {...navHoverProps}
+        >
           <Chevron dir="next" />
         </button>
       </>
@@ -1153,13 +1493,21 @@ export default function PopupPreview({
         className="svp-pp-cta"
         href={popup.cta.url || "#"}
         onClick={(e) => e.preventDefault()}
-        style={{ "--svp-pp-cbg": popup.cta.bg, "--svp-pp-cfg": popup.cta.color }}
+        style={{
+          "--svp-pp-cbg": popup.cta.bg,
+          "--svp-pp-cfg": popup.cta.color,
+        }}
       >
         {popup.cta.text || t("popup.button.defaultText")}
       </a>
     ) : null;
     const frameVars = {
-      "--svp-pp-w": `${frameWidth(story ? { ...popup, mode: "lightbox" } : popup, shape)}px`,
+      "--svp-pp-w": `${frameWidth(
+        story ? { ...popup, mode: "lightbox" } : popup,
+        shape,
+        // "Original" size: an uploaded file's real width, once loaded.
+        src === "file" ? natural[item.url]?.[0] : 0,
+      )}px`,
       "--svp-pp-arn": String(shape[0] / shape[1]),
       "--svp-pp-ar": `${shape[0]}/${shape[1]}`,
       "--svp-pp-chrome": `${chrome}px`,
@@ -1170,26 +1518,206 @@ export default function PopupPreview({
       if (
         st.closeOnBackdrop &&
         c &&
-        (c.contains("svp-pp-dialog") || c.contains("svp-pp-main") || c.contains("svp-pp-top") || c.contains("svp-pp-strip"))
+        (c.contains("svp-pp-dialog") ||
+          c.contains("svp-pp-main") ||
+          c.contains("svp-pp-top") ||
+          c.contains("svp-pp-strip"))
       )
         close();
     };
 
+    // Classic lightbox top-bar buttons (style.controls).
+    // style.gallery, not the story viewer's style.controls.
+    const lbCtl = st.gallery || {};
+    const lbP = lightbox && !story && lbPlayer?.elements ? lbPlayer : null;
+    const lbMuted = lbP ? !!lbP.muted || !lbP.volume : !!open.auto;
+    const lbBig = lbFs || lbMax;
+    // The lightbox's fullscreen: the browser's where the admin frame allows
+    // it; otherwise over the whole app area.
+    const toggleLbFs = () => {
+      const el = lbRootRef.current;
+      if (lbMax) return setLbMax(false);
+      if (el && document.fullscreenElement === el) {
+        document.exitFullscreen?.().catch(() => {});
+        return undefined;
+      }
+      if (el && document.fullscreenEnabled && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => setLbMax(true));
+      } else setLbMax(true);
+      return undefined;
+    };
+    // The gallery's thumbnail strip (classic lightbox, story viewer in
+    // Lightbox mode).
+    const stripEl = (
+      <div className="svp-pp-strip">
+        {items.map((it, k) => (
+          <button
+            key={`${k}:${it.url}`}
+            type="button"
+            className="svp-pp-sthumb"
+            aria-label={
+              it.title ||
+              t("popup.preview.count", { n: k + 1, total: items.length })
+            }
+            aria-current={k === open.index ? "true" : undefined}
+            onClick={() => k !== open.index && go(k - open.index)}
+          >
+            {it.poster ? (
+              <img src={it.poster} alt="" loading="lazy" />
+            ) : (
+              <span>{k + 1}</span>
+            )}
+          </button>
+        ))}
+      </div>
+    );
+    // A single video has only sound and fullscreen; galleries also have
+    // the slideshow play / pause.
+    const lbTools = (
+      <div className="svp-pp-tools">
+        {multi && lbCtl.slideshow !== false && (
+          <button
+            type="button"
+            className="svp-pp-tbtn svp-pp-tplay"
+            aria-label={t(
+              lbAuto ? "popup.preview.pause" : "popup.preview.play",
+            )}
+            aria-pressed={lbAuto}
+            onClick={() => {
+              const next = !lbAuto;
+              setLbAuto(next);
+              // Turned on after the current video already ended: go on now.
+              if (next && lbP?.ended && open.index < items.length - 1) go(1);
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {lbAuto ? StoryIcon.pause : StoryIcon.play}
+            </svg>
+          </button>
+        )}
+        {lbCtl.sound !== false && lbP && (
+          <button
+            type="button"
+            className="svp-pp-tbtn svp-pp-tsound"
+            aria-label={t(
+              lbMuted ? "popup.preview.unmute" : "popup.preview.mute",
+            )}
+            onClick={() => {
+              try {
+                lbP.muted = !lbMuted;
+                if (lbMuted && !lbP.volume) lbP.volume = 1;
+              } catch {
+                // not ready
+              }
+              setLbTick((n) => n + 1);
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {lbMuted ? StoryIcon.muted : StoryIcon.sound}
+            </svg>
+          </button>
+        )}
+        {lbCtl.fullscreen !== false && (
+          <button
+            type="button"
+            className="svp-pp-tbtn svp-pp-tfs"
+            aria-label={t(
+              lbBig
+                ? "popup.preview.exitFullscreen"
+                : "popup.preview.fullscreen",
+            )}
+            onClick={toggleLbFs}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {lbBig ? StoryIcon.fsExit : StoryIcon.fs}
+            </svg>
+          </button>
+        )}
+        {closeBtn}
+      </div>
+    );
+
+    const storySound = (
+      <button
+        type="button"
+        className="svp-pp-sbtn svp-pp-ssound"
+        hidden={!lbStory && !ctl.sound}
+        aria-label={t(
+          storyMuted || open.auto
+            ? "popup.preview.unmute"
+            : "popup.preview.mute",
+        )}
+        onClick={toggleMute}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {storyMuted || open.auto ? StoryIcon.muted : StoryIcon.sound}
+        </svg>
+      </button>
+    );
+    const lbStoryBtns =
+      lbStory && gal.slideshow !== false ? (
+        <button
+          type="button"
+          className="svp-pp-sbtn svp-pp-sslide"
+          aria-label={t(lbAuto ? "popup.preview.pause" : "popup.preview.play")}
+          aria-pressed={lbAuto}
+          onClick={(e) => {
+            e.stopPropagation();
+            const next = !lbAuto;
+            setLbAuto(next);
+            if (
+              next &&
+              playerRef.current?.ended &&
+              open.index < items.length - 1
+            )
+              go(1);
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {lbAuto ? StoryIcon.pause : StoryIcon.play}
+          </svg>
+        </button>
+      ) : null;
+    const lbStoryFs = (
+      <button
+        type="button"
+        className="svp-pp-sbtn svp-pp-sfs"
+        aria-label={t(
+          lbBig ? "popup.preview.exitFullscreen" : "popup.preview.fullscreen",
+        )}
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleLbFs();
+        }}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {lbBig ? StoryIcon.fsExit : StoryIcon.fs}
+        </svg>
+      </button>
+    );
+
     dialog = (
       <div
+        ref={(lightbox && !story) || lbStory ? lbRootRef : undefined}
         className={
           story
-            ? `svp-pp-root${entered ? " svp-pp-in" : ""} svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"}${reels ? " svp-pp-reels" : ""} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}${ctl.playPause ? "" : " svp-pp-snopause"}${scrubbing ? " svp-pp-sscrub" : ""}`
-            : `svp-pp-root${entered ? " svp-pp-in" : ""} svp-pp-${lightbox ? "lightbox" : popup.mode} svp-pp-anim-${st.animation}${corner ? ` svp-pp-corner svp-pp-pos-${st.position}` : ""}${multi ? " svp-pp-multi" : ""}${awake ? " svp-pp-awake" : ""}`
+            ? `svp-pp-root${entered ? " svp-pp-in" : ""} svp-pp-story ${storyCorner ? `svp-pp-scorner svp-pp-spos-${sOpts.open}${inFullscreen ? " svp-pp-sexp" : ""}` : "svp-pp-lightbox"} svp-pp-sdir-${vertical ? "v" : "h"}${reels ? " svp-pp-reels" : ""} svp-pp-anim-${st.animation}${multi ? " svp-pp-multi" : ""}${lbStory ? lightboxClasses(popup, multi) : ""}${lbStory && lbBig ? " ppv-lb-big" : ""}${awake ? " svp-pp-awake" : ""}${paused ? " svp-pp-spaused" : ""}${ctl.playPause ? "" : " svp-pp-snopause"}${scrubbing ? " svp-pp-sscrub" : ""}`
+            : `svp-pp-root${entered ? " svp-pp-in" : ""} svp-pp-${lightbox ? "lightbox" : popup.mode} svp-pp-anim-${st.animation}${corner ? ` svp-pp-corner svp-pp-pos-${st.position}` : ""}${multi ? " svp-pp-multi" : ""}${lightbox ? lightboxClasses(popup, multi) : ""}${lightbox && lbBig ? " ppv-lb-big" : ""}${awake ? " svp-pp-awake" : ""}`
         }
-        style={{ "--svp-pp-ov": hexToRgba(st.overlayColor, st.overlayOpacity / 100) }}
+        style={{
+          "--svp-pp-ov": hexToRgba(st.overlayColor, st.overlayOpacity / 100),
+        }}
         onPointerMove={multi ? wake : undefined}
         onPointerDown={multi ? wake : undefined}
         onFocus={multi ? wake : undefined}
       >
         <div
           className="svp-pp-backdrop"
-          onClick={() => (story && inFullscreen ? setInFullscreen(false) : st.closeOnBackdrop && close())}
+          onClick={() =>
+            story && inFullscreen
+              ? setInFullscreen(false)
+              : st.closeOnBackdrop && close()
+          }
         />
         {story ? (
           // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
@@ -1202,6 +1730,23 @@ export default function PopupPreview({
             style={frameVars}
             onClick={storyCorner ? undefined : onViewerClick}
           >
+            {/* Lightbox mode: the Lightbox buttons sit in a top bar above
+                the video, as in the Classic viewer, never over it. */}
+            {lbStory && (
+              <div className="svp-pp-top">
+                <div className="svp-pp-info">
+                  {gal.counter !== false && (
+                    <span className="svp-pp-scount">{countText}</span>
+                  )}
+                </div>
+                <div className="svp-pp-tools">
+                  {lbStoryBtns}
+                  {gal.sound !== false && storySound}
+                  {gal.fullscreen !== false && lbStoryFs}
+                  {closeBtn}
+                </div>
+              </div>
+            )}
             <div className="svp-pp-main">
               <div className="svp-pp-frame">
                 <div className="svp-pp-stage" onWheel={onStoryWheel}>
@@ -1218,13 +1763,28 @@ export default function PopupPreview({
                     {...scrubProps}
                   >
                     <span className="svp-pp-seg">
-                      <i key={open.index} ref={fillRef} style={{ width: "0%" }} />
+                      <i
+                        key={open.index}
+                        ref={fillRef}
+                        style={{ width: "0%" }}
+                      />
                       <b ref={ghostRef} />
-                      <span key={`k${open.index}`} ref={knobRef} className="svp-pp-sknob" style={{ left: "0%" }} />
+                      <span
+                        key={`k${open.index}`}
+                        ref={knobRef}
+                        className="svp-pp-sknob"
+                        style={{ left: "0%" }}
+                      />
                       <span ref={tipRef} className="svp-pp-stip" />
                     </span>
                   </div>
-                  <button type="button" className="svp-pp-tap" tabIndex={-1} aria-hidden="true" {...surfaceProps} />
+                  <button
+                    type="button"
+                    className="svp-pp-tap"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    {...surfaceProps}
+                  />
                   <span className="svp-pp-sstate" aria-hidden="true">
                     <svg viewBox="0 0 24 24">{StoryIcon.play}</svg>
                   </span>
@@ -1240,7 +1800,9 @@ export default function PopupPreview({
                         seekBy(-10);
                       }}
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">{StoryIcon.back10}</svg>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        {StoryIcon.back10}
+                      </svg>
                     </button>
                     <button
                       type="button"
@@ -1252,39 +1814,46 @@ export default function PopupPreview({
                         seekBy(10);
                       }}
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">{StoryIcon.fwd10}</svg>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        {StoryIcon.fwd10}
+                      </svg>
                     </button>
                   </div>
                   <div className="svp-pp-shead">
-                    {item.poster ? <img className="svp-pp-savatar" src={item.poster} alt="" /> : null}
+                    {item.poster ? (
+                      <img
+                        className="svp-pp-savatar"
+                        src={item.poster}
+                        alt=""
+                      />
+                    ) : null}
                     <span className="svp-pp-stitle">{item.title || ""}</span>
-                    {storyCorner && (ctl.fullscreen || inFullscreen) && <button
-                      type="button"
-                      className="svp-pp-sbtn svp-pp-sfs"
-                      aria-label={t(inFullscreen ? "popup.preview.exitFullscreen" : "popup.preview.fullscreen")}
-                      onClick={toggleFullscreen}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">{inFullscreen ? StoryIcon.fsExit : StoryIcon.fs}</svg>
-                    </button>}
+                    {storyCorner && (ctl.fullscreen || inFullscreen) && (
+                      <button
+                        type="button"
+                        className="svp-pp-sbtn svp-pp-sfs"
+                        aria-label={t(
+                          inFullscreen
+                            ? "popup.preview.exitFullscreen"
+                            : "popup.preview.fullscreen",
+                        )}
+                        onClick={toggleFullscreen}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          {inFullscreen ? StoryIcon.fsExit : StoryIcon.fs}
+                        </svg>
+                      </button>
+                    )}
                     {/* Sound: mute / unmute. */}
-                    <button
-                      type="button"
-                      className="svp-pp-sbtn svp-pp-ssound"
-                      hidden={!ctl.sound}
-                      aria-label={t(storyMuted || open.auto ? "popup.preview.unmute" : "popup.preview.mute")}
-                      onClick={toggleMute}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        {storyMuted || open.auto ? StoryIcon.muted : StoryIcon.sound}
-                      </svg>
-                    </button>
-                    {closeBtn}
+                    {!lbStory && storySound}
+                    {!lbStory && closeBtn}
                   </div>
                 </div>
                 {cta}
                 {nav}
               </div>
             </div>
+            {lbStory && stripEl}
           </div>
         ) : lightbox ? (
           // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
@@ -1300,9 +1869,11 @@ export default function PopupPreview({
             <div className="svp-pp-top">
               <div className="svp-pp-info">
                 {multi && <span className="svp-pp-count">{countText}</span>}
-                {tr.showTitle && item.title ? <span className="svp-pp-title">{item.title}</span> : null}
+                {tr.showTitle && item.title ? (
+                  <span className="svp-pp-title">{item.title}</span>
+                ) : null}
               </div>
-              {closeBtn}
+              {lbTools}
             </div>
             <div className="svp-pp-main">
               <div className="svp-pp-frame">
@@ -1311,22 +1882,7 @@ export default function PopupPreview({
               </div>
             </div>
             {nav}
-            {multi && (
-              <div className="svp-pp-strip">
-                {items.map((it, k) => (
-                  <button
-                    key={`${k}:${it.url}`}
-                    type="button"
-                    className="svp-pp-sthumb"
-                    aria-label={it.title || t("popup.preview.count", { n: k + 1, total: items.length })}
-                    aria-current={k === open.index ? "true" : undefined}
-                    onClick={() => k !== open.index && go(k - open.index)}
-                  >
-                    {it.poster ? <img src={it.poster} alt="" loading="lazy" /> : <span>{k + 1}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
+            {multi && stripEl}
           </div>
         ) : (
           <div
@@ -1355,6 +1911,19 @@ export default function PopupPreview({
     );
   }
 
+  // The lightbox's fullscreen without the browser's: over the whole app
+  // area, sized like the store's (its own CSS, against the window).
+  const lbPortal =
+    lbMax && dialog && typeof document !== "undefined"
+      ? createPortal(
+          <div className="ppv-lb-portal">
+            <style>{POPUP_CSS}</style>
+            {dialog}
+          </div>,
+          document.body,
+        )
+      : null;
+
   if (dialogOnly) {
     return (
       <div
@@ -1362,7 +1931,7 @@ export default function PopupPreview({
         className={`ppv-stage ppv-dialog-only ppv-dev-${device}${open ? " is-open" : ""}`}
       >
         <style>{POPUP_CSS}</style>
-        {dialog}
+        {lbPortal || dialog}
       </div>
     );
   }
@@ -1408,7 +1977,9 @@ export default function PopupPreview({
         </div>
 
         <section className="ppv-block">
-          <span className="ppv-block-label">{t("popup.preview.blockLabel")}</span>
+          <span className="ppv-block-label">
+            {t("popup.preview.blockLabel")}
+          </span>
           {block}
           {items.length && tr.type !== "selector" ? (
             <p className="ppv-try">{t("popup.preview.tryIt")}</p>
@@ -1434,7 +2005,7 @@ export default function PopupPreview({
         <div className="ppv-footer" aria-hidden="true" />
       </div>
       {autoChip}
-      {dialog}
+      {lbPortal || dialog}
     </div>
   );
 }

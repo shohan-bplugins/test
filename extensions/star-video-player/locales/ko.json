@@ -95,7 +95,15 @@
       "shop_unavailable": "더 이상 판매하지 않는 상품입니다.",
       "shop_description": "상품 설명",
       "story_swipe_up": "위로 스와이프해 더 보기",
-      "story_swipe": "스와이프해 더 보기"
+      "story_swipe": "스와이프해 더 보기",
+      "share": "공유",
+      "share_on": "{network}에 공유",
+      "share_copy_link": "링크 복사",
+      "share_link_copied": "링크가 복사되었습니다",
+      "share_more": "더보기",
+      "share_email": "이메일",
+      "share_page_cta": "지금 쇼핑하기",
+      "share_page_watch": "{shop}에서 보기"
     }
   }
 }

@@ -95,7 +95,15 @@
       "shop_unavailable": "この商品は現在お取り扱いしていません。",
       "shop_description": "商品説明",
       "story_swipe_up": "上にスワイプして次を見る",
-      "story_swipe": "スワイプして次を見る"
+      "story_swipe": "スワイプして次を見る",
+      "share": "共有",
+      "share_on": "{network}で共有",
+      "share_copy_link": "リンクをコピー",
+      "share_link_copied": "リンクをコピーしました",
+      "share_more": "その他のオプション",
+      "share_email": "メール",
+      "share_page_cta": "今すぐ購入",
+      "share_page_watch": "{shop}で見る"
     }
   }
 }

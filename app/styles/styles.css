@@ -32,7 +32,8 @@ body {
   background: var(--app-bg-page, #f5f8fa);
   /* max-width: 1200px; */
   margin: 0 auto;
-  box-shadow: 0 0 20px rgba(0,0,0,0.02); /* gentle shadow to separate from background on huge screens */
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.02);
+  /* gentle shadow to separate from background on huge screens */
 }
 
 .main-container .sidebar {
@@ -87,6 +88,7 @@ body {
   .plyr--stopped .plyr__poster {
     opacity: 1 !important;
   }
+
   .plyr:not(.plyr--stopped):not(.svp-embed-ended) .plyr__poster {
     opacity: 0 !important;
   }
@@ -350,14 +352,16 @@ body {
 }
 
 @container (max-width: 480px) {
+
   /* Duration, leaving the current time. Exactly what Plyr itself drops on a
      phone-sized viewport. */
-  .plyr__controls .plyr__time + .plyr__time {
+  .plyr__controls .plyr__time+.plyr__time {
     display: none;
   }
 }
 
 @container (max-width: 380px) {
+
   /* The slider alone reserves 60-90px. The mute button is a sibling inside
      .plyr__volume and stays, so the control is still reachable — which is how
      a real phone behaves, hardware keys doing the rest. */
@@ -541,7 +545,7 @@ body {
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.2, 0, 0, 1);
   text-decoration: none;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   line-height: 1;
 }
 
@@ -582,9 +586,17 @@ body {
 }
 
 @keyframes popin {
-  0% { transform: scale3d(0.95, 0.95, 1); }
-  50% { transform: scale3d(1.02, 1.02, 1); }
-  100% { transform: scale3d(1, 1, 1); }
+  0% {
+    transform: scale3d(0.95, 0.95, 1);
+  }
+
+  50% {
+    transform: scale3d(1.02, 1.02, 1);
+  }
+
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
 }
 
 .modern-btn-primary {
@@ -603,14 +615,19 @@ body {
 .pv-table-card .Polaris-IndexTable__ScrollBarContainer {
   display: none;
 }
+
 .pv-table-card .Polaris-IndexTable-ScrollContainer {
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* old Edge/IE */
+  scrollbar-width: none;
+  /* Firefox */
+  -ms-overflow-style: none;
+  /* old Edge/IE */
 }
+
 .pv-table-card .Polaris-IndexTable-ScrollContainer::-webkit-scrollbar {
   width: 0;
   height: 0;
-  display: none; /* Chrome/Safari */
+  display: none;
+  /* Chrome/Safari */
 }
 
 /* ── Product Video (index) ─────────────────────────────────────────────── */
@@ -636,7 +653,7 @@ body {
   --plyr-color-main: var(--app-primary, #008060);
 }
 
-.pv-video-frame > div {
+.pv-video-frame>div {
   position: absolute;
   top: 0;
   left: 0;
@@ -657,4 +674,172 @@ body.svp-no-page-scroll {
 .main-container .sidebar,
 .main-container .content {
   overscroll-behavior: contain;
+}
+
+/* Customize page sidebar toggle: only on small screens. There the settings
+   sidebar takes the full width; the toggle minimizes it to an icon rail
+   (.sidebar-mini) so the preview gets the rest of the screen. Tapping an
+   icon opens that section and expands the sidebar again. */
+.svp-sidebar-toggle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .svp-sidebar-toggle {
+    display: inline-flex;
+  }
+
+  /* Two-row header: back, sidebar toggle, title and the copy/save actions
+     on top; the device switcher (and Store/Player tabs) below. The copy
+     buttons drop their text and keep the icon. The sidebar and preview
+     heights follow the taller header. */
+  .header {
+    --svp-header-h: 104px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 52px 52px;
+    column-gap: 8px;
+    min-width: 0;
+    height: var(--svp-header-h);
+    padding: 0 12px;
+  }
+
+  .header> :nth-child(1) {
+    grid-area: 1 / 1;
+    flex-wrap: nowrap !important;
+    min-width: 0;
+  }
+
+  .header> :nth-child(2) {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-content: center;
+    /* Fill the whole second row and centre the buttons in it, with a little
+       space under the divider. */
+    align-self: stretch;
+    align-items: center !important;
+    padding-top: 2px;
+    border-top: 1px solid var(--app-border, #e1e3e5);
+    margin: 0 -12px;
+  }
+
+  .header> :nth-child(3) {
+    grid-area: 1 / 2;
+    flex-wrap: nowrap;
+  }
+
+  .svp-header-title {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .svp-header-label {
+    display: none;
+  }
+
+  .main-container .sidebar,
+  .main-container>.content {
+    height: calc(100vh - 104px) !important;
+  }
+
+  .main-container {
+    overflow: hidden;
+  }
+
+  .main-container .sidebar {
+    flex: 0 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    transition: flex-basis 0.2s ease;
+  }
+
+  /* Sidebar open: it takes the whole screen and the preview is hidden
+     (kept mounted, so the player does not re-initialise). `>` so the device
+     frame's own inner .content is not hit. */
+  .main-container:not(.sidebar-mini)>.content {
+    flex: 0 0 0;
+    min-width: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  /* Icon rail */
+  .main-container.sidebar-mini .sidebar {
+    flex-basis: 64px;
+    scrollbar-width: none;
+  }
+
+  .main-container.sidebar-mini>.content {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px;
+  }
+
+  /* The desktop frame was capped at 100vw - 320px (room for the desktop
+     sidebar), which left a ~50px-wide player on a phone. Here the rail is
+     only 64px, so let every frame use the preview area's width. */
+  .desktop,
+  .desktop .content {
+    max-width: 100%;
+  }
+
+  .tablet,
+  .smartphone {
+    width: 100%;
+    max-width: 100%;
+    border-width: 10px;
+    border-top-width: 36px;
+    border-bottom-width: 36px;
+    border-radius: 24px;
+  }
+
+  .smartphone {
+    max-width: 360px;
+    padding: 0;
+  }
+
+  .tablet:before,
+  .smartphone:before {
+    top: -18px;
+  }
+
+  .tablet:after,
+  .smartphone:after {
+    width: 22px;
+    height: 22px;
+    bottom: -40px;
+  }
+
+  .svp-accordion.is-compact .svp-accordion__search,
+  .svp-accordion.is-compact .svp-accordion__empty,
+  .svp-accordion.is-compact .svp-collapse__body,
+  .svp-accordion.is-compact .svp-collapse__toggle,
+  .svp-accordion.is-compact .svp-collapse__titles,
+  .svp-accordion.is-compact .svp-collapse__meta {
+    display: none !important;
+  }
+
+  .svp-accordion.is-compact .svp-accordion__list {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .svp-accordion.is-compact .svp-collapse {
+    border-color: transparent;
+    border-radius: 10px;
+  }
+
+  .svp-accordion.is-compact .svp-collapse__header {
+    justify-content: center;
+    min-height: 46px;
+    padding: 6px;
+    border-bottom: 0;
+  }
+
+  .svp-accordion.is-compact .svp-collapse.is-open .svp-collapse__header {
+    background: var(--p-color-bg-surface-selected, #f1f1f1);
+  }
+
+  .svp-accordion.is-compact .svp-collapse.is-open {
+    border-color: var(--p-color-border, #d4d4d4);
+  }
 }

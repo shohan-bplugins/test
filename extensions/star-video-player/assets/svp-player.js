@@ -107,6 +107,14 @@ var __svpI18n = (function () {
     shop_error: "Couldn’t add this to your cart. Please try again.",
     shop_unavailable: "This product is no longer available.",
     shop_description: "Description",
+    share: "Share",
+    share_on: "Share on {network}",
+    share_copy_link: "Copy link",
+    share_link_copied: "Link copied",
+    share_more: "More options",
+    share_email: "Email",
+    share_page_cta: "Shop now",
+    share_page_watch: "Watch on {shop}",
   };
 
   var pageStrings = null;
@@ -2674,7 +2682,7 @@ var SVP_OVERLAY_OBSTACLES = [
   ".svp-shop-dot",
   // A story's own header (close, sound, full screen, avatar, title) is not
   // here: it moves out of the badge's way instead (svpStoryHeadBelowBadge).
-  ".svp-pp-close:not(.svp-pp-shead .svp-pp-close)",
+  ".svp-pp-close:not(.svp-pp-shead .svp-pp-close,.svp-pp-top .svp-pp-close)",
   ".svp-pp-unmute",
   ".svp-pp-nav",
   ".svp-pp-top",
@@ -2977,6 +2985,652 @@ function svpApplyHideEmbedUi(player, wrapperEl) {
   player.on("play", function () {
     setEnded(false);
   });
+}
+
+// ── Social share (options.share) ─────────────────────────────────────────
+// A Share button, in Plyr's control bar or floating over the video's top
+// corner (the merchant picks), opening a menu of share targets. It shares the
+// store page the shopper is on, tagged with UTM parameters. The settings
+// model and the link building mirror app/utils/shareSettings.js
+// (normalizeShare / sharePageUrl / shareTargetUrl): keep the two in step.
+var SVP_SHARE_NETWORKS = [
+  "copy",
+  "facebook",
+  "x",
+  "whatsapp",
+  "pinterest",
+  "linkedin",
+  "telegram",
+  "email",
+  "reddit",
+  "threads",
+  "bluesky",
+  "tumblr",
+  "line",
+  "sms",
+];
+// Ticked on a player saved without a list: the original eight.
+var SVP_SHARE_DEFAULT_NETWORKS = SVP_SHARE_NETWORKS.slice(0, 8);
+var SVP_SHARE_UTM_SOURCE = {
+  copy: "copy_link",
+  facebook: "facebook",
+  x: "x",
+  whatsapp: "whatsapp",
+  pinterest: "pinterest",
+  linkedin: "linkedin",
+  telegram: "telegram",
+  email: "email",
+  reddit: "reddit",
+  threads: "threads",
+  bluesky: "bluesky",
+  tumblr: "tumblr",
+  line: "line",
+  sms: "sms",
+};
+var SVP_SHARE_BRAND = {
+  copy: ["#444", ""],
+  facebook: ["#1877F2", "Facebook"],
+  x: ["#000", "X"],
+  whatsapp: ["#25D366", "WhatsApp"],
+  pinterest: ["#E60023", "Pinterest"],
+  linkedin: ["#0A66C2", "LinkedIn"],
+  telegram: ["#26A5E4", "Telegram"],
+  email: ["#6d7175", ""],
+  reddit: ["#FF4500", "Reddit"],
+  threads: ["#000", "Threads"],
+  bluesky: ["#1185FE", "Bluesky"],
+  tumblr: ["#36465D", "Tumblr"],
+  line: ["#06C755", "LINE"],
+  sms: ["#34C759", ""],
+};
+var SVP_SHARE_STROKE =
+  'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+var SVP_SHARE_ICONS = {
+  share:
+    "<svg viewBox=\"0 0 24 24\" " + SVP_SHARE_STROKE + ' aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
+  copy:
+    "<svg viewBox=\"0 0 24 24\" " + SVP_SHARE_STROKE + ' aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  check:
+    "<svg viewBox=\"0 0 24 24\" " + SVP_SHARE_STROKE + ' aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>',
+  facebook:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M9.5 22v-8.5H7v-3h2.5V8.3c0-2.4 1.5-3.8 3.7-3.8 1 0 2 .1 2.3.2v2.7h-1.6c-1.2 0-1.5.6-1.5 1.5v1.6h3l-.4 3h-2.6V22z"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path transform="translate(3 3) scale(.75)" d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>',
+  whatsapp:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 20.5l1.3-4.6A8.5 8.5 0 1 1 8.2 19.3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path fill="currentColor" d="M9 7.8c.3-.3.7-.3.9 0l1 1.6c.2.3.1.6-.1.9l-.5.5c.6 1.2 1.6 2.2 2.8 2.8l.5-.5c.3-.2.6-.3.9-.1l1.6 1c.3.2.3.6 0 .9l-.7.7c-.6.6-1.6.7-2.4.3A10 10 0 0 1 8.1 11c-.4-.8-.3-1.8.3-2.4z"/></svg>',
+  pinterest:
+    "<svg viewBox=\"0 0 24 24\" " + SVP_SHARE_STROKE + ' aria-hidden="true" focusable="false"><path d="M9.5 21l2.2-9"/><path d="M10.4 15.2c.6.9 1.6 1.3 2.7 1.3 3 0 4.9-2.7 4.9-5.8 0-3.3-2.6-5.7-6-5.7-3.9 0-6.2 2.8-6.2 5.6 0 1.3.5 2.6 1.4 3.1"/></svg>',
+  linkedin:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M4.5 8.5h3V20h-3zM6 3.5a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5zM10 8.5h2.9v1.6h.04c.4-.76 1.38-1.56 2.85-1.56 3.05 0 3.61 2 3.61 4.6V20h-3v-6.1c0-1.45-.03-3.3-2.02-3.3-2.02 0-2.33 1.58-2.33 3.2V20H10z"/></svg>',
+  telegram:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.9 4.3 18.7 19.4c-.24 1.06-.87 1.32-1.76.82l-4.86-3.58-2.34 2.25c-.26.26-.48.48-.98.48l.35-4.94 9-8.13c.39-.35-.09-.54-.6-.2L6.4 13.1 1.6 11.6c-1.04-.33-1.06-1.04.22-1.54L20.6 2.8c.87-.32 1.63.2 1.3 1.5z"/></svg>',
+  email:
+    "<svg viewBox=\"0 0 24 24\" " + SVP_SHARE_STROKE + ' aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>',
+  reddit:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path transform="translate(3 3) scale(.75)" d="M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z"/></svg>',
+  threads:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path transform="translate(3 3) scale(.75)" d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z"/></svg>',
+  bluesky:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path transform="translate(3 3) scale(.75)" d="M12 10.8c-1.087-2.114-4.046-6.053-6.798-7.995C2.566.944 1.561 1.266.902 1.565.139 1.908 0 3.08 0 3.768c0 .69.378 5.65.624 6.479.815 2.736 3.713 3.66 6.383 3.364.136-.02.275-.039.415-.056-.138.022-.276.04-.415.056-3.912.58-7.387 2.005-2.83 7.078 5.013 5.19 6.87-1.113 7.823-4.308.953 3.195 2.05 9.271 7.733 4.308 4.267-4.308 1.172-6.498-2.74-7.078a8.741 8.741 0 0 1-.415-.056c.14.017.279.036.415.056 2.67.297 5.568-.628 6.383-3.364.246-.828.624-5.79.624-6.478 0-.69-.139-1.861-.902-2.206-.659-.298-1.664-.62-4.3 1.24C16.046 4.748 13.087 8.687 12 10.8Z"/></svg>',
+  tumblr:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path transform="translate(3 3) scale(.75)" d="M14.563 24c-5.093 0-7.031-3.756-7.031-6.411V9.747H5.116V6.648c3.63-1.313 4.512-4.596 4.71-6.469C9.84.051 9.941 0 9.999 0h3.517v6.114h4.801v3.633h-4.82v7.47c.016 1.001.375 2.371 2.207 2.371h.09c.631-.02 1.486-.205 1.936-.419l1.156 3.425c-.436.636-2.4 1.374-4.156 1.404h-.178l.011.002z"/></svg>',
+  line:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path transform="translate(3 3) scale(.75)" d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>',
+  sms:
+    "<svg viewBox=\"0 0 24 24\" " + SVP_SHARE_STROKE + ' aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>',
+};
+
+// Page CSS for the parts that live in the player's own markup. The popup and
+// the floating button are drawn inside a shadow root (svpShareHost), where
+// the theme's CSS can't reach them, so they look the same on every theme.
+var SVP_SHARE_CSS =
+  // Control-bar button: Plyr paints every control svg with fill, so the
+  // stroked icon needs its fill turned back off.
+  ".plyr .svp-share-ctl svg{fill:none!important;stroke:currentColor}" +
+  // Themes style every <button>; keep this one sized like Plyr's others.
+  ".plyr .plyr__controls .svp-share-ctl{min-height:0!important;min-width:0!important;height:auto!important;margin:0!important;border:0!important;box-shadow:none!important;letter-spacing:normal!important;text-transform:none!important}" +
+  // The shadow host: covers the player, lets clicks through to it.
+  ".plyr>.svp-share-host{position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:7!important;" +
+  "display:block!important;margin:0!important;padding:0!important;border:0!important;background:none!important;pointer-events:none!important;transition:opacity .3s,visibility .3s}" +
+  // The floating button fades with Plyr's controls.
+  ".plyr.plyr--playing.plyr--hide-controls:not(.svp-share-open)>.svp-share-host{opacity:0;visibility:hidden}" +
+  // Keep the control bar up while the popup is open.
+  ".plyr.svp-share-open .plyr__controls{opacity:1!important;pointer-events:auto!important;transform:none!important}";
+
+// CSS inside the shadow root: the floating button and the popup, a small
+// card of round icons with an arrow pointing at the button (svpSharePlace).
+var SVP_SHARE_POP_CSS =
+  ":host{all:initial}" +
+  "*{box-sizing:border-box}" +
+  ".svp-share-ov{position:absolute;top:10px;right:10px;pointer-events:auto;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:50%;" +
+  "display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;transition:background .2s}" +
+  ".svp-share-ov:hover,.svp-share-ov:focus-visible{background:rgba(0,0,0,.8);outline:none}" +
+  ".svp-share-ov:focus-visible{box-shadow:0 0 0 2px #fff}" +
+  ".svp-share-ov svg{width:18px;height:18px;display:block}" +
+  // Other floating spots (options.share.placement); the default above is
+  // the top right corner.
+  ".svp-share-ov.svp-share-at-top-left{right:auto;left:10px}" +
+  ".svp-share-ov.svp-share-at-middle-right{top:50%;transform:translateY(-50%)}" +
+  ".svp-share-ov.svp-share-at-middle-left{top:50%;right:auto;left:10px;transform:translateY(-50%)}" +
+  ".svp-share-menu{position:absolute;pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:calc(100% - 16px);" +
+  "margin:0;padding:10px;list-style:none;background:#fff;color:#202223;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);" +
+  "font:12px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;text-align:center;animation:svp-share-in .15s ease-out}" +
+  ".svp-share-menu[hidden]{display:none}" +
+  ".svp-share-menu::after{content:'';position:absolute;left:var(--svp-share-arrow,50%);bottom:-6px;width:12px;height:12px;margin-left:-6px;background:#fff;transform:rotate(45deg)}" +
+  ".svp-share-menu.svp-share-below::after{bottom:auto;top:-6px}" +
+  "@keyframes svp-share-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}" +
+  ".svp-share-menu li{display:block;margin:0;padding:0;list-style:none}" +
+  ".svp-share-menu li[hidden]{display:none}" +
+  ".svp-share-item{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0;padding:0;border:0;border-radius:50%;" +
+  "background:none;color:inherit;text-decoration:none;cursor:pointer;transition:transform .15s}" +
+  ".svp-share-item:hover,.svp-share-item:focus-visible{transform:scale(1.12);outline:none}" +
+  ".svp-share-item:focus-visible .svp-share-ico{box-shadow:0 0 0 2px #fff,0 0 0 4px #005bd3}" +
+  ".svp-share-ico{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;transition:background .2s}" +
+  ".svp-share-ico svg{width:18px;height:18px;display:block}" +
+  ".svp-share-item.svp-share-done .svp-share-ico{background:#008060!important}" +
+  ".svp-share-label{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
+  // "Link copied", under the icons.
+  ".svp-share-status{flex-basis:100%;text-align:center;color:#008060;font-weight:600}" +
+  ".svp-share-status:empty{display:none}" +
+  ".svp-share-field{display:block;width:100%;margin:2px 0 0;padding:5px 7px;border:1px solid #8a8a8a;border-radius:6px;font:inherit;color:#202223;background:#fff}" +
+  // A small player: smaller icons, so the popup fits inside it.
+  ".svp-share-menu.svp-share-sm{gap:6px;padding:7px;border-radius:10px}" +
+  ".svp-share-sm .svp-share-item,.svp-share-sm .svp-share-ico{width:30px;height:30px}" +
+  ".svp-share-sm .svp-share-ico svg{width:15px;height:15px}" +
+  ".svp-share-menu.svp-share-scroll{overflow-y:auto}" +
+  ".svp-share-menu.svp-share-scroll::after{display:none}";
+
+// The shadow root the popup (and a floating button) go in, over the player.
+function svpShareHost(container) {
+  var host = document.createElement("div");
+  host.className = "svp-share-host";
+  var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+  var style = document.createElement("style");
+  style.textContent = SVP_SHARE_POP_CSS;
+  root.appendChild(style);
+  container.appendChild(host);
+  return root;
+}
+
+// Puts the popup next to its button: above a control-bar button, below a
+// floating one, kept inside the player, with its arrow on the button.
+function svpSharePlace(container, btn, menu, above) {
+  var c = container.getBoundingClientRect();
+  var b = btn.getBoundingClientRect();
+  menu.classList.toggle("svp-share-sm", c.height < 280 || c.width < 360);
+  var mid = b.left + b.width / 2 - c.left;
+  var w = menu.offsetWidth;
+  var left = Math.max(8, Math.min(c.width - w - 8, mid - w / 2));
+  menu.style.left = left + "px";
+  menu.style.right = "auto";
+  menu.style.setProperty(
+    "--svp-share-arrow",
+    Math.max(14, Math.min(w - 14, mid - left)) + "px",
+  );
+  if (above) {
+    menu.style.top = "auto";
+    menu.style.bottom = c.bottom - b.top + 10 + "px";
+  } else {
+    menu.style.bottom = "auto";
+    menu.style.top = b.bottom - c.top + 10 + "px";
+  }
+  menu.classList.toggle("svp-share-below", !above);
+  // Still too tall for the room beside the button (a very small player):
+  // scroll inside it rather than be cut off by the player's edge.
+  var room = Math.floor(above ? b.top - c.top - 18 : c.bottom - b.bottom - 18);
+  var tooTall = menu.scrollHeight > room;
+  menu.style.maxHeight = tooTall ? Math.max(48, room) + "px" : "";
+  menu.classList.toggle("svp-share-scroll", tooTall);
+}
+
+/** options.share as the player uses it, or null when sharing is off. */
+function svpShareConfig(options) {
+  var r = options && options.share;
+  if (!r || typeof r !== "object" || r.enabled !== true) return null;
+  var networks = Array.isArray(r.networks)
+    ? SVP_SHARE_NETWORKS.filter(function (n) {
+        return r.networks.indexOf(n) !== -1;
+      })
+    : SVP_SHARE_DEFAULT_NETWORKS.slice();
+  if (!networks.length) return null;
+  return {
+    // Mirrors SHARE_PLACEMENTS in app/utils/shareSettings.js.
+    placement:
+      [
+        "controls",
+        "overlay",
+        "top-left",
+        "middle-right",
+        "middle-left",
+      ].indexOf(r.placement) !== -1
+        ? r.placement
+        : "controls",
+    networks: networks,
+    utm: r.utm !== false,
+  };
+}
+
+// The app's public host, where the video share page (/share/<id>) lives.
+// The same host the settings and tracking calls above use.
+var SVP_APP_ORIGIN = "https://shopify-video-app-test.bplugins.com";
+
+// Where share links start: the app's public address, which social crawlers
+// can reach. Not the store's own domain: a store with a storefront password
+// (every development store, and stores before launch) sends crawlers to its
+// /password page, so posts would show no video preview. On a storefront the
+// address comes from the app itself, through the app proxy (it is the dev
+// tunnel under `shopify app dev`, the live server in production). The share
+// page sets window.__svpShareBase itself.
+var SVP_SHARE_ORIGIN_KEY = "svp-share-origin";
+var SVP_ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/i;
+function svpShareLoadOrigin() {
+  if (window.__svpShareOrigin !== undefined) return;
+  window.__svpShareOrigin = "";
+  if (!window.Shopify || window.__svpEmbed || window.__svpShareBase) return;
+  try {
+    var kept = sessionStorage.getItem(SVP_SHARE_ORIGIN_KEY);
+    if (kept && SVP_ORIGIN_RE.test(kept)) {
+      window.__svpShareOrigin = kept;
+      return;
+    }
+  } catch (e) {}
+  fetch("/apps/svp-player/share-origin", { credentials: "same-origin" })
+    .then(function (r) {
+      return r.ok ? r.json() : null;
+    })
+    .then(function (j) {
+      var o = j && typeof j.origin === "string" ? j.origin : "";
+      if (!SVP_ORIGIN_RE.test(o)) return;
+      window.__svpShareOrigin = o;
+      try {
+        sessionStorage.setItem(SVP_SHARE_ORIGIN_KEY, o);
+      } catch (e) {}
+    })
+    .catch(function () {});
+}
+function svpShareBase() {
+  if (window.__svpShareBase) return window.__svpShareBase;
+  if (window.__svpShareOrigin) return window.__svpShareOrigin;
+  // Not known (yet): the store's own proxy path still opens the video page.
+  if (window.Shopify && !window.__svpEmbed) {
+    return window.location.origin + "/apps/svp-player";
+  }
+  return SVP_APP_ORIGIN;
+}
+
+// The video share page's link, with the store page to send viewers back to.
+// Mirrors shareVideoUrl in app/utils/sharePage.js: keep the two in step.
+function svpShareVideoUrl(origin, id, storeUrl, item) {
+  if (!origin || !/^[a-f\d]{24}$/i.test(String(id || ""))) return "";
+  var qs = [];
+  if (item !== undefined && item !== null && /^\d{1,3}$/.test(String(item))) {
+    qs.push("item=" + item);
+  }
+  if (storeUrl) qs.push("to=" + encodeURIComponent(storeUrl));
+  return origin + "/share/" + id + (qs.length ? "?" + qs.join("&") : "");
+}
+
+// The page the shopper is on. On the video share page, the store page the
+// video was shared from. Inside the /embed iframe, the parent page when the
+// browser lets us see it, else the embed page itself.
+function svpSharePage() {
+  if (window.__svpShareTo) return window.__svpShareTo;
+  try {
+    if (window.top !== window) return window.top.location.href;
+  } catch (e) {
+    try {
+      var ref = document.referrer && new URL(document.referrer);
+      if (ref && ref.pathname.length > 1) return ref.href;
+    } catch (e2) {}
+  }
+  return window.location.href;
+}
+
+function svpSharePageUrl(network, utm) {
+  var u;
+  try {
+    u = new URL(svpSharePage());
+  } catch (e) {
+    return "";
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+  u.hash = "";
+  Array.from(u.searchParams.keys()).forEach(function (k) {
+    if (k.toLowerCase().indexOf("utm_") === 0) u.searchParams.delete(k);
+  });
+  if (utm) {
+    u.searchParams.set("utm_source", SVP_SHARE_UTM_SOURCE[network] || "share");
+    u.searchParams.set(
+      "utm_medium",
+      network === "email" ? "email" : network === "sms" ? "sms" : "social",
+    );
+    u.searchParams.set("utm_campaign", "video_share");
+  }
+  return u.toString();
+}
+
+function svpShareLink(network, url, title, image) {
+  if (!url) return "";
+  var e = encodeURIComponent;
+  var text = String(title || "").trim();
+  switch (network) {
+    case "facebook":
+      return "https://www.facebook.com/sharer/sharer.php?u=" + e(url);
+    case "x":
+      return "https://twitter.com/intent/tweet?url=" + e(url) + (text ? "&text=" + e(text) : "");
+    case "whatsapp":
+      return "https://wa.me/?text=" + e(text ? text + " " + url : url);
+    case "pinterest":
+      return (
+        "https://pinterest.com/pin/create/button/?url=" + e(url) +
+        (image ? "&media=" + e(image) : "") +
+        (text ? "&description=" + e(text) : "")
+      );
+    case "linkedin":
+      return "https://www.linkedin.com/sharing/share-offsite/?url=" + e(url);
+    case "telegram":
+      return "https://t.me/share/url?url=" + e(url) + (text ? "&text=" + e(text) : "");
+    case "email":
+      return "mailto:?subject=" + e(text) + "&body=" + e(text ? text + "\n\n" + url : url);
+    case "reddit":
+      return "https://www.reddit.com/submit?url=" + e(url) + (text ? "&title=" + e(text) : "");
+    case "threads":
+      return "https://www.threads.net/intent/post?text=" + e(text ? text + " " + url : url);
+    case "bluesky":
+      return "https://bsky.app/intent/compose?text=" + e(text ? text + " " + url : url);
+    case "tumblr":
+      return "https://www.tumblr.com/widgets/share/tool?canonicalUrl=" + e(url) + (text ? "&title=" + e(text) : "");
+    case "line":
+      return "https://social-plugins.line.me/lineit/share?url=" + e(url);
+    case "sms":
+      return "sms:?&body=" + e(text ? text + " " + url : url);
+    default:
+      return "";
+  }
+}
+
+function svpShareCopy(text) {
+  // The Clipboard API first; if the browser refuses it (no permission, an
+  // iframe without clipboard access), the older execCommand copy.
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).catch(function () {
+      return svpShareCopyLegacy(text);
+    });
+  }
+  return svpShareCopyLegacy(text);
+}
+
+function svpShareCopyLegacy(text) {
+  return new Promise(function (resolve, reject) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:-1000px;opacity:0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      ok ? resolve() : reject();
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
+function svpShareLabel(network) {
+  if (network === "copy") return svpT("share_copy_link");
+  if (network === "email") return svpT("share_email");
+  return SVP_SHARE_BRAND[network][1];
+}
+
+// Adds the Share button and menu to a Plyr player. `image` is the poster,
+// which Pinterest pins; `id` the player and `item` a grid video's index.
+// What gets shared is the video's share page (/share/<id>), so social sites
+// show the video, with the store page (UTM-tagged) as its way back to the
+// store. Safe to call more than once for the same player.
+function svpShareAttach(player, options, image, id, item) {
+  var cfg = svpShareConfig(options);
+  if (!cfg || !player) return;
+  svpShareLoadOrigin();
+  var shareUrl = function (network) {
+    var store = svpSharePageUrl(network, cfg.utm);
+    return svpShareVideoUrl(svpShareBase(), id, store, item) || store;
+  };
+  if (!document.getElementById("svp-share-css")) {
+    var styleEl = document.createElement("style");
+    styleEl.id = "svp-share-css";
+    styleEl.textContent = SVP_SHARE_CSS;
+    document.head.appendChild(styleEl);
+  }
+
+  var build = function () {
+    var container = player.elements && player.elements.container;
+    if (!container || container.querySelector(".svp-share-host")) return;
+    var bar =
+      cfg.placement === "controls" &&
+      container.querySelector(".plyr__controls");
+    // Plyr builds an empty bar when every control is off: that counts as none.
+    if (bar && !bar.querySelector(".plyr__controls__item")) bar = null;
+    // The control bar is turned off (or not built yet for a YouTube/Vimeo
+    // player): float the button instead of losing it. "ready" retries.
+    if (cfg.placement === "controls" && !bar && !player.ready) return;
+    var inBar = !!bar;
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = inBar
+      ? "plyr__controls__item plyr__control svp-share-btn svp-share-ctl"
+      : "svp-share-btn svp-share-ov svp-share-at-" + cfg.placement;
+    btn.setAttribute("aria-label", svpT("share"));
+    btn.setAttribute("aria-haspopup", "true");
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML =
+      SVP_SHARE_ICONS.share +
+      (inBar ? '<span class="plyr__tooltip">' + svpT("share") + "</span>" : "");
+    if (!inBar) btn.title = svpT("share");
+
+    var menu = document.createElement("ul");
+    menu.className = "svp-share-menu";
+    menu.setAttribute("aria-label", svpT("share"));
+    menu.hidden = true;
+    var status = document.createElement("li");
+    status.className = "svp-share-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    var copiedTimer = 0;
+
+    var title = document.title || "";
+    var items = cfg.networks.map(function (network) {
+      var li = document.createElement("li");
+      var isLink = network !== "copy";
+      var el = document.createElement(isLink ? "a" : "button");
+      el.className = "svp-share-item";
+      if (isLink) {
+        if (network !== "email") {
+          el.target = "_blank";
+          el.rel = "noopener noreferrer";
+        }
+      } else {
+        el.type = "button";
+      }
+      var label = svpShareLabel(network);
+      el.innerHTML =
+        '<span class="svp-share-ico" style="background:' +
+        SVP_SHARE_BRAND[network][0] + '">' + SVP_SHARE_ICONS[network] +
+        '</span><span class="svp-share-label"></span>';
+      el.querySelector(".svp-share-label").textContent = label;
+      // The icon's name on hover.
+      el.title =
+        isLink && SVP_SHARE_BRAND[network][1]
+          ? svpT("share_on", { network: label })
+          : label;
+      if (isLink && SVP_SHARE_BRAND[network][1]) {
+        el.setAttribute("aria-label", el.title);
+      }
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var url = shareUrl(network);
+        if (network === "copy") {
+          ev.preventDefault();
+          svpShareCopy(url).then(
+            function () {
+              // A green tick and "Link copied" for 2 s.
+              clearTimeout(copiedTimer);
+              el.classList.add("svp-share-done");
+              el.querySelector(".svp-share-ico").innerHTML = SVP_SHARE_ICONS.check;
+              status.textContent = svpT("share_link_copied");
+              replace();
+              copiedTimer = setTimeout(function () {
+                el.classList.remove("svp-share-done");
+                el.querySelector(".svp-share-ico").innerHTML = SVP_SHARE_ICONS.copy;
+                status.textContent = "";
+                replace();
+              }, 2000);
+            },
+            function () {
+              // The browser refused to copy: show the link, selected, so the
+              // shopper can copy it themselves.
+              clearTimeout(copiedTimer);
+              status.textContent = "";
+              var field = document.createElement("input");
+              field.className = "svp-share-field";
+              field.readOnly = true;
+              field.value = url;
+              field.setAttribute("aria-label", svpT("share_copy_link"));
+              status.appendChild(field);
+              replace();
+              field.focus({ preventScroll: true });
+              field.select();
+            },
+          );
+        } else {
+          // Refresh the link in case the page URL changed since the popup
+          // opened (a variant picked, for example).
+          var href = svpShareLink(network, url, title, image);
+          el.href = href;
+          // On a computer the network's share page opens in a small window
+          // with the link filled in. On a phone the link is followed as is,
+          // so WhatsApp, Telegram, Facebook… open in their app. Email always
+          // goes to the mail app. If the window is blocked, the link opens
+          // in a new tab instead.
+          var touch =
+            window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+          if (network !== "email" && !touch) {
+            var w = 620;
+            var h = 640;
+            var win = window.open(
+              href,
+              "svp-share",
+              "popup=yes,width=" + w + ",height=" + h +
+                ",left=" + Math.max(0, (screen.width - w) / 2) +
+                ",top=" + Math.max(0, (screen.height - h) / 2),
+            );
+            if (win) {
+              ev.preventDefault();
+              try {
+                win.opener = null;
+              } catch (e) {}
+            }
+          }
+          setTimeout(function () {
+            close(false);
+          }, 0);
+        }
+      });
+      li.appendChild(el);
+      menu.appendChild(li);
+      return { network: network, el: el };
+    });
+    menu.appendChild(status);
+
+    // The popup is in a shadow root, so the event's path, not its target
+    // (which is retargeted to the host), says where the click was.
+    // The popup changed size ("Link copied" shown or gone): place it again.
+    function replace() {
+      if (!menu.hidden) svpSharePlace(container, btn, menu, inBar);
+    }
+    var onDocDown = function (ev) {
+      var path = ev.composedPath ? ev.composedPath() : [ev.target];
+      if (path.indexOf(menu) === -1 && path.indexOf(btn) === -1) close(false);
+    };
+    function open() {
+      items.forEach(function (it) {
+        if (it.el.tagName === "A") {
+          var href = svpShareLink(it.network, shareUrl(it.network), title, image);
+          // No shareable page (not http/https): hide the target rather than
+          // leave a link that points back at this page.
+          it.el.parentNode.hidden = !href;
+          if (href) it.el.href = href;
+        }
+      });
+      status.textContent = "";
+      menu.hidden = false;
+      svpSharePlace(container, btn, menu, inBar);
+      btn.setAttribute("aria-expanded", "true");
+      container.classList.add("svp-share-open");
+      document.addEventListener("pointerdown", onDocDown, true);
+      var first = menu.querySelector("li:not([hidden]) .svp-share-item");
+      if (first) first.focus({ preventScroll: true });
+    }
+    function close(refocus) {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      container.classList.remove("svp-share-open");
+      document.removeEventListener("pointerdown", onDocDown, true);
+      if (refocus) btn.focus({ preventScroll: true });
+    }
+
+    btn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      menu.hidden ? open() : close(false);
+    });
+    // Keys inside the menu are the menu's: Escape closes it, arrows move, and
+    // nothing reaches Plyr's own shortcuts (space = play, f = fullscreen).
+    menu.addEventListener("keydown", function (ev) {
+      ev.stopPropagation();
+      var els = items
+        .map(function (it) {
+          return it.el;
+        })
+        .filter(function (el) {
+          return !el.parentNode.hidden;
+        });
+      var i = els.indexOf(root.activeElement || document.activeElement);
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        close(true);
+      } else if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
+        ev.preventDefault();
+        els[(i + 1) % els.length].focus();
+      } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        els[(i - 1 + els.length) % els.length].focus();
+      }
+    });
+    menu.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+    });
+
+    var root = svpShareHost(container);
+    if (inBar) {
+      var fs = bar.querySelector('[data-plyr="fullscreen"]');
+      bar.insertBefore(btn, fs || null);
+    } else {
+      root.appendChild(btn);
+    }
+    root.appendChild(menu);
+    // Fullscreen moves the player; a menu left open would sit in the wrong place.
+    player.on("enterfullscreen", function () {
+      close(false);
+    });
+    player.on("exitfullscreen", function () {
+      close(false);
+    });
+  };
+
+  build();
+  if (typeof player.on === "function") player.on("ready", build);
 }
 
 function watermarkInit(player, content, plyrWrapper, color) {
@@ -3831,8 +4485,8 @@ function svpShopFollow(ctx, t) {
 }
 
 // Whether a popup / story shows its products beside it. On by itself as soon
-// as it opens (shoppers don't have to find the product first), except on a
-// phone (the sheet would cover most of the video: a tap opens it) and in a
+// as a Lightbox or centered Popup opens (shoppers don't have to find the
+// product first), except in a corner Popup, on a phone (the sheet would cover most of the video: a tap opens it) and in a
 // small corner story card until it's expanded. A product the shopper opens
 // turns it on; the panel's close button turns it off until the popup is
 // opened again.
@@ -3854,6 +4508,10 @@ function svpShopDockAuto(pp, ctx) {
   }
   if (f === true || f === false) return f;
   if (window.innerWidth < 600) return false;
+  // Only the Lightbox and a centered Popup open it by themselves: a Popup in
+  // a bottom corner is a small window beside the page (a tap on a product
+  // still opens it there).
+  if (pp.classList.contains("svp-pp-corner")) return false;
   return (
     !pp.classList.contains("svp-pp-scorner") ||
     pp.classList.contains("svp-pp-sexp")
@@ -5541,12 +6199,15 @@ var SVP_PP = {
   buttonStyles: ["filled", "outline", "link"],
   aligns: ["left", "center", "right"],
   views: ["grid", "stories"],
+  displays: ["all", "one"],
   autoOn: ["delay", "scroll", "exit"],
   freq: ["always", "session", "days"],
-  sizes: ["sm", "md", "lg", "full"],
+  // "custom": style.width px; "original": an uploaded file's real width.
+  sizes: ["sm", "md", "lg", "full", "custom", "original"],
   positions: ["center", "bottom-right", "bottom-left"],
   anims: ["fade", "zoom", "slide"],
-  shapes: ["auto", "landscape", "portrait", "square"],
+  // "custom": customRatio (w:h).
+  shapes: ["auto", "landscape", "portrait", "square", "custom"],
 };
 
 function svpPpPick(v, list, d) {
@@ -5653,15 +6314,8 @@ function svpPopupConfig(data) {
   if (!r || typeof r !== "object") return null;
   var mode = svpPpPick(r.mode, SVP_PP.modes, "inline");
   if (mode === "inline") return null;
-  // A single player opens only as a lightbox in the center, never as a
-  // corner popup (mirrors singlePlayerPopup in app/utils/popupSettings.js).
-  var dd = data.data;
-  var single = !(
-    data.isMultiplePlayer ||
-    dd.isMultiplePlayer ||
-    dd.playerType === "multiple"
-  );
-  if (single) mode = "lightbox";
+  // Single and grid players alike: Popup (a floating window, in a corner or
+  // the center) or Lightbox, as chosen in Customize → Popup / Lightbox.
   var t = r.trigger || {},
     a = r.autoOpen || {},
     s = r.style || {},
@@ -5672,7 +6326,13 @@ function svpPopupConfig(data) {
   return {
     mode: mode,
     shape: svpPpPick(r.shape, SVP_PP.shapes, "auto"),
+    customRatio: {
+      w: svpPpNum(r.customRatio && r.customRatio.w, 1, 100, 4),
+      h: svpPpNum(r.customRatio && r.customRatio.h, 1, 100, 3),
+    },
     trigger: {
+      // The Lightbox ignores it: a click on the player opens it
+      // (svpPopupMount).
       type: svpPpPick(t.type, SVP_PP.triggers, "thumbnail"),
       buttonText: svpPpText(t.buttonText, 60, ""),
       buttonStyle: svpPpPick(
@@ -5688,10 +6348,16 @@ function svpPopupConfig(data) {
       playIconBg: svpPpColor(t.playIconBg, "#111111"),
       thumbnailMaxWidth: svpPpNum(t.thumbnailMaxWidth, 160, 1600, 720),
       thumbnailRadius: svpPpNum(t.thumbnailRadius, 0, 40, 12),
+      // A custom thumbnail image; empty = the video's poster.
+      thumbnailImage: svpSafeUrl(
+        typeof t.thumbnailImage === "string" ? t.thumbnailImage.trim() : "",
+      ),
       showTitle: svpPpBool(t.showTitle, false),
       pulse: svpPpBool(t.pulse, true),
       selector: sel,
       view: svpPpPick(t.view, SVP_PP.views, "grid"),
+      // A grid player: every video's tile, or one thumbnail ("one").
+      display: svpPpPick(t.display, SVP_PP.displays, "all"),
       bubbleSize: svpPpNum(t.bubbleSize, 56, 140, 80),
       ringFrom: svpPpColor(t.ringFrom, "#f58529"),
       ringTo: svpPpColor(t.ringTo, "#dd2a7b"),
@@ -5707,14 +6373,18 @@ function svpPopupConfig(data) {
     },
     style: {
       size: svpPpPick(s.size, SVP_PP.sizes, "lg"),
-      position: single
-        ? "center"
-        : svpPpPick(s.position, SVP_PP.positions, "center"),
+      width: svpPpNum(s.width, 200, 3000, 800),
+      position: svpPpPick(s.position, SVP_PP.positions, "center"),
       overlayColor: svpPpColor(s.overlayColor, "#000000"),
       overlayOpacity: svpPpNum(s.overlayOpacity, 0, 100, 50),
       animation: svpPpPick(s.animation, SVP_PP.anims, "zoom"),
       closeOnBackdrop: svpPpBool(s.closeOnBackdrop, true),
-      showCloseButton: svpPpBool(s.showCloseButton, true),
+      // A Corner Video has no background to click: its close button is the
+      // only way to dismiss it, so it always shows (mirrors popupLayout).
+      showCloseButton:
+        (mode === "popup" &&
+          (s.position === "bottom-right" || s.position === "bottom-left")) ||
+        svpPpBool(s.showCloseButton, true),
       closeOnEnd: svpPpBool(s.closeOnEnd, false),
       // Missing on players saved before the story viewer: the old look.
       viewer: svpPpPick(s.viewer, ["classic", "story", "reels"], "classic"),
@@ -5729,6 +6399,20 @@ function svpPopupConfig(data) {
           fullscreen: svpPpBool(vc.fullscreen, true),
           rewind: svpPpBool(vc.rewind, true),
           forward: svpPpBool(vc.forward, true),
+        };
+      })(),
+      // The Classic lightbox's gallery parts (Customize → Lightbox). Missing
+      // on players saved before the option: all on, the old look.
+      gallery: (function () {
+        var g = s.gallery && typeof s.gallery === "object" ? s.gallery : {};
+        return {
+          slideshow: svpPpBool(g.slideshow, true),
+          sound: svpPpBool(g.sound, true),
+          fullscreen: svpPpBool(g.fullscreen, true),
+          arrows: svpPpBool(g.arrows, true),
+          strip: svpPpBool(g.strip, true),
+          counter: svpPpBool(g.counter, true),
+          autoNext: svpPpBool(g.autoNext, true),
         };
       })(),
     },
@@ -5763,8 +6447,11 @@ function svpPopupSource(url, videoType) {
 }
 
 // The frame's aspect ratio [w, h]. "auto" = portrait for Shorts, TikTok and
-// Reels; the player's own desktop ratio for everything else.
+// Reels; the player's own desktop ratio for everything else. "custom" = the
+// merchant's own ratio.
 function svpPopupShape(cfg, url, videoType, data) {
+  if (cfg.shape === "custom" && cfg.customRatio)
+    return [cfg.customRatio.w, cfg.customRatio.h];
   if (cfg.shape === "portrait") return [9, 16];
   if (cfg.shape === "square") return [1, 1];
   if (cfg.shape === "landscape") return [16, 9];
@@ -5954,6 +6641,33 @@ function svpPopupInjectCss() {
     ".svp-pp-sthumb:focus-visible{opacity:1;outline-color:#fff}" +
     "@media(max-width:899px){.svp-pp-lightbox.svp-pp-multi{--svp-pp-side:32px}.svp-pp-lightbox .svp-pp-prev{left:12px}.svp-pp-lightbox .svp-pp-next{right:12px}}" +
     "@media(max-width:600px){.svp-pp-top{height:56px;padding:0 10px 0 16px}.svp-pp-lightbox{--svp-pp-side:16px!important}.svp-pp-main{padding:0 8px}.svp-pp-lightbox .svp-pp-nav{display:none}.svp-pp-strip{gap:8px;padding:10px 12px 12px}.svp-pp-sthumb{width:72px;height:44px}}" +
+    // Classic lightbox buttons (Customize → Lightbox → Lightbox buttons):
+    // play / pause, sound and fullscreen in the top bar, beside close.
+    ".svp-pp-tools{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}" +
+    ".svp-pp-tbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;transition:background .15s ease}" +
+    ".svp-pp-tbtn:hover{background:rgba(255,255,255,.26)}" +
+    ".svp-pp-tbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}" +
+    ".svp-pp-tbtn[hidden]{display:none}" +
+    ".svp-pp-tbtn svg{width:22px;height:22px;fill:currentColor;stroke:none;display:block}" +
+    // Separate rules: a browser drops a whole rule over a selector it
+    // doesn't know.
+    ".svp-pp-lightbox:fullscreen{width:100%;height:100%;background:#000}" +
+    ".svp-pp-lightbox:-webkit-full-screen{width:100%;height:100%;background:#000}" +
+    "@media(max-width:600px){.svp-pp-tools{gap:6px}.svp-pp-tbtn{width:38px;height:38px}.svp-pp-tbtn svg{width:20px;height:20px}}" +
+    // …and the gallery's arrows, strip and counter.
+    ".svp-pp-g-noarrows .svp-pp-nav{display:none!important}" +
+    // The story viewer in Lightbox mode: counter, slideshow button, strip.
+    ".svp-pp-scount{flex:none;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.18);font-size:12px;font-weight:600;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}" +
+    ".svp-pp-scount:empty{display:none}" +
+    ".svp-pp-sbtn.svp-pp-sslide svg{fill:currentColor;stroke:none;width:22px;height:22px}" +
+    ".svp-pp-story.svp-pp-lightbox .svp-pp-strip{position:relative;z-index:6}" +
+    ".svp-pp-story .svp-pp-top{position:relative;z-index:6}" +
+    ".svp-pp-story .svp-pp-top .svp-pp-sbtn,.svp-pp-story .svp-pp-top .svp-pp-close{width:44px;height:44px;margin:0;background:rgba(255,255,255,.14)}" +
+    ".svp-pp-story .svp-pp-top .svp-pp-sbtn:hover,.svp-pp-story .svp-pp-top .svp-pp-close:hover{background:rgba(255,255,255,.26)}" +
+    ".svp-pp-story .svp-pp-top .svp-pp-sbtn svg{width:22px;height:22px}" +
+    ".svp-pp-story .svp-pp-top .svp-pp-scount{padding:5px 11px;background:rgba(255,255,255,.14);font-size:13px}" +
+    ".svp-pp-g-nostrip .svp-pp-strip{display:none!important}" +
+    ".svp-pp-g-nocount .svp-pp-count{display:none!important}" +
     ".svp-pp-popup .svp-pp-media{border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)}" +
     ".svp-pp-popup .svp-pp-close{top:-12px;right:-12px;width:32px;height:32px;background:#111;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}" +
     ".svp-pp-popup .svp-pp-close svg{width:16px;height:16px}" +
@@ -6219,11 +6933,211 @@ var SVP_PP_ICON = {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16h2v2c0 .55.45 1 1 1s1-.45 1-1v-3c0-.55-.45-1-1-1H6c-.55 0-1 .45-1 1s.45 1 1 1zm2-8H6c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1V6c0-.55-.45-1-1-1s-1 .45-1 1v2zm7 11c.55 0 1-.45 1-1v-2h2c.55 0 1-.45 1-1s-.45-1-1-1h-3c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm1-11V6c0-.55-.45-1-1-1s-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1h-2z"/></svg>',
 };
 
+// ── Classic lightbox buttons (players with several videos) ──
+// In the lightbox's top bar, beside close (style.controls: playPause,
+// sound, fullscreen):
+//   play / pause  the slideshow: when on, the next video starts when one
+//                 ends (ctx.autoNext, starting from style.gallery.autoNext);
+//                 when off, the lightbox stays on the current video
+//   sound         mute / unmute the video
+//   fullscreen    the whole lightbox in the browser's fullscreen (hidden
+//                 where the browser can't, e.g. iPhone Safari)
+function svpFsEl() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+function svpFsOk() {
+  return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+}
+// The lightbox in / out of the browser's fullscreen.
+function svpLbToggleFs(root) {
+  try {
+    if (svpFsEl() === root) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      var req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) {
+        var r = req.call(root);
+        if (r && r.catch) r.catch(function () {});
+      }
+    }
+  } catch (e) {}
+}
+function svpLbToolsHtml(cfg, multi) {
+  // A single video has only sound and fullscreen; galleries also have the
+  // slideshow play / pause.
+  // style.gallery, not the story viewer's style.controls: switching Viewer
+  // Style never changes these.
+  var c = cfg.style.gallery || {};
+  var b = function (cls, on) {
+    return on
+      ? '<button type="button" class="svp-pp-tbtn ' + cls + '"></button>'
+      : "";
+  };
+  return (
+    b("svp-pp-tplay", multi && c.slideshow !== false) +
+    b("svp-pp-tsound", c.sound !== false) +
+    b("svp-pp-tfs", c.fullscreen !== false && svpFsOk())
+  );
+}
+function svpLbToolsSync(ctx) {
+  var root = ctx && ctx.root;
+  if (!root) return;
+  var p = svpPopupPlayer(root);
+  var play = root.querySelector(".svp-pp-tplay");
+  var sound = root.querySelector(".svp-pp-tsound");
+  var fs = root.querySelector(".svp-pp-tfs");
+  // TikTok / Instagram embeds have no player to drive: no sound button.
+  if (sound) sound.hidden = !p;
+  if (play) {
+    // The slideshow: pause shows while it moves on by itself.
+    var on = !!ctx.autoNext;
+    play.innerHTML = on ? SVP_PP_ICON.pause : SVP_PP_ICON.resume;
+    play.setAttribute("aria-label", svpT(on ? "plyr_pause" : "plyr_play"));
+    play.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  if (sound) {
+    var muted = p ? !!p.muted || !p.volume : !!ctx.muted;
+    sound.innerHTML = muted ? SVP_PP_ICON.muted : SVP_PP_ICON.sound;
+    sound.setAttribute("aria-label", svpT(muted ? "plyr_unmute" : "plyr_mute"));
+  }
+  if (fs) {
+    var inFs = svpFsEl() === root;
+    fs.innerHTML = inFs ? SVP_PP_ICON.fsExit : SVP_PP_ICON.fs;
+    fs.setAttribute(
+      "aria-label",
+      svpT(inFs ? "plyr_exit_fullscreen" : "plyr_enter_fullscreen"),
+    );
+  }
+}
+function svpLbToolsBind(ctx) {
+  var root = ctx.root;
+  var play = root.querySelector(".svp-pp-tplay");
+  var sound = root.querySelector(".svp-pp-tsound");
+  var fs = root.querySelector(".svp-pp-tfs");
+  if (play)
+    play.addEventListener("click", function () {
+      ctx.autoNext = !ctx.autoNext;
+      svpLbToolsSync(ctx);
+      // Turned on after the current video already ended: go on now.
+      var p = svpPopupPlayer(root);
+      if (
+        ctx.autoNext &&
+        p &&
+        p.ended &&
+        ctx.index < ctx.items.length - 1
+      )
+        svpPopupGo(1, true);
+    });
+  if (sound)
+    sound.addEventListener("click", function () {
+      var p = svpPopupPlayer(root);
+      if (!p) return;
+      try {
+        var muted = !!p.muted || !p.volume;
+        p.muted = !muted;
+        if (muted) {
+          if (!p.volume) p.volume = 1;
+          // Unmuted here: the "tap for sound" pill has done its job.
+          ctx.muted = false;
+          var pill = root.querySelector(".svp-pp-unmute");
+          if (pill) pill.hidden = true;
+        }
+      } catch (e) {}
+      svpLbToolsSync(ctx);
+    });
+  if (fs)
+    fs.addEventListener("click", function () {
+      svpLbToggleFs(root);
+    });
+  ctx.onFsChange = function () {
+    svpLbToolsSync(ctx);
+  };
+  document.addEventListener("fullscreenchange", ctx.onFsChange);
+  document.addEventListener("webkitfullscreenchange", ctx.onFsChange);
+  svpLbToolsSync(ctx);
+}
+function svpLbToolsUnbind(ctx, root) {
+  if (ctx.onFsChange) {
+    document.removeEventListener("fullscreenchange", ctx.onFsChange);
+    document.removeEventListener("webkitfullscreenchange", ctx.onFsChange);
+    ctx.onFsChange = null;
+  }
+  if (root && svpFsEl() === root) {
+    try {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } catch (e) {}
+  }
+}
+
+// The gallery's thumbnail strip (the Classic lightbox, and the story
+// viewer in Lightbox mode): one button per video, the current one marked
+// in svpPopupShow (svpPopupStripSync).
+function svpPopupStripHtml(ctx) {
+  return (
+    '<div class="svp-pp-strip">' +
+    ctx.items
+      .map(function (it, k) {
+        var label =
+          it.title ||
+          svpT("gallery_count", { n: k + 1, total: ctx.items.length });
+        return (
+          '<button type="button" class="svp-pp-sthumb" data-i="' +
+          k +
+          '" aria-label="' +
+          svpEsc(label) +
+          '">' +
+          (it.poster
+            ? '<img src="' +
+              svpEsc(svpSafeUrl(it.poster)) +
+              '" alt="" loading="lazy" decoding="async">'
+            : "<span>" + (k + 1) + "</span>") +
+          "</button>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function svpPopupStripSync(ctx) {
+  var strip = ctx.root && ctx.root.querySelector(".svp-pp-strip");
+  if (!strip) return;
+  Array.prototype.forEach.call(strip.children, function (b, k) {
+    if (k === ctx.index) b.setAttribute("aria-current", "true");
+    else b.removeAttribute("aria-current");
+  });
+  var cur = strip.children[ctx.index];
+  if (cur && strip.scrollWidth > strip.clientWidth)
+    strip.scrollTo({
+      left: cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+}
+
+// The Classic lightbox's gallery switches as classes on its root: arrows /
+// strip / counter (svp-pp-g-*). Mirrors lightboxClasses in
+// app/utils/popupSettings.js.
+function svpLightboxClasses(cfg, multi) {
+  var g = cfg.style.gallery || {},
+    out = "";
+  if (multi) {
+    if (g.arrows === false) out += " svp-pp-g-noarrows";
+    if (g.strip === false) out += " svp-pp-g-nostrip";
+    if (g.counter === false) out += " svp-pp-g-nocount";
+  }
+  return out;
+}
+
 // Frame widths (px) by size, for each shape. Corner popups are smaller.
-function svpPopupWidth(cfg, shape) {
+function svpPopupWidth(cfg, shape, px) {
+  // Custom: the merchant's own width. Original: the video's real width (an
+  // uploaded file, once it has loaded); Large until then and for embeds.
+  // The screen still limits both (the dialog's CSS).
+  if (cfg.style.size === "custom") return cfg.style.width || 800;
+  if (cfg.style.size === "original" && px > 0) return px;
   var portrait = shape[0] < shape[1];
   var square = shape[0] === shape[1];
   var i = SVP_PP.sizes.indexOf(cfg.style.size);
+  if (i > 3) i = 2;
   var corner = cfg.mode === "popup" && cfg.style.position !== "center";
   // The lightbox is a full-screen viewer: much larger caps (the screen's
   // height still limits it), "Full" fills the screen.
@@ -6262,6 +7176,8 @@ function svpPopupThumbHtml(ctx, item, small) {
   var t = ctx.cfg.trigger;
   var shape = ctx.shapeOf(item);
   var label = svpT("play_video") + (item.title ? ": " + item.title : "");
+  // The single thumbnail (not a grid card) can use the merchant's own image.
+  var img = (!small && t.thumbnailImage) || item.poster;
   return (
     '<button type="button" class="svp-pp-thumb' +
     (small ? " svp-pp-sm" : "") +
@@ -6282,9 +7198,9 @@ function svpPopupThumbHtml(ctx, item, small) {
     ";--svp-pp-pc:" +
     t.playIconColor +
     '">' +
-    (item.poster
+    (img
       ? '<img src="' +
-        svpEsc(item.poster) +
+        svpEsc(img) +
         '" alt="" loading="lazy" decoding="async">'
       : "") +
     '<span class="svp-pp-play' +
@@ -6507,7 +7423,7 @@ function svpPopupRenderTrigger(el, ctx) {
       "</span></button></div>";
   } else if (ctx.storyTrigger) {
     html = svpStoryBubblesHtml(ctx);
-  } else if (ctx.isMulti) {
+  } else if (ctx.isMulti && !ctx.oneThumb) {
     var gs = ctx.grid || {};
     var cols = gs.columns || {};
     var max = svpPopupCardMax(ctx.cfg, ctx.shapeOf(ctx.items[0]));
@@ -6696,9 +7612,25 @@ function svpPopupMount(el, data, origUrl) {
   // A grid player opening from its thumbnails keeps its real grid (see
   // below). Its shape comes from the grid / player too: the popup's own
   // "Video shape" is ignored and the frame follows each video ("auto").
+  // With "One thumbnail" (trigger.display) it shows only the first video's
+  // thumbnail instead, drawn like a single player's; the popup still holds
+  // every video. Mirrors isGridOpener in app/utils/popupSettings.js.
+  // The Lightbox has no trigger of its own (no Button, no Thumbnail): the
+  // player is drawn as it is, single or grid, and a click on a video opens
+  // it in the lightbox. Mirrors isGridOpener in app/utils/popupSettings.js.
+  var lbOpener = cfg.mode === "lightbox" && !ctx.storyTrigger;
+  ctx.oneThumb =
+    !lbOpener &&
+    ctx.isMulti &&
+    !ctx.storyTrigger &&
+    cfg.trigger.type === "thumbnail" &&
+    cfg.trigger.display === "one";
   var gridOpener =
-    ctx.isMulti && !ctx.storyTrigger && cfg.trigger.type === "thumbnail";
-  if (gridOpener) cfg.shape = "auto";
+    lbOpener ||
+    (ctx.isMulti &&
+      !ctx.storyTrigger &&
+      !ctx.oneThumb &&
+      cfg.trigger.type === "thumbnail");
   // A grid player in full-screen (lightbox) mode whose merchant picked the
   // "Story" viewer opens in the same story viewer as the bubbles: progress
   // bar, avatar / title header, sound and close, the 9:16 card, swipe / tap
@@ -6723,8 +7655,9 @@ function svpPopupMount(el, data, origUrl) {
   // player reports otherwise, and an uploaded file uses the player's ratio
   // only until its real size is known (svpPopupFitNatural).
   ctx.natural = {};
-  ctx.fitsVideo =
-    !ctx.story && (cfg.mode === "lightbox" || cfg.shape === "auto");
+  // Popup and Lightbox alike: "Auto" follows the video, any other shape
+  // (landscape, portrait, square, custom) is kept.
+  ctx.fitsVideo = !ctx.story && cfg.shape === "auto";
   ctx.frameOf = function (item) {
     // Stories are always a tall 9:16 card; other videos letterbox inside it.
     if (ctx.story) return [9, 16];
@@ -7195,6 +8128,13 @@ function svpPopupOpen(ctx, index, opts) {
   // The full-screen story viewer shares the lightbox's layout (and its
   // classes), with its own chrome on top.
   var lightbox = story ? !storyCorner : cfg.mode === "lightbox";
+  // A grid player in Lightbox mode shown in the Story / Shorts & Reels
+  // viewer: the Lightbox buttons apply to it too (slideshow, sound,
+  // fullscreen, arrows, counter, strip). The Stories (bubbles) view and a
+  // story in a corner keep their own look.
+  var lbStory = story && !ctx.storyTrigger && !storyCorner && multi;
+  ctx.lbStory = lbStory;
+  var gal = cfg.style.gallery || {};
 
   var root = document.createElement("div");
   root.className = story
@@ -7207,13 +8147,15 @@ function svpPopupOpen(ctx, index, opts) {
       (ctx.reels ? " svp-pp-reels" : "") +
       " svp-pp-anim-" +
       st.animation +
-      (multi ? " svp-pp-multi" : "")
+      (multi ? " svp-pp-multi" : "") +
+      (lbStory ? svpLightboxClasses(cfg, multi) : "")
     : "svp-pp-root svp-pp-" +
       (lightbox ? "lightbox" : cfg.mode) +
       " svp-pp-anim-" +
       st.animation +
       (corner ? " svp-pp-corner svp-pp-pos-" + st.position : "") +
-      (multi ? " svp-pp-multi" : "");
+      (multi ? " svp-pp-multi" : "") +
+      (lightbox ? svpLightboxClasses(cfg, multi) : "");
   var hex = st.overlayColor.replace("#", "");
   if (hex.length <= 4)
     hex = hex
@@ -7279,6 +8221,20 @@ function svpPopupOpen(ctx, index, opts) {
       '<div class="svp-pp-dialog" role="dialog"' +
       (modal ? ' aria-modal="true"' : "") +
       ' tabindex="-1">' +
+      // Lightbox mode: the Lightbox buttons sit in a top bar above the
+      // video, as in the Classic viewer, never over it.
+      (lbStory
+        ? '<div class="svp-pp-top"><div class="svp-pp-info">' +
+          (gal.counter !== false ? '<span class="svp-pp-scount"></span>' : "") +
+          '</div><div class="svp-pp-tools">' +
+          (gal.slideshow !== false
+            ? '<button type="button" class="svp-pp-sbtn svp-pp-sslide"></button>'
+            : "") +
+          '<button type="button" class="svp-pp-sbtn svp-pp-ssound"></button>' +
+          '<button type="button" class="svp-pp-sbtn svp-pp-sfs"></button>' +
+          closeHtml +
+          "</div></div>"
+        : "") +
       '<div class="svp-pp-main"><div class="svp-pp-frame"><div class="svp-pp-stage"><div class="svp-pp-media"></div>' +
       // One progress bar: the current video's.
       '<div class="svp-pp-sbar" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="' +
@@ -7303,16 +8259,20 @@ function svpPopupOpen(ctx, index, opts) {
       "</button>" +
       "</div>" +
       '<div class="svp-pp-shead"><img class="svp-pp-savatar" alt="" hidden><span class="svp-pp-stitle"></span>' +
-      '<button type="button" class="svp-pp-sbtn svp-pp-sfs"></button>' +
-      // Sound: mute / unmute.
-      '<button type="button" class="svp-pp-sbtn svp-pp-ssound"></button>' +
-      closeHtml +
+      (lbStory
+        ? ""
+        : '<button type="button" class="svp-pp-sbtn svp-pp-sfs"></button>' +
+          // Sound: mute / unmute.
+          '<button type="button" class="svp-pp-sbtn svp-pp-ssound"></button>' +
+          closeHtml) +
       "</div>" +
       unmuteHtml +
       "</div>" +
       ctaHtml +
       navHtml +
-      "</div></div></div>";
+      "</div></div>" +
+      (lbStory ? svpPopupStripHtml(ctx) : "") +
+      "</div>";
   } else if (cfg.mode === "lightbox") {
     // Full-screen viewer: a top bar (counter, title, close), the video
     // centred in its own shape, side arrows, and a thumbnail strip for
@@ -7321,38 +8281,17 @@ function svpPopupOpen(ctx, index, opts) {
       '<div class="svp-pp-backdrop"></div>' +
       '<div class="svp-pp-dialog" role="dialog" aria-modal="true" tabindex="-1">' +
       '<div class="svp-pp-top"><div class="svp-pp-info"><span class="svp-pp-count"></span><span class="svp-pp-title"></span></div>' +
+      '<div class="svp-pp-tools">' +
+      svpLbToolsHtml(cfg, multi) +
       closeHtml +
-      "</div>" +
+      "</div></div>" +
       '<div class="svp-pp-main"><div class="svp-pp-frame"><div class="svp-pp-stage"><div class="svp-pp-media"></div>' +
       unmuteHtml +
       "</div>" +
       ctaHtml +
       "</div></div>" +
       navHtml +
-      (multi
-        ? '<div class="svp-pp-strip">' +
-          ctx.items
-            .map(function (it, k) {
-              var label =
-                it.title ||
-                svpT("gallery_count", { n: k + 1, total: ctx.items.length });
-              return (
-                '<button type="button" class="svp-pp-sthumb" data-i="' +
-                k +
-                '" aria-label="' +
-                svpEsc(label) +
-                '">' +
-                (it.poster
-                  ? '<img src="' +
-                    svpEsc(svpSafeUrl(it.poster)) +
-                    '" alt="" loading="lazy" decoding="async">'
-                  : "<span>" + (k + 1) + "</span>") +
-                "</button>"
-              );
-            })
-            .join("") +
-          "</div>"
-        : "") +
+      (multi ? svpPopupStripHtml(ctx) : "") +
       "</div>";
   } else {
     root.innerHTML =
@@ -7376,6 +8315,9 @@ function svpPopupOpen(ctx, index, opts) {
   ctx.expanded = false;
   ctx.index = Math.max(0, Math.min(ctx.items.length - 1, index || 0));
   ctx.muted = !!opts.auto;
+  // The Classic lightbox's slideshow starts on or off as set; its play /
+  // pause button switches it (svpLbToolsBind).
+  ctx.autoNext = cfg.style.gallery.autoNext !== false;
   // Stories always open muted, like Instagram / TikTok / Shorts: the sound
   // button in the header unmutes (and that carries on to the next story).
   if (story) ctx.storyMuted = true;
@@ -7514,6 +8456,8 @@ function svpPopupOpen(ctx, index, opts) {
       } catch (e) {}
     }
   });
+
+  if (lightbox && !story) svpLbToolsBind(ctx);
 
   svpPopupShow(ctx);
   requestAnimationFrame(function () {
@@ -7731,8 +8675,27 @@ function svpStoryBind(ctx) {
   });
   svpStoryScrubBind(ctx);
   root.querySelector(".svp-pp-sfs").addEventListener("click", function () {
+    // In Lightbox mode: the browser's fullscreen (Lightbox buttons).
+    if (ctx.lbStory) return svpLbToggleFs(root);
     svpStorySetExpanded(ctx, !ctx.expanded);
   });
+  var slide = root.querySelector(".svp-pp-sslide");
+  if (slide)
+    slide.addEventListener("click", function () {
+      ctx.autoNext = !ctx.autoNext;
+      svpStoryButtons(ctx);
+      // Turned on after the current video already ended: go on now.
+      var p = svpPopupPlayer(root);
+      if (ctx.autoNext && p && p.ended && ctx.index < ctx.items.length - 1)
+        svpPopupGo(1, true);
+    });
+  if (ctx.lbStory) {
+    ctx.onFsChange = function () {
+      svpStoryButtons(ctx);
+    };
+    document.addEventListener("fullscreenchange", ctx.onFsChange);
+    document.addEventListener("webkitfullscreenchange", ctx.onFsChange);
+  }
   root.querySelector(".svp-pp-ssound").addEventListener("click", function () {
     var mute = !svpStoryMuted(ctx);
     ctx.storyMuted = mute;
@@ -7864,9 +8827,27 @@ function svpStoryButtons(ctx) {
   var fwd = ctx.root.querySelector(".svp-pp-sfwd");
   if (back) back.hidden = !ctl.rewind;
   if (fwd) fwd.hidden = !ctl.forward;
-  sound.hidden = !ctl.sound;
-  // Leaving fullscreen stays possible even with the button switched off.
-  fsBtn.hidden = !ctx.storyCorner || (!ctl.fullscreen && !inFs);
+  if (ctx.lbStory) {
+    // Lightbox mode: the Lightbox buttons (style.gallery) decide sound and
+    // fullscreen; fullscreen is the browser's.
+    var gl = ctx.cfg.style.gallery || {};
+    inFs = svpFsEl() === ctx.root;
+    sound.hidden = gl.sound === false;
+    fsBtn.hidden = !svpFsOk() || (gl.fullscreen === false && !inFs);
+    var slide = ctx.root.querySelector(".svp-pp-sslide");
+    if (slide) {
+      slide.innerHTML = ctx.autoNext ? SVP_PP_ICON.pause : SVP_PP_ICON.resume;
+      slide.setAttribute(
+        "aria-label",
+        svpT(ctx.autoNext ? "plyr_pause" : "plyr_play"),
+      );
+      slide.setAttribute("aria-pressed", ctx.autoNext ? "true" : "false");
+    }
+  } else {
+    sound.hidden = !ctl.sound;
+    // Leaving fullscreen stays possible even with the button switched off.
+    fsBtn.hidden = !ctx.storyCorner || (!ctl.fullscreen && !inFs);
+  }
   fsBtn.innerHTML = inFs ? SVP_PP_ICON.fsExit : SVP_PP_ICON.fs;
   fsBtn.setAttribute(
     "aria-label",
@@ -8141,10 +9122,19 @@ function svpPopupShow(ctx) {
   // Height the frame must leave free: lightbox top bar + strip (or bottom
   // margin) + CTA; a popup only needs its margins.
   var chrome = story
-    ? (phone ? 0 : 48) + (ctx.cfg.cta.enabled ? 62 : 0)
+    ? (phone ? 0 : 48) +
+      (ctx.cfg.cta.enabled ? 62 : 0) +
+      (ctx.lbStory ? (phone ? 56 : 64) : 0) +
+      (ctx.lbStory && ctx.cfg.style.gallery.strip ? (phone ? 72 : 88) : 0)
     : lightbox
       ? (phone ? 56 : 64) +
-        (multiItems ? (phone ? 72 : 88) : phone ? 12 : 20) +
+        (multiItems && ctx.cfg.style.gallery.strip
+          ? phone
+            ? 72
+            : 88
+          : phone
+            ? 12
+            : 20) +
         (ctx.cfg.cta.enabled ? 62 : 0)
       : 24 + (ctx.cfg.cta.enabled ? 58 : 0);
   svpPopupSetFrame(ctx, shape);
@@ -8164,6 +9154,9 @@ function svpPopupShow(ctx) {
       av.hidden = true;
     }
     root.querySelector(".svp-pp-stitle").textContent = item.title || "";
+    var scount = root.querySelector(".svp-pp-scount");
+    if (scount) scount.textContent = multiItems ? svpT("gallery_count", { n: ctx.index + 1, total: ctx.items.length }) : "";
+    if (ctx.lbStory) svpPopupStripSync(ctx);
     ctx.paused = false;
     ctx.held = false;
     svpStoryMarkSeen(ctx, item);
@@ -8171,19 +9164,7 @@ function svpPopupShow(ctx) {
     root.querySelector(".svp-pp-count").innerHTML = multiItems ? count : "";
     root.querySelector(".svp-pp-title").textContent =
       ctx.cfg.trigger.showTitle && item.title ? item.title : "";
-    var strip = root.querySelector(".svp-pp-strip");
-    if (strip) {
-      Array.prototype.forEach.call(strip.children, function (b, k) {
-        if (k === ctx.index) b.setAttribute("aria-current", "true");
-        else b.removeAttribute("aria-current");
-      });
-      var cur = strip.children[ctx.index];
-      if (cur && strip.scrollWidth > strip.clientWidth)
-        strip.scrollTo({
-          left: cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2,
-          behavior: "smooth",
-        });
-    }
+    svpPopupStripSync(ctx);
   }
   var meta = root.querySelector(".svp-pp-meta");
   if (meta)
@@ -8276,6 +9257,18 @@ function svpPopupShow(ctx) {
 
   svpPopupWhenPlayer(ctx, function (p) {
     svpPopupFitNatural(ctx, p, item);
+    if (!story && ctx.cfg.mode === "lightbox") {
+      try {
+        ["play", "playing", "pause", "ended", "volumechange"].forEach(
+          function (ev) {
+            p.on(ev, function () {
+              svpLbToolsSync(ctx);
+            });
+          },
+        );
+      } catch (e) {}
+      svpLbToolsSync(ctx);
+    }
     try {
       // The shopper's own mute carries on to the next story.
       if (story && ctx.storyMuted) p.muted = true;
@@ -8283,7 +9276,14 @@ function svpPopupShow(ctx) {
         // Stories play through and close after the last one.
         // A gallery moves on to its next video; "close on end" only closes
         // the popup after the last one.
-        if (ctx.index < ctx.items.length - 1) svpPopupGo(1, true);
+        // The Classic lightbox can turn moving on off ("Play next video").
+        // The lightbox's slideshow (classic or story viewer) can be paused:
+        // then it stays on the video that ended.
+        var last = ctx.index >= ctx.items.length - 1;
+        var lb = ctx.lbStory || (!story && ctx.cfg.mode === "lightbox");
+        var autoNext = lb ? ctx.autoNext : true;
+        if (!last && autoNext) svpPopupGo(1, true);
+        else if (!last) return; // slideshow paused: stay on this video
         else if (story || ctx.cfg.style.closeOnEnd) svpPopupClose();
       });
       if (story) {
@@ -8310,7 +9310,15 @@ function svpPopupSetFrame(ctx, shape) {
   var dialog = ctx.root && ctx.root.querySelector(".svp-pp-dialog");
   if (!dialog) return;
   var cfg = ctx.story ? { mode: "lightbox", style: ctx.cfg.style } : ctx.cfg;
-  dialog.style.setProperty("--svp-pp-w", svpPopupWidth(cfg, shape) + "px");
+  var item = ctx.items && ctx.items[ctx.index];
+  var px =
+    item && ctx.px
+      ? ctx.px[item.index === null ? "s" : String(item.index)]
+      : 0;
+  dialog.style.setProperty(
+    "--svp-pp-w",
+    svpPopupWidth(cfg, shape, px) + "px",
+  );
   dialog.style.setProperty("--svp-pp-arn", String(shape[0] / shape[1]));
   dialog.style.setProperty("--svp-pp-ar", shape[0] + "/" + shape[1]);
 }
@@ -8319,22 +9327,36 @@ function svpPopupSetFrame(ctx, shape) {
 // frame to it (remembered per item, so going back is instant). Sizes within
 // 3% of the current frame are left alone to avoid a pointless jump.
 function svpPopupFitNatural(ctx, p, item) {
-  if (!ctx.fitsVideo) return;
+  // "Original" size also needs an uploaded file's real width.
+  var original = ctx.cfg.style.size === "original";
+  if (!ctx.fitsVideo && !original) return;
   var src = svpPopupSource(item.url, item.videoType);
   if (src !== "file" && src !== "vimeo") return;
+  if (!ctx.fitsVideo && src !== "file") return;
   var key = item.index === null ? "s" : String(item.index);
   var token = ctx.renderToken;
   var apply = function (w, h) {
     if (!(w > 0 && h > 0) || !ctx.root || token !== ctx.renderToken) return;
+    if (!ctx.fitsVideo) {
+      // Fixed shape: only the width follows the video.
+      svpPopupSetFrame(ctx, ctx.frameOf(item));
+      return;
+    }
     var cur = ctx.frameOf(item);
     ctx.natural[key] = [w, h];
-    if (Math.abs(cur[0] / cur[1] - w / h) / (w / h) < 0.03) return;
+    if (
+      !original &&
+      Math.abs(cur[0] / cur[1] - w / h) / (w / h) < 0.03
+    )
+      return;
     svpPopupSetFrame(ctx, [w, h]);
   };
   if (src === "file") {
     var v = p.media;
     if (!v) return;
     var read = function () {
+      ctx.px = ctx.px || {};
+      if (v.videoWidth > 0) ctx.px[key] = v.videoWidth;
       apply(v.videoWidth, v.videoHeight);
     };
     if (v.readyState >= 1) read();
@@ -8504,6 +9526,7 @@ function svpPopupClose(instant) {
   cancelAnimationFrame(ctx.progRaf);
   ctx.navHover = false;
   ctx.expanded = false;
+  svpLbToolsUnbind(ctx, root);
   svpPopupStopPlayer(ctx);
   svpStoryReleasePool(ctx);
   ctx.poolRoot = null;
@@ -10737,6 +11760,8 @@ window.svpRefresh = function () {
                       svpApplyHideEmbedUi(plyrItem, plyrWrapper);
                     }
 
+                    svpShareAttach(plyrItem, parsedOptions, mItem?.poster, id, mIdx);
+
                     // Same silent decode failure as the single player — an item
                     // the browser can't play is otherwise just a black tile.
                     if (!isYouTubeOrVimeo) {
@@ -11369,8 +12394,34 @@ window.svpRefresh = function () {
                 `starVideoPlayer-${id}-${index}`,
               );
 
+              // Lightbox mode: the player stays as it is and a click on it
+              // opens the video in the lightbox (svpPopupMount). A video
+              // behind a password keeps its form here, so it can be unlocked.
+              if (
+                item.__svpPopupGrid &&
+                !(data?.data?.passwordProtected?.enabled && !data?.url)
+              ) {
+                svpPopupGridOpener(
+                  item.__svpPopupGrid,
+                  player,
+                  plyrWrapper,
+                  null,
+                  () => {
+                    try {
+                      player.pause();
+                    } catch (e) {}
+                  },
+                );
+              }
+
               if (isYouTubeOrVimeo && parsedOptions?.hideEmbedUi) {
                 svpApplyHideEmbedUi(player, plyrWrapper);
+              }
+
+              // Not on a locked password placeholder: the unlocked player
+              // below gets its own.
+              if (!(data?.data?.passwordProtected?.enabled && !data?.url)) {
+                svpShareAttach(player, parsedOptions, data?.data?.poster, id);
               }
 
               // A password-protected video is still LOCKED while the settings
@@ -11783,6 +12834,12 @@ window.svpRefresh = function () {
                             if (window.__svpRegisterWatch)
                               window.__svpRegisterWatch(id, player);
                             svpShopAttach(player, svpOuterRecord, svpShopItem);
+                            svpShareAttach(
+                              player,
+                              parsedOptions,
+                              data?.data?.poster,
+                              id,
+                            );
 
                             setTimeout(() => {
                               const wrapper = item.querySelector(".wrapper");
@@ -11823,6 +12880,12 @@ window.svpRefresh = function () {
                               new Plyr(`#player-${id}-${index}`, options),
                             );
 
+                            svpShareAttach(
+                              newPlayer,
+                              parsedOptions,
+                              data?.data?.poster,
+                              id,
+                            );
                             if (parsedOptions?.hideEmbedUi) {
                               svpApplyHideEmbedUi(
                                 newPlayer,

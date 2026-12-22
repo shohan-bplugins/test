@@ -95,7 +95,15 @@
       "shop_unavailable": "Dit product is niet meer beschikbaar.",
       "shop_description": "Beschrijving",
       "story_swipe_up": "Veeg omhoog voor meer",
-      "story_swipe": "Veeg voor meer"
+      "story_swipe": "Veeg voor meer",
+      "share": "Delen",
+      "share_on": "Delen op {network}",
+      "share_copy_link": "Link kopiëren",
+      "share_link_copied": "Link gekopieerd",
+      "share_more": "Meer opties",
+      "share_email": "E-mail",
+      "share_page_cta": "Nu shoppen",
+      "share_page_watch": "Bekijk op {shop}"
     }
   }
 }

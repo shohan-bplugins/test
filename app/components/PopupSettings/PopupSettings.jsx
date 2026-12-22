@@ -1,22 +1,38 @@
 /**
- * PopupSettings — the "Popup & Lightbox" panel on the customize page.
+ * The bodies of the three popup sections on the customize page, for single
+ * and grid players alike:
  *
- * Laid out so a merchant can stop after the first choice: pick a display
- * mode, optionally a quick-start preset, and everything else already has a
- * sensible value. Details (trigger, auto-open, window, button under the
- * video) only appear once a non-inline mode is chosen.
+ *   PopupTriggerSettings  "Popup": its own on / off. The video opens in a
+ *                         window over the page, in the center or a corner.
+ *                         Position, size, how shoppers open it, background
+ *                         and closing.
+ *   LightboxSettings      "Lightbox": its own on / off. The video opens in a
+ *                         full-screen viewer. Size, how shoppers open it,
+ *                         controls, background and closing.
+ *   ViewerStyleSettings   "Viewer Style": how the video is presented in
+ *                         whichever is on. Classic / Story / Shorts & Reels
+ *                         (grid players, lightbox), shape, animation, button
+ *                         under the video.
  *
- * `popup` is the full normalised object from utils/popupSettings.js and
- * `onChange` receives the next full object.
+ * Popup and Lightbox work independently: only one is on at a time, and
+ * turning one on turns the other off.
+ *
+ * All three edit the same `popup` object (utils/popupSettings.js); each gets
+ * the full object and `onChange` receives the next full object. Lightbox and
+ * Viewer Style only apply while Popup is on.
  */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   BlockStack,
   Button,
   ButtonGroup,
   Divider,
   InlineGrid,
+  Icon,
+  InlineStack,
   Text,
+  TextField,
+  Tooltip,
 } from "@shopify/polaris";
 import { useT } from "../../i18n";
 import { ToggleControl } from "../ToggleControl/ToggleControl";
@@ -24,111 +40,115 @@ import SelectInput from "../SelectInput/SelectInput";
 import ColorController from "../ColorController/ColorController";
 import RangeSlider from "../RangeSlider/RangeSlider";
 import TextInput from "../TextInput/TextInput";
+import UploadField from "../UploadField/UploadField";
+import { Heading, InfoLine, LabelWithHelp, WithHelp } from "../HelpTip/HelpTip";
 import {
-  POPUP_PRESETS,
-  applyPopupPreset,
+  SHAPES,
+  SIZES,
   LIGHTBOX_VIEWERS,
-  viewerIsStory,
   VIEWER_CONTROLS,
+  LIGHTBOX_BUTTONS,
+  GALLERY_PARTS,
   cleanSelector,
-  matchPopupPreset,
-  popupShape,
-  videoSource,
+  isCornerVideo,
+  isGridOpener,
+  isLightbox,
+  isPopupOn,
+  isPopupWindow,
+  setLightboxOn,
+  setPopupOn,
+  setPopupPosition,
+  viewerIsStory,
 } from "../../utils/popupSettings";
 import "./PopupSettings.css";
 
-export const MODE_ART = {
-  inline: (
-    <svg viewBox="0 0 64 40" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="36" rx="4" className="pp-page" />
-      <rect x="8" y="8" width="30" height="4" rx="2" className="pp-line" />
-      <rect x="8" y="16" width="34" height="18" rx="2" className="pp-video" />
-      <path d="M23 21v8l6-4z" className="pp-play" />
-      <rect x="46" y="16" width="10" height="3" rx="1.5" className="pp-line" />
-      <rect x="46" y="22" width="10" height="3" rx="1.5" className="pp-line" />
-    </svg>
-  ),
-  popup: (
-    <svg viewBox="0 0 64 40" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="36" rx="4" className="pp-page" />
-      <rect x="8" y="8" width="30" height="4" rx="2" className="pp-line" />
-      <rect x="8" y="16" width="22" height="3" rx="1.5" className="pp-line" />
-      <rect
-        x="34"
-        y="20"
-        width="24"
-        height="15"
-        rx="2"
-        className="pp-video pp-shadow"
-      />
-      <path d="M44 24v7l5-3.5z" className="pp-play" />
-    </svg>
-  ),
-  lightbox: (
-    <svg viewBox="0 0 64 40" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="36" rx="4" className="pp-dim" />
-      <rect x="12" y="8" width="40" height="24" rx="2" className="pp-video" />
-      <path d="M29 15v10l8-5z" className="pp-play" />
-    </svg>
-  ),
-};
-
-/**
- * @param {object}   props
- * @param {object}   props.popup      full popup settings
- * @param {Function} props.onChange   receives the next popup settings
- * @param {Array}    props.videos     [{ url, videoType }] the player's videos
- * @param {Array}    props.ratio      the player's desktop ratio [w, h]
- * @param {boolean}  props.isMultiple grid player
- * @param {string}   props.playerId   for the copy-paste link snippet
- */
-export default function PopupSettings({
-  popup,
-  onChange,
-  videos = [],
-  ratio,
-  isMultiple = false,
-  playerId = "",
-}) {
-  const t = useT("customize");
-  const [copied, setCopied] = useState(false);
-  const [selectorDraft, setSelectorDraft] = useState(popup.trigger.selector);
-
-  const set = (group, key, value) =>
+/** `set(group, key, value)` for one popup object. */
+function useSetter(popup, onChange) {
+  return (group, key, value) =>
     onChange(
       group
         ? { ...popup, [group]: { ...popup[group], [key]: value } }
         : { ...popup, [key]: value },
     );
+}
 
-  const activePreset = matchPopupPreset(popup);
-  const on = popup.mode !== "inline";
+function Note({ children }) {
+  return (
+    <Text as="p" variant="bodySm" tone="subdued">
+      {children}
+    </Text>
+  );
+}
+
+function Segmented({ label, value, options, onChange, help }) {
+  return (
+    <BlockStack gap="150">
+      {label && (
+        <p className="pp-line">
+          <LabelWithHelp help={help}>{label}</LabelWithHelp>
+        </p>
+      )}
+      <ButtonGroup variant="segmented" fullWidth>
+        {options.map((o) => (
+          <Button
+            key={o.value}
+            pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </Button>
+        ))}
+      </ButtonGroup>
+    </BlockStack>
+  );
+}
+
+/** Shown by Lightbox and Viewer Style while Popup is off. */
+function PopupOffNote() {
+  const t = useT("customize");
+  return (
+    <Text as="p" tone="subdued">
+      {t("popup.needsPopup")}
+    </Text>
+  );
+}
+
+// ── Opening: shared by Popup and Lightbox ────────────────────────────────
+
+/**
+ * How shoppers open the video: Button or Thumbnail and its settings, auto
+ * open and the copy-paste link. Popup and Lightbox each show it while they
+ * are on (only one is on at a time); both edit the same `popup.trigger` and
+ * `popup.autoOpen`, so switching between them keeps the choices.
+ */
+function OpenerSettings({
+  popup,
+  onChange,
+  isMultiple = false,
+  playerId = "",
+  onPickImage,
+  showTrigger = true,
+  showAutoOpen = true,
+  showLink = true,
+  afterTrigger = null,
+}) {
+  const t = useT("customize");
+  const set = useSetter(popup, onChange);
+  const [copied, setCopied] = useState(false);
+  const [selectorDraft, setSelectorDraft] = useState(popup.trigger.selector);
+  const type = popup.trigger.type;
   // A grid player opening from its thumbnails keeps its real grid: the tiles
   // are drawn by Grid / Layout Settings, so the thumbnail look and alignment
-  // controls don't apply to it.
-  const gridTiles = isMultiple && popup.trigger.type === "thumbnail";
-
-  // What "Automatic" shape will do for this player's video(s).
-  const detected = useMemo(() => {
-    const sources = [
-      ...new Set(
-        videos
-          .filter((v) => v?.url)
-          .map((v) => videoSource(v.url, v.videoType)),
-      ),
-    ];
-    if (!sources.length) return null;
-    const first = videos.find((v) => v?.url);
-    const [w, h] = popupShape("auto", first?.url, first?.videoType, ratio);
-    const shape = w < h ? "portrait" : w === h ? "square" : "landscape";
-    return {
-      source:
-        sources.length > 1
-          ? t("popup.source.mixed")
-          : t(`popup.source.${sources[0]}`),
-      shape: t(`popup.shapeName.${shape}`),
-    };
-  }, [videos, ratio, t]);
+  // controls don't apply to it. With "One thumbnail" it shows a single
+  // thumbnail like a single-video player, and those controls are back.
+  const gridTiles = isGridOpener(popup, isMultiple);
+  // "My own element" is no longer offered, but a player saved with it keeps
+  // the option so it stays editable.
+  const triggers = [
+    "button",
+    "thumbnail",
+    ...(type === "selector" ? ["selector"] : []),
+  ];
 
   const snippet = `<a href="#svp-${playerId}">${popup.trigger.buttonText || t("popup.button.defaultText")}</a>`;
   const copySnippet = async () => {
@@ -140,180 +160,55 @@ export default function PopupSettings({
       setCopied(false);
     }
   };
-
   const selectorInvalid =
     selectorDraft.trim() !== "" && cleanSelector(selectorDraft) === "";
 
+  const alignment = (label) => (
+    <Segmented
+      label={label}
+      value={popup.trigger.align}
+      onChange={(v) => set("trigger", "align", v)}
+      options={["left", "center", "right"].map((v) => ({
+        value: v,
+        label: t(`popup.align.${v}`),
+      }))}
+    />
+  );
+
   return (
-    <BlockStack gap="400">
-      <Text as="p" tone="subdued">
-        {t("popup.intro")}
-      </Text>
-
-      {/* 1 — Display mode */}
-      <div
-        className="pp-modes"
-        role="radiogroup"
-        aria-label={t("popup.modeLabel")}
-      >
-        {["inline", "popup", "lightbox"].map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={popup.mode === m}
-            className={`pp-mode${popup.mode === m ? " is-active" : ""}`}
-            onClick={() => set(null, "mode", m)}
-          >
-            {MODE_ART[m]}
-            <span className="pp-mode-name">{t(`popup.mode.${m}`)}</span>
-            <span className="pp-mode-help">{t(`popup.mode.${m}Help`)}</span>
-          </button>
-        ))}
-      </div>
-
-      {on && (
+    <>
+      {/* Trigger type: one of Button / Thumbnail, then only its settings.
+          The Lightbox has no trigger: a click on the video opens it. */}
+      {showTrigger && (
         <>
-          {/* 2 — Quick start */}
-          <BlockStack gap="200">
-            <Text as="h3" variant="headingSm">
-              {t("popup.presets")}
-            </Text>
-            <div className="pp-presets">
-              {Object.keys(POPUP_PRESETS).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={activePreset === key}
-                  className={`pp-preset${activePreset === key ? " is-active" : ""}`}
-                  onClick={() => onChange(applyPopupPreset(popup, key))}
-                >
-                  <span className="pp-preset-name">
-                    {t(`popup.preset.${key}`)}
-                  </span>
-                  <span className="pp-preset-help">
-                    {t(`popup.preset.${key}Help`)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </BlockStack>
-
-          {gridTiles && (
-            <Text as="p" tone="subdued">
-              {t("popup.grid.help")}
-            </Text>
-          )}
-
-          {!gridTiles && (
-            <BlockStack gap="100">
-              <SelectInput
-                label={t("popup.shape")}
-                value={popup.shape}
-                onChange={(v) => set(null, "shape", v)}
-                options={["auto", "landscape", "portrait", "square"].map(
-                  (v) => ({
-                    value: v,
-                    label: t(`popup.shape.${v}`),
-                  }),
-                )}
-              />
-              {popup.shape === "auto" && detected && (
-                <Text as="p" variant="bodySm" tone="subdued">
-                  {t("popup.shape.detected", detected)}
-                </Text>
-              )}
-            </BlockStack>
-          )}
-
-          <Divider />
-
-          {/* 3 — Trigger */}
           <BlockStack gap="300">
-            <Text as="h3" variant="headingSm">
-              {t("popup.trigger")}
-            </Text>
-            <ButtonGroup variant="segmented" fullWidth>
-              {["thumbnail", "button", "selector"].map((type) => (
-                <Button
-                  key={type}
-                  pressed={popup.trigger.type === type}
-                  onClick={() => set("trigger", "type", type)}
-                >
-                  {t(`popup.trigger.${type}`)}
-                </Button>
-              ))}
-            </ButtonGroup>
-
-            {/* Where the thumbnail, gallery or button sits on the page. */}
-            {popup.trigger.type !== "selector" && !gridTiles && (
-              <BlockStack gap="150">
-                <Text as="p" variant="bodyMd">
-                  {t("popup.align")}
-                </Text>
-                <ButtonGroup variant="segmented" fullWidth>
-                  {["left", "center", "right"].map((v) => (
-                    <Button
-                      key={v}
-                      pressed={popup.trigger.align === v}
-                      onClick={() => set("trigger", "align", v)}
-                    >
-                      {t(`popup.align.${v}`)}
-                    </Button>
-                  ))}
-                </ButtonGroup>
-              </BlockStack>
+            <Heading
+              help={
+                type === "thumbnail" && !gridTiles
+                  ? t("popup.trigger.thumbnailHelp")
+                  : undefined
+              }
+            >
+              {t(
+                triggers.length > 1
+                  ? "popup.trigger"
+                  : "popup.trigger.thumbnail",
+              )}
+            </Heading>
+            {triggers.length > 1 && (
+              <Segmented
+                value={type}
+                onChange={(v) => set("trigger", "type", v)}
+                options={triggers.map((v) => ({
+                  value: v,
+                  label: t(`popup.trigger.${v}`),
+                }))}
+              />
             )}
 
-            {popup.trigger.type === "thumbnail" && !gridTiles && (
+            {type === "button" && (
               <BlockStack gap="300">
-                <Text as="p" variant="bodySm" tone="subdued">
-                  {t("popup.trigger.thumbnailHelp")}
-                </Text>
-                <RangeSlider
-                  label={t("popup.thumb.maxWidth")}
-                  min={160}
-                  max={1600}
-                  step={10}
-                  initialValue={0}
-                  value={popup.trigger.thumbnailMaxWidth}
-                  onChange={(v) => set("trigger", "thumbnailMaxWidth", v)}
-                />
-                <RangeSlider
-                  label={t("popup.thumb.radius")}
-                  min={0}
-                  max={40}
-                  initialValue={0}
-                  value={popup.trigger.thumbnailRadius}
-                  onChange={(v) => set("trigger", "thumbnailRadius", v)}
-                />
-                <InlineGrid columns={2} gap="300">
-                  <ColorController
-                    label={t("popup.thumb.playBg")}
-                    value={popup.trigger.playIconBg}
-                    onChange={(v) => set("trigger", "playIconBg", v)}
-                  />
-                  <ColorController
-                    label={t("popup.thumb.playIcon")}
-                    value={popup.trigger.playIconColor}
-                    onChange={(v) => set("trigger", "playIconColor", v)}
-                  />
-                </InlineGrid>
-                <ToggleControl
-                  label={t("popup.thumb.showTitle")}
-                  value={popup.trigger.showTitle}
-                  onChange={(v) => set("trigger", "showTitle", v)}
-                />
-                <ToggleControl
-                  label={t("popup.thumb.pulse")}
-                  value={popup.trigger.pulse}
-                  onChange={(v) => set("trigger", "pulse", v)}
-                />
-              </BlockStack>
-            )}
-
-            {popup.trigger.type === "button" && (
-              <BlockStack gap="300">
+                {alignment(t("popup.button.align"))}
                 <TextInput
                   label={t("popup.button.text")}
                   value={popup.trigger.buttonText}
@@ -357,296 +252,832 @@ export default function PopupSettings({
               </BlockStack>
             )}
 
-            {popup.trigger.type === "selector" && (
-              <TextInput
-                label={t("popup.selector")}
-                value={selectorDraft}
-                maxLength={200}
-                placeholder=".watch-video"
-                helpText={t("popup.selector.help")}
-                error={
-                  selectorInvalid ? t("popup.selector.invalid") : undefined
-                }
-                onChange={(v) => {
-                  setSelectorDraft(v);
-                  set("trigger", "selector", cleanSelector(v));
-                }}
-              />
-            )}
-
-            {/* Works with every trigger type: a link the merchant can paste anywhere. */}
-            <div className="pp-snippet">
-              <Text as="p" variant="bodySm" fontWeight="medium">
-                {t("popup.link.title")}
-              </Text>
-              <Text as="p" variant="bodySm" tone="subdued">
-                {t("popup.link.help")}
-              </Text>
-              <div className="pp-snippet-row">
-                <code>{snippet}</code>
-                <Button size="slim" onClick={copySnippet}>
-                  {copied ? t("popup.copied") : t("popup.copy")}
-                </Button>
-              </div>
-            </div>
-          </BlockStack>
-
-          <Divider />
-
-          {/* 4 — Auto-open */}
-          <BlockStack gap="300">
-            <ToggleControl
-              label={t("popup.auto")}
-              details={t("popup.auto.help")}
-              value={popup.autoOpen.enabled}
-              onChange={(v) => set("autoOpen", "enabled", v)}
-            />
-            {popup.autoOpen.enabled && (
-              <BlockStack gap="300">
-                <SelectInput
-                  label={t("popup.auto.on")}
-                  value={popup.autoOpen.on}
-                  onChange={(v) => set("autoOpen", "on", v)}
-                  options={["delay", "scroll", "exit"].map((v) => ({
-                    value: v,
-                    label: t(`popup.auto.${v}`),
-                  }))}
-                />
-                {popup.autoOpen.on === "delay" && (
-                  <RangeSlider
-                    label={t("popup.auto.delaySeconds")}
-                    min={0}
-                    max={120}
-                    initialValue={0}
-                    value={popup.autoOpen.delaySeconds}
-                    onChange={(v) => set("autoOpen", "delaySeconds", v)}
-                  />
+            {type === "thumbnail" && isMultiple && (
+              <Segmented
+                label={t("popup.display")}
+                help={t(
+                  gridTiles ? "popup.grid.help" : "popup.display.oneHelp",
                 )}
-                {popup.autoOpen.on === "scroll" && (
-                  <RangeSlider
-                    label={t("popup.auto.scrollPercent")}
-                    min={5}
-                    max={100}
-                    step={5}
-                    initialValue={0}
-                    value={popup.autoOpen.scrollPercent}
-                    onChange={(v) => set("autoOpen", "scrollPercent", v)}
-                  />
-                )}
-                <SelectInput
-                  label={t("popup.auto.frequency")}
-                  value={popup.autoOpen.frequency}
-                  onChange={(v) => set("autoOpen", "frequency", v)}
-                  options={["always", "session", "days"].map((v) => ({
-                    value: v,
-                    label: t(`popup.auto.${v}`),
-                  }))}
-                />
-                {popup.autoOpen.frequency === "days" && (
-                  <RangeSlider
-                    label={t("popup.auto.daysLabel")}
-                    min={1}
-                    max={60}
-                    initialValue={0}
-                    value={popup.autoOpen.days}
-                    onChange={(v) => set("autoOpen", "days", v)}
-                  />
-                )}
-              </BlockStack>
-            )}
-          </BlockStack>
-
-          <Divider />
-
-          {/* 5 — Window */}
-          <BlockStack gap="300">
-            <Text as="h3" variant="headingSm">
-              {t("popup.window")}
-            </Text>
-            <InlineGrid columns={popup.mode === "popup" ? 2 : 1} gap="300">
-              <SelectInput
-                label={t("popup.size")}
-                value={popup.style.size}
-                onChange={(v) => set("style", "size", v)}
-                options={["sm", "md", "lg", "full"].map((v) => ({
+                value={popup.trigger.display}
+                onChange={(v) => set("trigger", "display", v)}
+                options={["all", "one"].map((v) => ({
                   value: v,
-                  label: t(`popup.size.${v}`),
+                  label: t(`popup.display.${v}`),
                 }))}
               />
-              {popup.mode === "popup" && (
-                <SelectInput
-                  label={t("popup.position")}
-                  value={popup.style.position}
-                  onChange={(v) => set("style", "position", v)}
-                  options={["center", "bottom-right", "bottom-left"].map(
-                    (v) => ({
-                      value: v,
-                      label: t(`popup.position.${v}`),
-                    }),
-                  )}
-                />
-              )}
-            </InlineGrid>
-            {popup.mode === "lightbox" && isMultiple && (
-              <BlockStack gap="100">
-                <SelectInput
-                  label={t("popup.viewer")}
-                  value={popup.style.viewer}
-                  onChange={(v) =>
-                    // Shorts & Reels are swiped top to bottom: start it there.
-                    onChange({
-                      ...popup,
-                      style: {
-                        ...popup.style,
-                        viewer: v,
-                        ...(v === "reels" && popup.style.viewer !== "reels"
-                          ? { swipe: "vertical" }
-                          : {}),
-                      },
-                    })
-                  }
-                  options={LIGHTBOX_VIEWERS.map((v) => ({
-                    value: v,
-                    label: t(`popup.viewer.${v}`),
-                  }))}
-                />
-                <Text as="p" variant="bodySm" tone="subdued">
-                  {t(`popup.viewer.${popup.style.viewer}Help`)}
-                </Text>
-              </BlockStack>
             )}
-            {popup.mode === "lightbox" &&
-              isMultiple &&
-              viewerIsStory(popup.style.viewer) && (
-                <SelectInput
-                  label={t("popup.swipe")}
-                  value={popup.style.swipe}
-                  onChange={(v) => set("style", "swipe", v)}
-                  options={["horizontal", "vertical"].map((v) => ({
-                    value: v,
-                    label: t(`popup.swipe.${v}`),
-                  }))}
-                />
-              )}
-            {/* The story / Shorts & Reels viewer's own buttons. */}
-            {popup.mode === "lightbox" &&
-              isMultiple &&
-              viewerIsStory(popup.style.viewer) && (
-                <BlockStack gap="100">
-                  <Text as="h3" variant="headingSm">
-                    {t("popup.controls")}
-                  </Text>
-                  <Text as="p" variant="bodySm" tone="subdued">
-                    {t("popup.controls.help")}
-                  </Text>
-                  {/* No Fullscreen here: the button only exists on a story
-                      that opens in a corner, never in this lightbox viewer. */}
-                  {VIEWER_CONTROLS.filter((k) => k !== "fullscreen").map((k) => (
-                    <ToggleControl
-                      key={k}
-                      label={t(`popup.controls.${k}`)}
-                      value={popup.style.controls?.[k] !== false}
-                      onChange={(v) =>
-                        set("style", "controls", {
-                          ...(popup.style.controls || {}),
-                          [k]: v,
-                        })
-                      }
-                    />
-                  ))}
-                </BlockStack>
-              )}
-            <SelectInput
-              label={t("popup.animation")}
-              value={popup.style.animation}
-              onChange={(v) => set("style", "animation", v)}
-              options={["fade", "zoom", "slide"].map((v) => ({
-                value: v,
-                label: t(`popup.animation.${v}`),
-              }))}
-            />
-            <ColorController
-              label={t("popup.overlayColor")}
-              value={popup.style.overlayColor}
-              onChange={(v) => set("style", "overlayColor", v)}
-            />
-            <RangeSlider
-              label={t("popup.overlayOpacity")}
-              min={0}
-              max={100}
-              step={5}
-              initialValue={0}
-              value={popup.style.overlayOpacity}
-              onChange={(v) => set("style", "overlayOpacity", v)}
-            />
-            <ToggleControl
-              label={t("popup.closeOnBackdrop")}
-              value={popup.style.closeOnBackdrop}
-              onChange={(v) => set("style", "closeOnBackdrop", v)}
-            />
-            <ToggleControl
-              label={t("popup.showClose")}
-              value={popup.style.showCloseButton}
-              onChange={(v) => set("style", "showCloseButton", v)}
-            />
-            <ToggleControl
-              label={t("popup.closeOnEnd")}
-              value={popup.style.closeOnEnd}
-              onChange={(v) => set("style", "closeOnEnd", v)}
-            />
-          </BlockStack>
 
-          <Divider />
-
-          {/* 6 — Button under the video */}
-          <BlockStack gap="300">
-            <ToggleControl
-              label={t("popup.cta.enable")}
-              details={t("popup.cta.help")}
-              value={popup.cta.enabled}
-              onChange={(v) => set("cta", "enabled", v)}
-            />
-            {popup.cta.enabled && (
+            {type === "thumbnail" && !gridTiles && (
               <BlockStack gap="300">
-                <TextInput
-                  label={t("popup.cta.text")}
-                  value={popup.cta.text}
-                  maxLength={40}
-                  onChange={(v) => set("cta", "text", v)}
+                <BlockStack gap="100">
+                  <WithHelp help={t("popup.thumb.imageHelp")}>
+                    <UploadField
+                      label={t("popup.thumb.image")}
+                      value={popup.trigger.thumbnailImage}
+                      placeholder="https://"
+                      onChange={(v) => set("trigger", "thumbnailImage", v)}
+                      pickLabel={t("popup.thumb.imagePick")}
+                      onPick={onPickImage}
+                    />
+                  </WithHelp>
+                  {popup.trigger.thumbnailImage ? (
+                    <InlineStack align="end">
+                      <Button
+                        variant="plain"
+                        tone="critical"
+                        onClick={() => set("trigger", "thumbnailImage", "")}
+                      >
+                        {t("popup.thumb.imageRemove")}
+                      </Button>
+                    </InlineStack>
+                  ) : null}
+                </BlockStack>
+                {alignment(t("popup.thumb.align"))}
+                <RangeSlider
+                  label={t("popup.thumb.maxWidth")}
+                  min={160}
+                  max={1600}
+                  step={10}
+                  initialValue={0}
+                  value={popup.trigger.thumbnailMaxWidth}
+                  onChange={(v) => set("trigger", "thumbnailMaxWidth", v)}
                 />
-                <TextInput
-                  label={t("popup.cta.url")}
-                  value={popup.cta.url}
-                  placeholder="/products/…"
-                  error={
-                    popup.cta.url && !/^(https?:\/\/|\/)/i.test(popup.cta.url)
-                      ? t("popup.cta.urlInvalid")
-                      : undefined
-                  }
-                  onChange={(v) => set("cta", "url", v)}
+                <RangeSlider
+                  label={t("popup.thumb.radius")}
+                  min={0}
+                  max={40}
+                  initialValue={0}
+                  value={popup.trigger.thumbnailRadius}
+                  onChange={(v) => set("trigger", "thumbnailRadius", v)}
                 />
                 <InlineGrid columns={2} gap="300">
                   <ColorController
-                    label={t("popup.cta.bg")}
-                    value={popup.cta.bg}
-                    onChange={(v) => set("cta", "bg", v)}
+                    label={t("popup.thumb.playBg")}
+                    value={popup.trigger.playIconBg}
+                    onChange={(v) => set("trigger", "playIconBg", v)}
                   />
                   <ColorController
-                    label={t("popup.cta.color")}
-                    value={popup.cta.color}
-                    onChange={(v) => set("cta", "color", v)}
+                    label={t("popup.thumb.playIcon")}
+                    value={popup.trigger.playIconColor}
+                    onChange={(v) => set("trigger", "playIconColor", v)}
                   />
                 </InlineGrid>
                 <ToggleControl
-                  label={t("popup.cta.newTab")}
-                  value={popup.cta.newTab}
-                  onChange={(v) => set("cta", "newTab", v)}
+                  label={t("popup.thumb.showTitle")}
+                  value={popup.trigger.showTitle}
+                  onChange={(v) => set("trigger", "showTitle", v)}
+                />
+                <ToggleControl
+                  label={t("popup.thumb.pulse")}
+                  value={popup.trigger.pulse}
+                  onChange={(v) => set("trigger", "pulse", v)}
                 />
               </BlockStack>
             )}
+
+            {type === "selector" && (
+              <WithHelp help={t("popup.selector.help")}>
+                <TextInput
+                  label={t("popup.selector")}
+                  value={selectorDraft}
+                  maxLength={200}
+                  placeholder=".watch-video"
+                  error={
+                    selectorInvalid ? t("popup.selector.invalid") : undefined
+                  }
+                  onChange={(v) => {
+                    setSelectorDraft(v);
+                    set("trigger", "selector", cleanSelector(v));
+                  }}
+                />
+              </WithHelp>
+            )}
           </BlockStack>
+
+          {(afterTrigger || showAutoOpen || showLink) && <Divider />}
         </>
       )}
+
+      {/* Popup: position and size come after all the trigger settings. */}
+      {afterTrigger && (
+        <>
+          {afterTrigger}
+          {(showAutoOpen || showLink) && <Divider />}
+        </>
+      )}
+
+      {/* Auto open: shared by every trigger. The button / thumbnail stays
+              and still opens the video, so it never looks clickable for
+              nothing. */}
+      {showAutoOpen && (
+        <BlockStack gap="300">
+          <WithHelp help={t("popup.auto.help")}>
+            <ToggleControl
+              label={t("popup.auto")}
+              value={popup.autoOpen.enabled}
+              onChange={(v) => set("autoOpen", "enabled", v)}
+            />
+          </WithHelp>
+          {popup.autoOpen.enabled && (
+            <BlockStack gap="300">
+              <SelectInput
+                label={t("popup.auto.on")}
+                value={popup.autoOpen.on}
+                onChange={(v) => set("autoOpen", "on", v)}
+                options={["delay", "scroll", "exit"].map((v) => ({
+                  value: v,
+                  label: t(`popup.auto.${v}`),
+                }))}
+              />
+              {popup.autoOpen.on === "delay" && (
+                <RangeSlider
+                  label={t("popup.auto.delaySeconds")}
+                  min={0}
+                  max={120}
+                  initialValue={0}
+                  value={popup.autoOpen.delaySeconds}
+                  onChange={(v) => set("autoOpen", "delaySeconds", v)}
+                />
+              )}
+              {popup.autoOpen.on === "scroll" && (
+                <RangeSlider
+                  label={t("popup.auto.scrollPercent")}
+                  min={5}
+                  max={100}
+                  step={5}
+                  initialValue={0}
+                  value={popup.autoOpen.scrollPercent}
+                  onChange={(v) => set("autoOpen", "scrollPercent", v)}
+                />
+              )}
+              <SelectInput
+                label={t("popup.auto.frequency")}
+                value={popup.autoOpen.frequency}
+                onChange={(v) => set("autoOpen", "frequency", v)}
+                options={["always", "session", "days"].map((v) => ({
+                  value: v,
+                  label: t(`popup.auto.${v}`),
+                }))}
+              />
+              {popup.autoOpen.frequency === "days" && (
+                <RangeSlider
+                  label={t("popup.auto.daysLabel")}
+                  min={1}
+                  max={60}
+                  initialValue={0}
+                  value={popup.autoOpen.days}
+                  onChange={(v) => set("autoOpen", "days", v)}
+                />
+              )}
+            </BlockStack>
+          )}
+        </BlockStack>
+      )}
+
+      {/* A link the merchant can paste anywhere in their theme. */}
+      {showLink && (
+        <div className="pp-snippet">
+          <p className="pp-line pp-line--small">
+            <LabelWithHelp help={t("popup.link.help")}>
+              {t("popup.link.title")}
+            </LabelWithHelp>
+          </p>
+          <div className="pp-snippet-row">
+            <code>{snippet}</code>
+            <Button size="slim" onClick={copySnippet}>
+              {copied ? t("popup.copied") : t("popup.copy")}
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** How large the video opens. */
+function SizeSetting({ popup, onChange, isMultiple = false }) {
+  const t = useT("customize");
+  const set = useSetter(popup, onChange);
+  // Story / Shorts & Reels always use a tall 9:16 card.
+  const storyViewer =
+    isMultiple && isLightbox(popup) && viewerIsStory(popup.style.viewer);
+  const ratio = popup.customRatio || { w: 4, h: 3 };
+  const setRatio = (k, v) =>
+    onChange({
+      ...popup,
+      customRatio: {
+        ...ratio,
+        [k]: Math.min(100, Math.max(1, Math.round(Number(v)) || 1)),
+      },
+    });
+  return (
+    <BlockStack gap="300">
+      {storyViewer ? (
+        <InfoLine
+          text={`${t("popup.shape")}: ${t("popup.shape.portrait")}`}
+          help={t("popup.shape.storyHelp")}
+        />
+      ) : (
+        <>
+          <WithHelp
+            help={t(
+              popup.shape === "auto"
+                ? "popup.shape.autoHelp"
+                : popup.shape === "custom"
+                  ? "popup.shape.customHelp"
+                  : "popup.shape.fixedHelp",
+            )}
+          >
+            <SelectInput
+              label={t("popup.shape")}
+              value={popup.shape}
+              onChange={(v) => set(null, "shape", v)}
+              options={SHAPES.map((v) => ({
+                value: v,
+                label: t(`popup.shape.${v}`),
+              }))}
+            />
+          </WithHelp>
+          {popup.shape === "custom" && (
+            <InlineGrid columns={2} gap="200">
+              <TextField
+                type="number"
+                label={t("popup.shape.ratioW")}
+                min={1}
+                max={100}
+                value={String(ratio.w)}
+                onChange={(v) => setRatio("w", v)}
+                autoComplete="off"
+              />
+              <TextField
+                type="number"
+                label={t("popup.shape.ratioH")}
+                min={1}
+                max={100}
+                value={String(ratio.h)}
+                onChange={(v) => setRatio("h", v)}
+                autoComplete="off"
+              />
+            </InlineGrid>
+          )}
+        </>
+      )}
+      <WithHelp
+        help={
+          popup.style.size === "original"
+            ? t("popup.size.originalHelp")
+            : undefined
+        }
+      >
+        <SelectInput
+          label={t("popup.size")}
+          value={popup.style.size}
+          onChange={(v) => set("style", "size", v)}
+          options={SIZES.map((v) => ({
+            value: v,
+            label: t(`popup.size.${v}`),
+          }))}
+        />
+      </WithHelp>
+      {popup.style.size === "custom" && (
+        <RangeSlider
+          label={t("popup.size.width")}
+          min={200}
+          max={2000}
+          step={10}
+          initialValue={800}
+          value={popup.style.width ?? 800}
+          onChange={(v) => set("style", "width", v)}
+        />
+      )}
+    </BlockStack>
+  );
+}
+
+/**
+ * Background and closing, for the popup window and the lightbox alike. A
+ * popup in a corner has no background: only its close button (always
+ * shown) and close-on-end apply.
+ */
+function OverlaySettings({ popup, onChange, corner = false }) {
+  const t = useT("customize");
+  const set = useSetter(popup, onChange);
+  const closeOnEnd = (
+    <ToggleControl
+      label={t("popup.closeOnEnd")}
+      value={popup.style.closeOnEnd}
+      onChange={(v) => set("style", "closeOnEnd", v)}
+    />
+  );
+  if (corner) {
+    return (
+      <BlockStack gap="300">
+        <Heading help={t("popup.corner.closeNote")}>
+          {t("popup.closing")}
+        </Heading>
+        {closeOnEnd}
+      </BlockStack>
+    );
+  }
+  return (
+    <>
+      <BlockStack gap="300">
+        <Heading>{t("popup.background")}</Heading>
+        <ColorController
+          label={t("popup.overlayColor")}
+          value={popup.style.overlayColor}
+          onChange={(v) => set("style", "overlayColor", v)}
+        />
+        <RangeSlider
+          label={t("popup.overlayOpacity")}
+          min={0}
+          max={100}
+          step={5}
+          initialValue={0}
+          value={popup.style.overlayOpacity}
+          onChange={(v) => set("style", "overlayOpacity", v)}
+        />
+      </BlockStack>
+
+      <Divider />
+
+      <BlockStack gap="300">
+        <Heading>{t("popup.closing")}</Heading>
+        <ToggleControl
+          label={t("popup.showClose")}
+          value={popup.style.showCloseButton}
+          onChange={(v) => set("style", "showCloseButton", v)}
+        />
+        <ToggleControl
+          label={t("popup.closeOnBackdrop")}
+          value={popup.style.closeOnBackdrop}
+          onChange={(v) => set("style", "closeOnBackdrop", v)}
+        />
+        {closeOnEnd}
+        {!popup.style.showCloseButton && !popup.style.closeOnBackdrop && (
+          <Note>{t("popup.closing.noWay")}</Note>
+        )}
+      </BlockStack>
+    </>
+  );
+}
+
+// ── 1. Popup ─────────────────────────────────────────────────────────────
+
+/**
+ * The popup window: the video opens in a window over the page, in the
+ * center or a bottom corner (mode "popup"). Works on its own; turning it on
+ * turns the Lightbox off.
+ *
+ * @param {object}   props
+ * @param {object}   props.popup        full popup settings
+ * @param {Function} props.onChange     receives the next popup settings
+ * @param {boolean}  props.isMultiple   grid player
+ * @param {string}   props.playerId     for the copy-paste link snippet
+ * @param {Function} props.onPickImage  opens the image picker (thumbnail)
+ */
+export function PopupTriggerSettings(props) {
+  const { popup, onChange } = props;
+  const t = useT("customize");
+  const on = isPopupWindow(popup);
+  const corner = isCornerVideo(popup);
+  return (
+    <BlockStack gap="400">
+      <WithHelp help={t("popup.popup.help")}>
+        <ToggleControl
+          label={t("popup.popup.enable")}
+          value={on}
+          onChange={(v) => onChange(setPopupOn(popup, v))}
+        />
+      </WithHelp>
+      {on && (
+        <>
+          <Divider />
+          <OpenerSettings
+            {...props}
+            showAutoOpen={false}
+            showLink={false}
+            afterTrigger={
+              <Segmented
+                label={t("popup.position")}
+                help={t(
+                  corner
+                    ? "popup.position.cornerHelp"
+                    : "popup.position.centerHelp",
+                )}
+                value={popup.style.position}
+                onChange={(v) => onChange(setPopupPosition(popup, v))}
+                options={["bottom-left", "center", "bottom-right"].map((v) => ({
+                  value: v,
+                  label: t(`popup.position.${v}`),
+                }))}
+              />
+            }
+          />
+          <Note>{t("popup.tabs.styleNote")}</Note>
+        </>
+      )}
+    </BlockStack>
+  );
+}
+
+// ── 2. Lightbox ──────────────────────────────────────────────────────────
+
+/**
+ * The lightbox: a full-screen viewer over a dimmed page (mode "lightbox").
+ * Works on its own; turning it on turns the Popup off.
+ *
+ * @param {object}   props
+ * @param {object}   props.popup        full popup settings
+ * @param {Function} props.onChange     receives the next popup settings
+ * @param {boolean}  props.isMultiple   grid player
+ * @param {string}   props.playerId     for the copy-paste link snippet
+ * @param {Function} props.onPickImage  opens the image picker (thumbnail)
+ */
+export function LightboxSettings(props) {
+  const { popup, onChange, isMultiple = false } = props;
+  const t = useT("customize");
+  const set = useSetter(popup, onChange);
+  const on = isLightbox(popup);
+  const gallery = popup.style.gallery || {};
+
+  return (
+    <BlockStack gap="400">
+      <WithHelp help={t("popup.lightbox.help")}>
+        <ToggleControl
+          label={t("popup.lightbox.enable")}
+          value={on}
+          onChange={(v) => onChange(setLightboxOn(popup, v))}
+        />
+      </WithHelp>
+      {on && (
+        <>
+          <Divider />
+
+          {/* The Lightbox buttons: one group with the top-bar
+              buttons (slideshow play / pause, sound, fullscreen) and the
+              gallery parts (arrows, strip, counter, slideshow on at open).
+              It stays the same whatever the Viewer Style: the Story and
+              Shorts & Reels viewers' own buttons are set under Viewer
+              Style. A single video has only the sound and fullscreen
+              buttons. */}
+          <>
+            <BlockStack gap="200">
+              <Heading
+                help={t(
+                  isMultiple
+                    ? "popup.lbButtons.help"
+                    : "popup.lbButtons.singleHelp",
+                )}
+              >
+                {t("popup.lbButtons")}
+              </Heading>
+              {LIGHTBOX_BUTTONS.filter(
+                (k) => isMultiple || k !== "slideshow",
+              ).map((k) => (
+                <ToggleControl
+                  key={k}
+                  label={t(`popup.lbButtons.${k}`)}
+                  value={gallery[k] !== false}
+                  onChange={(v) =>
+                    set("style", "gallery", { ...gallery, [k]: v })
+                  }
+                />
+              ))}
+              {(isMultiple ? GALLERY_PARTS : []).map((k) => (
+                <ToggleControl
+                  key={k}
+                  label={t(`popup.gallery.${k}`)}
+                  value={gallery[k] !== false}
+                  onChange={(v) =>
+                    set("style", "gallery", { ...gallery, [k]: v })
+                  }
+                />
+              ))}
+            </BlockStack>
+            <Divider />
+          </>
+
+          <Note>{t("popup.tabs.styleNote")}</Note>
+        </>
+      )}
+    </BlockStack>
+  );
+}
+
+// ── 3. Viewer Style ──────────────────────────────────────────────────────
+
+/**
+ * @param {object}   props
+ * @param {object}   props.popup       full popup settings
+ * @param {Function} props.onChange    receives the next popup settings
+ * @param {Array}    props.videos      [{ url, videoType }] the player's videos
+ * @param {Array}    props.ratio       the player's desktop ratio [w, h]
+ * @param {boolean}  props.isMultiple  grid player
+ */
+export function ViewerStyleSettings({ popup, onChange, isMultiple = false }) {
+  const t = useT("customize");
+  const set = useSetter(popup, onChange);
+
+  if (!isPopupOn(popup)) return <PopupOffNote />;
+
+  // Story / Shorts & Reels are lightbox viewers; the popup window is Classic.
+  const lightbox = isLightbox(popup);
+
+  return (
+    <BlockStack gap="400">
+      {/* Viewer style: Story / Shorts & Reels swipe between videos, so only
+          grid players have them, and only in the lightbox. */}
+      {isMultiple && lightbox && (
+        <BlockStack gap="300">
+          <WithHelp help={t(`popup.viewer.${popup.style.viewer}Help`)}>
+            <SelectInput
+              label={t("popup.viewer")}
+              value={popup.style.viewer}
+              onChange={(v) =>
+                // Shorts & Reels are swiped top to bottom: start it there.
+                onChange({
+                  ...popup,
+                  style: {
+                    ...popup.style,
+                    viewer: v,
+                    ...(v === "reels" && popup.style.viewer !== "reels"
+                      ? { swipe: "vertical" }
+                      : {}),
+                  },
+                })
+              }
+              options={LIGHTBOX_VIEWERS.map((v) => ({
+                value: v,
+                label: t(`popup.viewer.${v}`),
+              }))}
+            />
+          </WithHelp>
+          {viewerIsStory(popup.style.viewer) && (
+            <SelectInput
+              label={t("popup.swipe")}
+              value={popup.style.swipe}
+              onChange={(v) => set("style", "swipe", v)}
+              options={["horizontal", "vertical"].map((v) => ({
+                value: v,
+                label: t(`popup.swipe.${v}`),
+              }))}
+            />
+          )}
+          {/* The Story / Shorts & Reels viewers' own buttons over the video
+              (style.controls; no Fullscreen: that button only exists on a
+              story in a corner). Kept here with the viewer, apart from the
+              Lightbox's buttons, so neither changes the other. */}
+          {viewerIsStory(popup.style.viewer) && (
+            <BlockStack gap="200">
+              <Heading help={t("popup.controls.help")}>
+                {t("popup.controls")}
+              </Heading>
+              {VIEWER_CONTROLS.filter(
+                (k) => k !== "fullscreen" && k !== "sound",
+              ).map((k) => (
+                <ToggleControl
+                  key={k}
+                  label={t(`popup.controls.${k}`)}
+                  value={popup.style.controls?.[k] !== false}
+                  onChange={(v) =>
+                    set("style", "controls", {
+                      ...(popup.style.controls || {}),
+                      [k]: v,
+                    })
+                  }
+                />
+              ))}
+            </BlockStack>
+          )}
+        </BlockStack>
+      )}
+      {(!isMultiple || !lightbox) && (
+        <InfoLine
+          text={`${t("popup.viewer")}: ${t("popup.viewer.classic")}`}
+          help={t(
+            !lightbox
+              ? "popup.viewer.popupClassic"
+              : "popup.viewer.singleClassic",
+          )}
+        />
+      )}
+
+      <SelectInput
+        label={t("popup.animation")}
+        value={popup.style.animation}
+        onChange={(v) => set("style", "animation", v)}
+        options={["fade", "zoom", "slide"].map((v) => ({
+          value: v,
+          label: t(`popup.animation.${v}`),
+        }))}
+      />
+
+      <Divider />
+
+      {/* Button below the video */}
+      <BlockStack gap="300">
+        <WithHelp help={t("popup.cta.help")}>
+          <ToggleControl
+            label={t("popup.cta.enable")}
+            value={popup.cta.enabled}
+            onChange={(v) => set("cta", "enabled", v)}
+          />
+        </WithHelp>
+        {popup.cta.enabled && (
+          <BlockStack gap="300">
+            <TextInput
+              label={t("popup.cta.text")}
+              value={popup.cta.text}
+              maxLength={40}
+              onChange={(v) => set("cta", "text", v)}
+            />
+            <TextInput
+              label={t("popup.cta.url")}
+              value={popup.cta.url}
+              placeholder="/products/…"
+              error={
+                popup.cta.url && !/^(https?:\/\/|\/)/i.test(popup.cta.url)
+                  ? t("popup.cta.urlInvalid")
+                  : undefined
+              }
+              onChange={(v) => set("cta", "url", v)}
+            />
+            <InlineGrid columns={2} gap="300">
+              <ColorController
+                label={t("popup.cta.bg")}
+                value={popup.cta.bg}
+                onChange={(v) => set("cta", "bg", v)}
+              />
+              <ColorController
+                label={t("popup.cta.color")}
+                value={popup.cta.color}
+                onChange={(v) => set("cta", "color", v)}
+              />
+            </InlineGrid>
+            <ToggleControl
+              label={t("popup.cta.newTab")}
+              value={popup.cta.newTab}
+              onChange={(v) => set("cta", "newTab", v)}
+            />
+          </BlockStack>
+        )}
+      </BlockStack>
+    </BlockStack>
+  );
+}
+
+// ── 3. Style: options shared by Popup and Lightbox ───────────────────────
+
+/**
+ * Everything the Popup and the Lightbox share, for whichever is on: size,
+ * the viewer (style, animation, button below the video), background and
+ * closing, auto open and the copy-paste link.
+ *
+ * @param {object}   props
+ * @param {object}   props.popup       full popup settings
+ * @param {Function} props.onChange    receives the next popup settings
+ * @param {boolean}  props.isMultiple  grid player
+ * @param {string}   props.playerId    for the copy-paste link snippet
+ */
+export function PopupStyleSettings(props) {
+  const { popup, onChange, isMultiple = false } = props;
+  const t = useT("customize");
+
+  if (!isPopupOn(popup)) return <PopupOffNote />;
+
+  return (
+    <BlockStack gap="400">
+      <BlockStack gap="300">
+        <Heading>{t("popup.window")}</Heading>
+        <SizeSetting
+          popup={popup}
+          onChange={onChange}
+          isMultiple={isMultiple}
+        />
+      </BlockStack>
+      <Divider />
+      <BlockStack gap="300">
+        <Heading>{t("section.viewerStyle")}</Heading>
+        <ViewerStyleSettings
+          popup={popup}
+          onChange={onChange}
+          isMultiple={isMultiple}
+        />
+      </BlockStack>
+      <Divider />
+      <OverlaySettings
+        popup={popup}
+        onChange={onChange}
+        corner={isCornerVideo(popup)}
+      />
+      <Divider />
+      <OpenerSettings {...props} showTrigger={false} />
+    </BlockStack>
+  );
+}
+
+// ── Popup & Lightbox: one section, three tabs ────────────────────────────
+
+const PANEL_TABS = ["popup", "lightbox", "style"];
+/**
+ * The Popup & Lightbox section: Popup and Lightbox each have their own tab
+ * with their switch; the Style tab holds what they share and the Viewer
+ * Style. Only one of the two is on at a time: while one is on, the other's
+ * tab is locked, with a tooltip saying to turn the first one off. Opens on
+ * the tab of whichever is on.
+ *
+ * Takes the same props as PopupTriggerSettings / LightboxSettings.
+ */
+export function PopupLightboxTabs(props) {
+  const { popup } = props;
+  const t = useT("customize");
+  const [selected, setTab] = useState(isLightbox(popup) ? "lightbox" : "popup");
+  const isOn = {
+    popup: isPopupWindow(popup),
+    lightbox: isLightbox(popup),
+  };
+  // A mode's tab is locked while the other mode is on.
+  const locked = { popup: isOn.lightbox, lightbox: isOn.popup, style: false };
+  // Never left on a locked tab: show the mode that is on instead.
+  const tab = locked[selected] ? (isOn.popup ? "popup" : "lightbox") : selected;
+  const open = PANEL_TABS.filter((k) => !locked[k]);
+  const label = {
+    popup: t("section.popupOnly"),
+    lightbox: t("section.lightbox"),
+    style: t("popup.tabs.style"),
+  };
+
+  // Arrow keys move between tabs (WAI-ARIA tabs pattern).
+  const onKeyDown = (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const dir = document.dir === "rtl" ? -step : step;
+    // Locked tabs are skipped.
+    const next = open[(open.indexOf(tab) + dir + open.length) % open.length];
+    setTab(next);
+    e.currentTarget.querySelector(`[data-tab="${next}"]`)?.focus();
+  };
+
+  return (
+    <BlockStack gap="400">
+      <div className="pp-tabs" role="tablist" onKeyDown={onKeyDown}>
+        {PANEL_TABS.map((k) => {
+          const button = (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              id={`pp-tab-${k}`}
+              data-tab={k}
+              aria-selected={tab === k}
+              aria-controls={`pp-tabpanel-${k}`}
+              // aria-disabled, not disabled: a disabled button gets no
+              // hover, so its tooltip would never show.
+              aria-disabled={locked[k] || undefined}
+              tabIndex={tab === k ? 0 : -1}
+              className={`pp-tab${tab === k ? " is-active" : ""}${
+                locked[k] ? " is-locked" : ""
+              }`}
+              onClick={() => !locked[k] && setTab(k)}
+            >
+              {k in isOn && (
+                <span
+                  className={`pp-tab-dot${isOn[k] ? " is-on" : ""}`}
+                  aria-hidden="true"
+                />
+              )}
+              {label[k]}
+            </button>
+          );
+          return locked[k] ? (
+            <Tooltip
+              key={k}
+              content={t(`popup.tabs.${k}Locked`)}
+              preferredPosition="above"
+              activatorWrapper="div"
+            >
+              {button}
+            </Tooltip>
+          ) : (
+            button
+          );
+        })}
+      </div>
+      <div
+        role="tabpanel"
+        id={`pp-tabpanel-${tab}`}
+        aria-labelledby={`pp-tab-${tab}`}
+      >
+        {tab === "popup" ? (
+          <PopupTriggerSettings {...props} />
+        ) : tab === "lightbox" ? (
+          <LightboxSettings {...props} />
+        ) : (
+          <PopupStyleSettings {...props} />
+        )}
+      </div>
     </BlockStack>
   );
 }

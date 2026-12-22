@@ -17,9 +17,11 @@ const SelectInput = ({
   onChange,
   name = "select_input",
   disabled = false,
+  labelHidden = false,
 }) => (
   <s-select
     label={label}
+    labelAccessibilityVisibility={labelHidden ? "exclusive" : undefined}
     name={name}
     value={value}
     disabled={disabled}

@@ -20,8 +20,10 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const EXT = new URL("../extensions/star-video-player/", import.meta.url).pathname;
+// fileURLToPath, not .pathname: .pathname keeps %20 for spaces in the path.
+const EXT = fileURLToPath(new URL("../extensions/star-video-player/", import.meta.url));
 const LOCALES = join(EXT, "locales");
 const problems = [];
 

@@ -85,14 +85,90 @@
 
 /* One caption track's card. The border colour flips when two tracks claim the
    same language; s-box has no critical border variant, so it comes from here. */
+/* One caption track: a card with a drag handle, a header that opens it
+   (language, default ★, file name) and the track's fields inside. */
+.vp-cap-list {
+  margin: 10px 0 4px;
+  border-radius: 10px;
+}
 .vp-cap-track {
   display: block;
-  margin: 10px 0;
+  margin: 0 0 8px;
+  border: 1px solid var(--app-border, #e1e3e5);
+  border-radius: 10px;
+  background: var(--app-bg-surface, #fff);
+  transition: box-shadow .18s ease, opacity .18s ease, border-color .18s ease;
 }
-
-.vp-cap-track.is-duplicate {
-  border: 1px solid var(--app-danger, #d72c0d);
-  border-radius: 8px;
+.vp-cap-track:hover { box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.vp-cap-track.is-open { box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.vp-cap-track.is-dragging { opacity: .4; }
+.vp-cap-track.is-duplicate { border-color: var(--app-danger, #d72c0d); }
+.vp-cap-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 4px;
+}
+.vp-cap-handle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--p-color-icon-secondary, #8a8a8a);
+  cursor: grab;
+}
+.vp-cap-handle:hover { background: var(--app-bg-subtle, #f3f3f3); }
+.vp-cap-handle:active { cursor: grabbing; }
+.vp-cap-handle:focus-visible,
+.vp-cap-toggle:focus-visible {
+  outline: 2px solid var(--app-primary, #1a8d5a);
+  outline-offset: 1px;
+}
+.vp-cap-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vp-cap-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.vp-cap-star { flex: none; color: var(--app-primary, #1a8d5a); font-size: 13px; }
+.vp-cap-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.vp-cap-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--p-color-text-secondary, #616161); }
+.vp-cap-chevron { flex: none; display: inline-flex; transition: transform .18s ease; }
+.vp-cap-track.is-open .vp-cap-chevron { transform: rotate(180deg); }
+.vp-cap-body {
+  padding: 4px 12px 12px;
+  border-top: 1px solid var(--app-border, #e1e3e5);
+}
+/* Where the dragged card will land. */
+.vp-cap-cardbar {
+  height: 3px;
+  margin: -1px 0 7px;
+  border-radius: 2px;
+  background: var(--app-primary, #1a8d5a);
+  animation: vpCapBarIn .16s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vp-cap-track, .vp-cap-chevron, .vp-cap-cardbar { transition: none; animation: none; }
 }
 
 .vp-cap-filename {

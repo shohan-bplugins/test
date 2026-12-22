@@ -1,13 +1,16 @@
 /**
- * SinglePopupSettings — the "Popup & Lightbox" panel for single video
- * players. A short version of PopupSettings (still used by grid players),
- * in four steps:
+ * SinglePopupSettings — the body of the "Popup" or the "Lightbox" section
+ * for single video players. A short version of PopupSettings (still used by
+ * grid players), in three steps:
  *
- *   –  Display mode     Inline, or Lightbox
  *   1. Open with        Thumbnail or Button, and its alignment
- *   2. Window           size. It always opens as a lightbox: in the
+ *   2. Window           size, and for the Popup its position (a corner, or
+ *                       the center). The Lightbox always opens in the
  *                       center, over a dark background.
  *   3. Extras           open automatically, button under the video
+ *
+ * Its own switch turns it on (`enabled`); only one of the two is on at a
+ * time.
  *
  * Everything else (presets, animation, backdrop, close behaviour, finer
  * colours) is left out of the panel and keeps its saved or default value,
@@ -19,7 +22,13 @@
  * `onChange` receives the next full object.
  */
 import { useState } from "react";
-import { BlockStack, Button, ButtonGroup, Divider, Text } from "@shopify/polaris";
+import {
+  BlockStack,
+  Button,
+  ButtonGroup,
+  Divider,
+  Text,
+} from "@shopify/polaris";
 import { useT } from "../../i18n";
 import { ToggleControl } from "../ToggleControl/ToggleControl";
 import SelectInput from "../SelectInput/SelectInput";
@@ -27,7 +36,6 @@ import ColorController from "../ColorController/ColorController";
 import RangeSlider from "../RangeSlider/RangeSlider";
 import TextInput from "../TextInput/TextInput";
 import { cleanSelector } from "../../utils/popupSettings";
-import { MODE_ART } from "./PopupSettings";
 import "./PopupSettings.css";
 
 function Step({ n, title, children }) {
@@ -48,11 +56,17 @@ function Step({ n, title, children }) {
 
 /**
  * @param {object}   props
- * @param {object}   props.popup     full popup settings
+ * @param {"popup"|"lightbox"} props.variant  which section this is
+ * @param {boolean}  props.enabled   the section is on
+ * @param {Function} props.onToggle  receives the section's next on / off
+ * @param {object}   props.popup     this section's full popup settings
  * @param {Function} props.onChange  receives the next popup settings
  * @param {string}   props.playerId  for the copy-paste link snippet
  */
 export default function SinglePopupSettings({
+  variant,
+  enabled = false,
+  onToggle,
   popup,
   onChange,
   playerId = "",
@@ -68,7 +82,6 @@ export default function SinglePopupSettings({
         : { ...popup, [key]: value },
     );
 
-  const on = popup.mode !== "inline";
   const isSelector = popup.trigger.type === "selector";
   const triggers = isSelector
     ? ["thumbnail", "button", "selector"]
@@ -90,43 +103,16 @@ export default function SinglePopupSettings({
 
   return (
     <BlockStack gap="400">
-      <Text as="p" tone="subdued">
-        {t("popup.intro")}
-      </Text>
+      {/* This section's own switch. Turning it on turns the other one
+          (Popup / Lightbox) off: a player opens in one of them at a time. */}
+      <ToggleControl
+        label={t(`popup.${variant}.enable`)}
+        details={t(`popup.${variant}.help`)}
+        value={enabled}
+        onChange={onToggle}
+      />
 
-      {/* Display mode: Inline or Lightbox. Single players only offer the
-          centered lightbox, no floating corner popup. */}
-      <div
-        className="pp-modes pp-modes--two"
-        role="radiogroup"
-        aria-label={t("popup.modeLabel")}
-      >
-        {[
-          { key: "inline", art: MODE_ART.inline, name: t("popup.mode.inline"), help: t("popup.mode.inlineHelp") },
-          { key: "overlay", art: MODE_ART.lightbox, name: t("popup.single.overlay"), help: t("popup.single.overlayHelp") },
-        ].map((m) => {
-          const active = m.key === "inline" ? !on : on;
-          return (
-            <button
-              key={m.key}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              className={`pp-mode${active ? " is-active" : ""}`}
-              onClick={() => {
-                if (m.key === "inline") set(null, "mode", "inline");
-                else if (!on) set(null, "mode", "lightbox");
-              }}
-            >
-              {m.art}
-              <span className="pp-mode-name">{m.name}</span>
-              <span className="pp-mode-help">{m.help}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {on && (
+      {enabled && (
         <>
           <Divider />
 
@@ -233,6 +219,17 @@ export default function SinglePopupSettings({
                 label: t(`popup.size.${v}`),
               }))}
             />
+            {variant === "popup" && (
+              <SelectInput
+                label={t("popup.position")}
+                value={popup.style.position}
+                onChange={(v) => set("style", "position", v)}
+                options={["bottom-left", "center", "bottom-right"].map((v) => ({
+                  value: v,
+                  label: t(`popup.position.${v}`),
+                }))}
+              />
+            )}
           </Step>
 
           <Divider />

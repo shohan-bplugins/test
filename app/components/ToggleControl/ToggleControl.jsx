@@ -17,6 +17,8 @@
  * The s-box only exists to reproduce the 8px gap the old markup carried as a
  * margin; toggles are rendered as bare siblings inside <Collapse>.
  */
+import { useEffect, useRef } from "react";
+
 export function ToggleControl({
   value = true,
   onChange = () => {},
@@ -25,10 +27,24 @@ export function ToggleControl({
   // eslint-disable-next-line no-unused-vars -- accepted for call-site compatibility; see above
   detailsTone = "subdued",
   disabled = false,
+  // Label read by screen readers only (the caller draws it, e.g. with a
+  // help icon beside it).
+  labelHidden = false,
 }) {
+  // A click flips <s-switch> by itself. When the parent turns it back
+  // (e.g. a Cancel in a confirmation), `value` changes but the element keeps
+  // its own state, so set it on the element too.
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current && ref.current.checked !== value) {
+      ref.current.checked = value;
+    }
+  }, [value]);
   return (
     <s-switch
+      ref={ref}
       label={label}
+      labelAccessibilityVisibility={labelHidden ? "exclusive" : undefined}
       details={details || undefined}
       checked={value}
       disabled={disabled}

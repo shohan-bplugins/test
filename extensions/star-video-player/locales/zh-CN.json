@@ -95,7 +95,15 @@
       "shop_unavailable": "此商品已下架。",
       "shop_description": "商品描述",
       "story_swipe_up": "向上滑动查看更多",
-      "story_swipe": "滑动查看更多"
+      "story_swipe": "滑动查看更多",
+      "share": "分享",
+      "share_on": "分享到 {network}",
+      "share_copy_link": "复制链接",
+      "share_link_copied": "链接已复制",
+      "share_more": "更多选项",
+      "share_email": "电子邮件",
+      "share_page_cta": "立即购买",
+      "share_page_watch": "在 {shop} 观看"
     }
   }
 }

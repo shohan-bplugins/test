@@ -8,16 +8,20 @@ const UploadField = ({
   onChange,
   onPick,
   pickLabel,
+  placeholder,
   required = false,
   disabled = false,
+  labelHidden = false,
 }) => {
   const t = useT("controls");
   return (
     <div>
       <TextField
         label={label}
+        labelHidden={labelHidden}
         value={value ?? ""}
         onChange={onChange}
+        placeholder={placeholder}
         requiredIndicator={required}
         disabled={disabled}
         autoComplete="off"

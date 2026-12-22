@@ -1,0 +1,64 @@
+/* Social share panel (ShareSettings.jsx): share targets as on / off tiles. */
+.ss-nets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ss-net {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--p-color-border, #e3e3e3);
+  border-radius: 8px;
+  background: var(--p-color-bg-surface, #fff);
+  color: var(--p-color-text-secondary, #616161);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.ss-net:hover {
+  background: var(--p-color-bg-surface-hover, #f7f7f7);
+}
+
+.ss-net.is-on {
+  border-color: var(--app-primary, #178050);
+  background: var(--p-color-bg-surface-success, #f0fdf4);
+  color: var(--p-color-text, #303030);
+}
+
+.ss-net:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: 1px;
+}
+
+.ss-net-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ss-net-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Off: the brand icon greys out. */
+.ss-net:not(.is-on) .ss-net-icon {
+  color: var(--p-color-icon-secondary, #8a8a8a) !important;
+  opacity: 0.7;
+}
+
+.ss-net-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 16px;
+}

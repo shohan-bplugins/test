@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { CustomBox } from "../../utils/polarisWebComponents";
@@ -150,6 +151,20 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
     [routeData, themeConfig],
   );
   const { recheck, checking } = useThemeRecheck();
+  // If the check still came back unknown (the server already retried), run
+  // Recheck once on the merchant's behalf instead of waiting for a click.
+  // Once per mount only, so a theme that really is unreachable can't loop.
+  const autoRechecked = useRef(false);
+  useEffect(() => {
+    if (themePending || checking || autoRechecked.current) return undefined;
+    if (themeConfig?.appEmbed != null) return undefined;
+    const id = setTimeout(() => {
+      autoRechecked.current = true;
+      recheck();
+    }, 2000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themePending, checking, themeConfig]);
   const go = useGo();
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [guideVideoOpen, setGuideVideoOpen] = useState(false);

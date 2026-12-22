@@ -139,10 +139,13 @@ export function useT(ns) {
  * can't see in the element tree — are still found by their own words.
  *
  *   const popupWords = useSearchText("customize", ["popup."]);
+ *
+ * `exclude` drops keys under these prefixes (e.g. the Lightbox section's own
+ * strings from the Popup section's words).
  */
-export function useSearchText(ns, prefixes) {
+export function useSearchText(ns, prefixes, exclude = []) {
   const { messages } = useContext(I18nContext);
-  const key = prefixes.join("|");
+  const key = prefixes.join("|") + "!" + exclude.join("|");
   return useMemo(() => {
     const out = new Set();
     for (const catalog of [messages?.[ns], EN[ns]]) {
@@ -150,6 +153,7 @@ export function useSearchText(ns, prefixes) {
       for (const [k, v] of Object.entries(catalog)) {
         if (typeof v !== "string") continue;
         if (!prefixes.some((p) => k.startsWith(p))) continue;
+        if (exclude.some((p) => k.startsWith(p))) continue;
         const clean = v
           .replace(/\{[^}]*\}/g, " ")
           .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
