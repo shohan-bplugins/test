@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
+import { attachSharePreview } from "../ShareSettings/sharePreview";
 import {
   fallbackPoster,
   isStoriesView,
@@ -211,8 +212,13 @@ function PlyrEmbed({
   onEnded,
   onRatio,
   onPlayer,
+  // Social share (normalised options.share) and its labels: the storefront
+  // adds its Share button to the popup / lightbox player too (svpShareAttach).
+  share = null,
+  shareLabel = null,
 }) {
   const hostRef = useRef(null);
+  const [plyr, setPlyr] = useState(null);
   const capTracks = html5Tracks(provider, tracks);
   const tracksKey = capTracks
     .map((t) => t.src + (t.default ? "*" : ""))
@@ -303,6 +309,7 @@ function PlyrEmbed({
           },
         });
         if (muted) player.muted = true;
+        setPlyr(player);
         cb.current.onPlayer?.(player);
         const ready = () => cb.current.onReady?.();
         player.on("ready", ready);
@@ -338,6 +345,7 @@ function PlyrEmbed({
       .catch(() => cb.current.onReady?.());
     return () => {
       dead = true;
+      setPlyr(null);
       cb.current.onPlayer?.(null);
       try {
         player?.destroy();
@@ -349,6 +357,16 @@ function PlyrEmbed({
     // tracksKey stands for capTracks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, embedId, src, poster, muted, bare, html5, tracksKey]);
+
+  // The Share button and menu, as on the storefront. Not on the story viewer:
+  // it has no Plyr controls of its own.
+  useEffect(() => {
+    if (!plyr || bare || !share || typeof shareLabel !== "function")
+      return undefined;
+    return attachSharePreview(plyr, share, shareLabel);
+    // shareLabel is a new function each render but only reads translations.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plyr, bare, share]);
 
   return (
     <div
@@ -401,6 +419,8 @@ export default function PopupPreview({
   dialogOnly = false,
   requestOpen = null,
   captionTracks = null,
+  share = null,
+  shareLabel = null,
 }) {
   const t = useT("customize");
   const [open, setOpen] = useState(null); // { index, auto }
@@ -461,6 +481,10 @@ export default function PopupPreview({
       ratio,
       popup.customRatio,
     );
+  // The thumbnails on the page keep the video's own shape: "Video shape"
+  // only shapes the popup window. Mirrors ctx.thumbShapeOf in svp-player.js.
+  const thumbShapeOf = (item) =>
+    popupShape("auto", item?.url, item?.videoType, ratio);
   // The dialog frame on "Auto" follows the video itself (mirrors
   // ctx.frameOf in svp-player.js): real size once known, 16:9 for YouTube and
   // Vimeo, the player's ratio for a file until its size loads.
@@ -987,7 +1011,7 @@ export default function PopupPreview({
   };
 
   const thumb = (item, index, small) => {
-    const shape = shapeOf(item);
+    const shape = thumbShapeOf(item);
     // The single thumbnail can use the merchant's own image (svpPopupThumbHtml).
     const img = (!small && tr.thumbnailImage) || item.poster;
     return (
@@ -1166,7 +1190,7 @@ export default function PopupPreview({
     // slider shows one at a time.
     const slider = gridViewMode === "slider";
     const carousel = slider || gridViewMode === "carousel";
-    const max = cardMax(popup, shapeOf(items[0]));
+    const max = cardMax(popup, thumbShapeOf(items[0]));
     const gap = device === "mobile" ? 12 : 16;
     const fallback = device === "mobile" ? 1 : device === "tablet" ? 2 : 3;
     const c = slider
@@ -1380,6 +1404,8 @@ export default function PopupPreview({
             onReady={() => setLoading(false)}
             onRatio={(w, h) => learnSize(item.url, w, h)}
             onEnded={onEnded}
+            share={share}
+            shareLabel={shareLabel}
           />
         ) : src === "file" ? (
           // The story viewer draws its own controls over a bare <video>.
@@ -1420,6 +1446,8 @@ export default function PopupPreview({
             onReady={() => setLoading(false)}
             onRatio={(w, h) => learnSize(item.url, w, h)}
             onEnded={onEnded}
+            share={share}
+            shareLabel={shareLabel}
           />
         ) : iframe ? (
           <iframe

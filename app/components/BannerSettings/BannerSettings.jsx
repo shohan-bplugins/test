@@ -16,6 +16,7 @@ import ColorController from "../ColorController/ColorController";
 import RangeSlider from "../RangeSlider/RangeSlider";
 import TextInput from "../TextInput/TextInput";
 import SelectInput from "../SelectInput/SelectInput";
+import { SHOP_CARD_STYLES } from "../../utils/shoppable";
 
 /**
  * @param {object}   props
@@ -23,8 +24,17 @@ import SelectInput from "../SelectInput/SelectInput";
  * @param {Function} props.onChange     receives the next banner settings
  * @param {boolean}  props.hasProducts  the player has shoppable products
  * @param {boolean}  props.popupOn      the player's popup / lightbox is on
+ * @param {string}   props.cardStyle    shoppable.cardStyle (shared with Shoppable video)
+ * @param {Function} props.onCardStyleChange  receives the new card style
  */
-export default function BannerSettings({ banner, onChange, hasProducts = false, popupOn = false }) {
+export default function BannerSettings({
+  banner,
+  onChange,
+  hasProducts = false,
+  popupOn = false,
+  cardStyle = "card",
+  onCardStyleChange,
+}) {
   const t = useT("customize");
   const set = (key, value) => onChange({ ...banner, [key]: value });
   const setButton = (key, value) =>
@@ -147,6 +157,23 @@ export default function BannerSettings({ banner, onChange, hasProducts = false, 
             value={banner.showProducts}
             onChange={(v) => set("showProducts", v)}
           />
+          {banner.showProducts && hasProducts && (
+            <BlockStack gap="100">
+              {/* Shoppable video's card style, also picked here. */}
+              <SelectInput
+                label={t("shoppable.cardStyle")}
+                value={cardStyle}
+                onChange={(v) => onCardStyleChange?.(v)}
+                options={SHOP_CARD_STYLES.map((v) => ({
+                  value: v,
+                  label: t(`shoppable.cardStyle.${v}`),
+                }))}
+              />
+              <Text as="p" variant="bodySm" tone="subdued">
+                {t("banner.cardStyleHelp")}
+              </Text>
+            </BlockStack>
+          )}
 
           <Divider />
 

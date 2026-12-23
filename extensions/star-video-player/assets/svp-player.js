@@ -2083,6 +2083,30 @@ function svpMarquee(track, speed, isHeld) {
   };
 }
 
+// ── Full-screen class on the player ──
+// Plyr only marks its fallback full screen (.plyr--fullscreen-fallback); in
+// the browser's own full screen the player gets no class at all. Rules that
+// trim the controls in a small player (a corner popup, tile corner controls)
+// are written as .plyr:not(.plyr--fullscreen-active), so set that class from
+// Plyr's enter / exit events (they bubble from the player's container), and
+// the merchant's full control bar comes back in full screen.
+(function () {
+  if (typeof document === "undefined" || window.__svpFsClass) return;
+  window.__svpFsClass = true;
+  var mark = function (e) {
+    var el = e.target;
+    var plyr = el && el.closest ? el.closest(".plyr") : null;
+    if (plyr) {
+      plyr.classList.toggle(
+        "plyr--fullscreen-active",
+        e.type === "enterfullscreen",
+      );
+    }
+  };
+  document.addEventListener("enterfullscreen", mark, true);
+  document.addEventListener("exitfullscreen", mark, true);
+})();
+
 // ── Corner controls for videos that play by themselves ──
 // Hover / active / all playback (gridSettings.carouselPlay): while a tile's
 // video plays, Plyr's centre button and control bar give way to two small
@@ -6680,6 +6704,21 @@ function svpPopupInjectCss() {
     ".svp-pp-corner .svp-pp-backdrop{display:none}" +
     ".svp-pp-corner .svp-pp-dialog{pointer-events:auto}" +
     "@media(max-width:600px){.svp-pp-corner{padding:12px}.svp-pp-corner .svp-pp-dialog{width:min(var(--svp-pp-w),calc(100vw - 24px),calc((100vh - var(--svp-pp-chrome,150px)) * var(--svp-pp-arn,1.7778)))}}" +
+    // A corner popup is a small window beside the page: a full control bar
+    // (time, volume slider, settings, captions, PiP…) crowds it. It keeps
+    // only play, the progress bar, sound on / off, Share (svpShare) and full
+    // screen, smaller,
+    // over a soft fade, and a smaller big play button. The merchant's other
+    // controls are still there in full screen.
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__controls{padding:28px 8px 6px!important;gap:2px;background:linear-gradient(transparent,rgba(0,0,0,.65))}" +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__controls>:not([data-plyr=play]):not(.plyr__progress__container):not(.plyr__volume):not([data-plyr=mute]):not([data-plyr=fullscreen]):not(.svp-share-ctl)," +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__volume input{display:none!important}" +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__volume{min-width:0;max-width:none;width:auto;flex:none}" +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__controls .plyr__control{padding:6px}" +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__controls .plyr__control svg{width:16px;height:16px}" +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__progress__container{flex:1 1 auto;margin:0 6px}" +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__control--overlaid{padding:14px}" +
+    ".svp-pp-corner .plyr:not(.plyr--fullscreen-active) .plyr__control--overlaid svg{width:16px;height:16px}" +
     // ── Stories: round bubbles on the page ──
     // A horizontal row that scrolls when it overflows. Alignment uses auto
     // margins (not justify-content), so a scrolled row is never clipped.
@@ -7174,7 +7213,7 @@ function svpPopupCardMax(cfg, shape) {
 // ── Trigger ──
 function svpPopupThumbHtml(ctx, item, small) {
   var t = ctx.cfg.trigger;
-  var shape = ctx.shapeOf(item);
+  var shape = ctx.thumbShapeOf(item);
   var label = svpT("play_video") + (item.title ? ": " + item.title : "");
   // The single thumbnail (not a grid card) can use the merchant's own image.
   var img = (!small && t.thumbnailImage) || item.poster;
@@ -7395,6 +7434,56 @@ function svpStoryScroller(wrap) {
   update();
 }
 
+// A Link or Outline button is drawn in the merchant's Button colour straight
+// on the page (no fill of its own). The default colour is near-black, which
+// vanishes on a dark theme even though the admin preview (a light mock page)
+// shows it. When that colour is too close to the background behind the
+// button, use the theme's own text colour instead; a colour that reads well
+// is left as the merchant chose it.
+function svpPpRgb(c) {
+  var m = String(c || "").match(/rgba?\(([^)]+)\)/);
+  if (!m) return null;
+  var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+  return { rgb: p.slice(0, 3), a: p.length > 3 ? p[3] : 1 };
+}
+function svpPpLum(rgb) {
+  var v = rgb.map(function (x) {
+    x /= 255;
+    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+function svpPpContrast(a, b) {
+  var x = svpPpLum(a),
+    y = svpPpLum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+function svpPpPageBg(el) {
+  for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+    var c = svpPpRgb(getComputedStyle(n).backgroundColor);
+    if (c && c.a > 0.5) return c.rgb;
+  }
+  return [255, 255, 255];
+}
+function svpPpKeepVisible(btn) {
+  try {
+    var host = btn.parentElement;
+    var bg = svpPpPageBg(host);
+    var own = svpPpRgb(getComputedStyle(btn).color);
+    if (!own || svpPpContrast(own.rgb, bg) >= 2.5) return;
+    var theme = svpPpRgb(getComputedStyle(host).color);
+    var fallback =
+      theme && svpPpContrast(theme.rgb, bg) >= 2.5
+        ? "rgb(" + theme.rgb.join(",") + ")"
+        : svpPpLum(bg) < 0.5
+          ? "#ffffff"
+          : "#111111";
+    btn.style.setProperty("--svp-pp-bg", fallback);
+  } catch (e) {
+    /* never let a colour check break the player */
+  }
+}
+
 function svpPopupRenderTrigger(el, ctx) {
   var t = ctx.cfg.trigger;
   var html = "";
@@ -7426,7 +7515,7 @@ function svpPopupRenderTrigger(el, ctx) {
   } else if (ctx.isMulti && !ctx.oneThumb) {
     var gs = ctx.grid || {};
     var cols = gs.columns || {};
-    var max = svpPopupCardMax(ctx.cfg, ctx.shapeOf(ctx.items[0]));
+    var max = svpPopupCardMax(ctx.cfg, ctx.thumbShapeOf(ctx.items[0]));
     var gap = svpPpNum(gs.gap, 0, 80, 16);
     var n = ctx.items.length;
     // The merchant's columns per device (never more than there are videos,
@@ -7498,6 +7587,8 @@ function svpPopupRenderTrigger(el, ctx) {
       "</div>";
   }
   el.innerHTML = html;
+  var ppBtn = el.querySelector(".svp-pp-btn--link, .svp-pp-btn--outline");
+  if (ppBtn) svpPpKeepVisible(ppBtn);
   var car = el.querySelector(".svp-pp-car");
   if (car) svpPopupCarousel(car, ctx.grid || {});
   if (ctx.storyTrigger) {
@@ -7648,6 +7739,12 @@ function svpPopupMount(el, data, origUrl) {
   ctx.reels = !ctx.storyTrigger && ctx.story && cfg.style.viewer === "reels";
   ctx.shapeOf = function (item) {
     return svpPopupShape(cfg, item.url, item.videoType, data);
+  };
+  // The thumbnails on the page keep the video's own shape (Shorts / Reels /
+  // TikTok tall, others the player's ratio): "Video shape" only shapes the
+  // popup window. Mirrors thumbShapeOf in PopupPreview.jsx.
+  ctx.thumbShapeOf = function (item) {
+    return svpPopupShape({ shape: "auto" }, item.url, item.videoType, data);
   };
   // The dialog's frame. With "Auto" it follows the VIDEO, not the block's
   // layout (a grid of tall cards must not put a landscape video in a tall
@@ -9841,7 +9938,7 @@ function svpBannerInjectCss() {
     // Card styles in the banner column: stacked from the left whatever
     // corner the merchant picked (corners mean nothing beside the text),
     // and the plain card fills the column like the bar it replaced.
-    ".svp-bn-shop .svp-shop:not(.svp-shop-full) .svp-shop-cards{align-items:flex-start;top:auto!important;bottom:auto!important;left:auto!important;right:auto!important}" +
+    ".svp-bn-shop .svp-shop:not(.svp-shop-full) .svp-shop-cards{align-items:flex-start;top:auto!important;bottom:auto!important;left:auto!important;right:auto!important;transform:none}" +
     ".svp-bn-shop .svp-shop-st-card:not(.svp-shop-full) .svp-shop-card,.svp-bn-shop .svp-shop-st-bar:not(.svp-shop-full) .svp-shop-card{width:100%}" +
     ".svp-bn-shop .svp-shop-st-card:not(.svp-shop-full) .svp-shop-card-title{max-width:none}" +
     ".svp-bn-shop .svp-shop-bag{display:none!important}" +
@@ -10145,6 +10242,9 @@ function svpBannerMount(el, data) {
           copy[k] = s[k];
         });
         copy.layout = "card";
+        // Stacked under the text: a corner or bar position means nothing
+        // here (and the full-width bar would override the card style).
+        copy.position = "bottom-left";
         shopData.data.shoppable = copy;
       }
       var slot = root.querySelector(".svp-bn-shop");

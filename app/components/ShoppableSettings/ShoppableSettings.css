@@ -173,3 +173,8 @@
 }
 .svp-shop-dot.sp-drag { cursor: grabbing; }
 .svp-shop-dot.sp-draggable { cursor: grab; }
+.sp-layout:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  background: var(--p-color-bg-surface, #fff);
+}

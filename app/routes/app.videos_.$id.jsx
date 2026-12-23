@@ -46,13 +46,14 @@ import {
   popupLayout,
   storiesPopup,
   isGridOpener,
+  isCornerVideo,
 } from "../utils/popupSettings";
 import { PopupLightboxTabs } from "../components/PopupSettings/PopupSettings";
 import PopupPreview from "../components/PopupSettings/PopupPreview";
 import ShoppableSettings from "../components/ShoppableSettings/ShoppableSettings";
 import ShoppablePreview from "../components/ShoppableSettings/ShoppablePreview";
 import { guardOverlay } from "../utils/overlayGuard";
-import { DEFAULT_SHOPPABLE, normalizeShoppable } from "../utils/shoppable";
+import { DEFAULT_SHOPPABLE, SHOP_CARD_STYLES, normalizeShoppable } from "../utils/shoppable";
 import { DEFAULT_BANNER, normalizeBanner } from "../utils/bannerSettings";
 import BannerSettings from "../components/BannerSettings/BannerSettings";
 import BannerPreview from "../components/BannerSettings/BannerPreview";
@@ -3782,6 +3783,25 @@ const Customize = () => {
   // With "One thumbnail" it shows a single thumbnail instead (the store
   // preview draws it), and the popup still holds every video.
   const gridOpener = popupActive && isGridOpener(popup, isMultiplePlayer);
+  // A grid player whose popup opens from a button, the merchant's own
+  // element or one thumbnail: that replaces the whole block on the store, so
+  // Grid / Layout Settings say so (and offer to open from every thumbnail).
+  const gridReplacedBy =
+    isMultiplePlayer && popupActive && !gridOpener
+      ? popup.trigger?.type === "thumbnail"
+        ? "thumbnailOne"
+        : popup.trigger?.type === "selector"
+          ? "selector"
+          : "button"
+      : null;
+  const showGridLayout = useCallback(
+    () =>
+      setPopup((prev) => ({
+        ...prev,
+        trigger: { ...prev.trigger, type: "thumbnail", display: "all" },
+      })),
+    [],
+  );
   // For the Popup and Lightbox sections: the link snippet's id, and the
   // shared image picker for the custom thumbnail (its pick lands on the
   // popup thumbnail, not the poster: see the effect on
@@ -4858,6 +4878,8 @@ const Customize = () => {
                     brandColor={brandColor || "#202223"}
                     autoPlayOn={!!autoPlay && !bannerActive && !popupActive}
                     onAutoplayOff={() => setAutoPlay(false)}
+                    replacedBy={gridReplacedBy}
+                    onShowLayout={showGridLayout}
                   />
                 </Collapse>
               )}
@@ -4887,6 +4909,19 @@ const Customize = () => {
                 }
               >
                 <>
+                  {/* A popup in a corner shows only play, progress, sound
+                      and full screen (svp-player.js, .svp-pp-corner): the
+                      controls chosen here come back in full screen. */}
+                  {popupActive && isCornerVideo(popup) && (
+                    <Box paddingBlockEnd="200">
+                      <s-banner
+                        tone="info"
+                        heading={t("popup.corner.controlsTitle")}
+                      >
+                        <s-text>{t("popup.corner.controlsNote")}</s-text>
+                      </s-banner>
+                    </Box>
+                  )}
                   {/* Device switch. Was .sc-dev-switch/.sc-dev-btn, styled from
                     SpacingControl.css — a stylesheet that only reached the page
                     as a side effect of importing a component this route never
@@ -5306,10 +5341,21 @@ const Customize = () => {
                         );
                         setWatermark(off);
                         setOverlay(off);
+                        // The banner shows products as cards under its
+                        // text: cards, in the last style (the wide bar).
+                        setShoppable((prev) => ({
+                          ...prev,
+                          layout: "card",
+                          cardStyle: SHOP_CARD_STYLES[SHOP_CARD_STYLES.length - 1],
+                        }));
                       }
                       setBanner(next);
                     }}
                     hasProducts={shoppable.enabled && shoppable.tags.length > 0}
+                    cardStyle={shoppable.cardStyle || "card"}
+                    onCardStyleChange={(v) =>
+                      setShoppable((prev) => ({ ...prev, cardStyle: v }))
+                    }
                     popupOn={popup.mode !== "inline"}
                   />
                 </Collapse>
@@ -5335,6 +5381,7 @@ const Customize = () => {
                   onActiveItem={setShopItem}
                   activeTag={shopTag}
                   onActiveTag={setShopTag}
+                  bannerOn={bannerActive}
                 />
               </Collapse>
 
@@ -6001,6 +6048,8 @@ const Customize = () => {
                 )}
                 {showStorePreview && !bannerActive && (
                   <PopupPreview
+                    share={previewShare}
+                    shareLabel={shareLabel}
                     popup={storiesView ? storiesPreviewPopup : popup}
                     videos={popupVideos}
                     ratio={popupRatio}
@@ -6018,6 +6067,8 @@ const Customize = () => {
                 {gridOpener && !showStorePreview && (
                   <PopupPreview
                     dialogOnly
+                    share={previewShare}
+                    shareLabel={shareLabel}
                     requestOpen={gridPopupReq}
                     popup={popup}
                     videos={popupVideos}

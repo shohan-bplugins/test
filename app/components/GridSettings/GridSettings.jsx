@@ -186,6 +186,14 @@ const GridSettings = ({
   // offer to turn it off (onAutoplayOff) rather than look broken.
   autoPlayOn = false,
   onAutoplayOff,
+  // Popup is on and opens from something that replaces the whole block on
+  // the store ("button", "selector" or "thumbnailOne"), so none of these
+  // layout settings show there. A banner says so and offers
+  // onShowLayout, which switches the popup to open from every thumbnail
+  // (the layout stays and each tile opens its video). Mirrors
+  // svpPopupMount in svp-player.js.
+  replacedBy = null,
+  onShowLayout,
 }) => {
   const t = useT("multiVideo");
   const tControls = useT("controls");
@@ -264,7 +272,7 @@ const GridSettings = ({
     [setGridSettings],
   );
 
-  return (
+  const body = (
     <s-stack direction="block" gap="base">
       <SelectInput
         label={t("grid.viewMode")}
@@ -695,6 +703,26 @@ const GridSettings = ({
           )}
         </s-stack>
       )}
+    </s-stack>
+  );
+
+  if (!replacedBy) return body;
+
+  return (
+    <s-stack direction="block" gap="base">
+      <s-banner tone="warning" heading={t(`grid.replaced.${replacedBy}`)}>
+        <s-stack direction="block" gap="small-200">
+          <s-text>{t("grid.replaced.body")}</s-text>
+          {typeof onShowLayout === "function" && (
+            <s-button onClick={onShowLayout}>
+              {t("grid.replaced.action")}
+            </s-button>
+          )}
+        </s-stack>
+      </s-banner>
+      {/* Still editable (it comes back with thumbnails), just faded so it
+          doesn't look like it is in use. */}
+      <div style={{ opacity: 0.55 }}>{body}</div>
     </s-stack>
   );
 };

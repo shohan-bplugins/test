@@ -44,6 +44,7 @@ import {
   tagsForItem,
 } from "../../utils/shoppable";
 import { pickProducts } from "./pickProducts";
+import { DetailOption, DrawerFigures, DrawerSection, LayoutCallout, Shot } from "../LearnMore/LearnMore";
 import "./ShoppableSettings.css";
 
 const LAYOUT_ART = {
@@ -181,6 +182,10 @@ function HotspotPicker({ x, y, poster, ratio, onChange, label }) {
  * @param {string}   props.activeTag   tag id being edited (highlighted in the preview)
  * @param {Function} props.onActiveTag
  */
+// Real storefront screenshots for each "After adding to cart" choice. The
+// cart drawer depends on the theme, so it has none.
+const AFTER_ADD_SHOT = { stay: "shop-added", drawer: "", cart: "shop-cart", checkout: "shop-checkout" };
+
 export default function ShoppableSettings({
   shoppable,
   onChange,
@@ -194,8 +199,12 @@ export default function ShoppableSettings({
   onActiveItem = () => {},
   activeTag = "",
   onActiveTag = () => {},
+  bannerOn = false,
 }) {
   const t = useT("customize");
+  // The banner shows products only as cards (svpBannerMount): show the
+  // panel that way too, even for a player saved with hotspots.
+  const layout = bannerOn ? "card" : shoppable.layout;
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -279,9 +288,34 @@ export default function ShoppableSettings({
 
   return (
     <BlockStack gap="400">
-      <Text as="p" tone="subdued">
-        {t("shoppable.intro")}
-      </Text>
+      {/* How shopping in the video looks to shoppers, with real storefront
+          screenshots in the Learn more panel. */}
+      <LayoutCallout
+        info
+        title={t("shoppable.learn.title")}
+        details={
+          <>
+            <p className="pp-drawer-lead">{t("shoppable.intro")}</p>
+            <DrawerSection title={t("popup.details.whatShoppersSee")}>
+              <DrawerFigures
+                items={[
+                  { art: <Shot name="shop-cards" />, caption: t("shoppable.learn.watching"), text: t("shoppable.learn.watchingText") },
+                  { art: <Shot name="shop-panel" />, caption: t("shoppable.learn.details"), text: t("shoppable.learn.detailsText") },
+                  { art: <Shot name="shop-added" />, caption: t("shoppable.learn.added"), text: t("shoppable.learn.addedText") },
+                ]}
+              />
+            </DrawerSection>
+            <DrawerSection title={t("popup.details.goodToKnow")}>
+              <ul className="pp-drawer-list">
+                <li>{t("shoppable.learn.bag")}</li>
+                <li>{t("shoppable.liveNote")}</li>
+              </ul>
+            </DrawerSection>
+          </>
+        }
+      >
+        {t("shoppable.learn.short")}
+      </LayoutCallout>
 
       <ToggleControl
         label={t("shoppable.enable")}
@@ -468,7 +502,7 @@ export default function ShoppableSettings({
                               </BlockStack>
                             )}
 
-                            {shoppable.layout === "hotspot" && (
+                            {layout === "hotspot" && (
                               <BlockStack gap="100">
                                 <Text as="p" variant="bodyMd" fontWeight="semibold">
                                   {t("shoppable.hotspotPlace")}
@@ -530,8 +564,10 @@ export default function ShoppableSettings({
                   key={l}
                   type="button"
                   role="radio"
-                  aria-checked={shoppable.layout === l}
-                  className={`sp-layout${shoppable.layout === l ? " is-active" : ""}`}
+                  aria-checked={layout === l}
+                  // The banner shows products only as cards beside its text.
+                  disabled={bannerOn && l === "hotspot"}
+                  className={`sp-layout${layout === l ? " is-active" : ""}`}
                   onClick={() => set("layout", l)}
                 >
                   {LAYOUT_ART[l]}
@@ -542,10 +578,31 @@ export default function ShoppableSettings({
             </div>
           </BlockStack>
 
-          {shoppable.layout === "card" && (
+          {bannerOn && (
+            <LayoutCallout
+              kept={false}
+              title={t("shoppable.bannerOn.title")}
+              details={
+                <>
+                  <p className="pp-drawer-lead">{t("shoppable.bannerOn")}</p>
+                  <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                    <DrawerFigures
+                      items={[{ art: <Shot name="shop-banner" />, caption: t("shoppable.bannerOn.caption"), text: t("shoppable.bannerOn.captionText") }]}
+                    />
+                  </DrawerSection>
+                </>
+              }
+            >
+              {t("shoppable.bannerOn.short")}
+            </LayoutCallout>
+          )}
+
+          {layout === "card" && (
             <BlockStack gap="100">
               <SelectInput
                 label={t("shoppable.position")}
+                // The banner stacks the cards under its text: no position.
+                disabled={bannerOn}
                 value={shoppable.position}
                 onChange={(v) => set("position", v)}
                 options={SHOP_POSITIONS.map((v) => ({
@@ -562,10 +619,25 @@ export default function ShoppableSettings({
                   label: t(`shoppable.cardStyle.${v}`),
                 }))}
               />
-              {(shoppable.position === "below" || shoppable.position === "bottom-full") && (
-                <Text as="p" variant="bodySm" tone="subdued">
-                  {t(`shoppable.position.${shoppable.position}Help`)}
-                </Text>
+              {!bannerOn && (shoppable.position === "below" || shoppable.position === "bottom-full") && (
+                <LayoutCallout
+                  info
+                  title={t(`shoppable.position.${shoppable.position}`)}
+                  details={
+                    <>
+                      <p className="pp-drawer-lead">{t(`shoppable.position.${shoppable.position}Help`)}</p>
+                      {shoppable.position === "bottom-full" && (
+                        <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                          <DrawerFigures
+                            items={[{ art: <Shot name="shop-bar" />, caption: t("shoppable.position.bottom-full"), text: t("shoppable.position.bottom-fullShort") }]}
+                          />
+                        </DrawerSection>
+                      )}
+                    </>
+                  }
+                >
+                  {t(`shoppable.position.${shoppable.position}Short`)}
+                </LayoutCallout>
               )}
             </BlockStack>
           )}
@@ -587,9 +659,32 @@ export default function ShoppableSettings({
                 label: t(`shoppable.afterAdd.${v}`),
               }))}
             />
-            <Text as="p" variant="bodySm" tone="subdued">
-              {t(`shoppable.afterAdd.${shoppable.afterAdd}Help`)}
-            </Text>
+            <LayoutCallout
+              info
+              title={`${t("shoppable.afterAdd")}: ${t(`shoppable.afterAdd.${shoppable.afterAdd}`)}`}
+              details={
+                <>
+                  <p className="pp-drawer-lead">{t("shoppable.afterAdd.intro")}</p>
+                  <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                    <div className="pp-drawer-options">
+                      {["stay", "drawer", "cart", "checkout"].map((v) => (
+                        <DetailOption
+                          key={v}
+                          tone="is-info"
+                          name={t(`shoppable.afterAdd.${v}`)}
+                          current={shoppable.afterAdd === v}
+                          art={AFTER_ADD_SHOT[v] ? <Shot name={AFTER_ADD_SHOT[v]} /> : null}
+                        >
+                          {t(`shoppable.afterAdd.${v}Help`)}
+                        </DetailOption>
+                      ))}
+                    </div>
+                  </DrawerSection>
+                </>
+              }
+            >
+              {t(`shoppable.afterAdd.${shoppable.afterAdd}Short`)}
+            </LayoutCallout>
           </BlockStack>
 
           <InlineGrid columns={2} gap="300">
@@ -605,9 +700,29 @@ export default function ShoppableSettings({
             />
           </InlineGrid>
 
-          <Text as="p" variant="bodySm" tone="subdued">
-            {t("shoppable.liveNote")}
-          </Text>
+          <LayoutCallout
+            info
+            title={t("shoppable.live.title")}
+            details={
+              <>
+                <p className="pp-drawer-lead">{t("shoppable.liveNote")}</p>
+                <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                  <DrawerFigures
+                    items={[{ art: <Shot name="shop-panel" />, caption: t("shoppable.learn.details"), text: t("shoppable.live.captionText") }]}
+                  />
+                </DrawerSection>
+                <DrawerSection title={t("popup.details.goodToKnow")}>
+                  <ul className="pp-drawer-list">
+                    <li>{t("shoppable.statusHelp.soldout")}</li>
+                    <li>{t("shoppable.statusHelp.draft")}</li>
+                    <li>{t("shoppable.statusHelp.unlisted")}</li>
+                  </ul>
+                </DrawerSection>
+              </>
+            }
+          >
+            {t("shoppable.live.short")}
+          </LayoutCallout>
         </>
       )}
     </BlockStack>

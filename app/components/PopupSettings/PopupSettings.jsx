@@ -60,6 +60,14 @@ import {
   setPopupPosition,
   viewerIsStory,
 } from "../../utils/popupSettings";
+import {
+  DetailOption,
+  DrawerFigures,
+  DrawerLegend,
+  DrawerSection,
+  LayoutCallout,
+  Shot,
+} from "../LearnMore/LearnMore";
 import "./PopupSettings.css";
 
 /** `set(group, key, value)` for one popup object. */
@@ -113,6 +121,48 @@ function PopupOffNote() {
   );
 }
 
+// ── Trigger cards (grid players) ─────────────────────────────────────────
+
+/**
+ * Button / Thumbnail for a grid player, as two option cards: a radio dot,
+ * the name and a chip that says whether the Grid / Layout stays. The chosen
+ * card takes the chip's colour. Thumbnail with "One thumbnail" hides it too.
+ */
+function TriggerCards({ value, display, onChange }) {
+  const t = useT("customize");
+  const cards = [
+    { value: "button", kept: false },
+    { value: "thumbnail", kept: display !== "one" },
+  ];
+  return (
+    <div className="pp-trigger-cards" role="radiogroup">
+      {cards.map(({ value: v, kept }) => {
+        const active = value === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            className={`pp-trigger-card ${kept ? "is-kept" : "is-hidden"}${
+              active ? " is-active" : ""
+            }`}
+            onClick={() => onChange(v)}
+          >
+            <span className="pp-trigger-head">
+              <span className="pp-trigger-radio" aria-hidden="true" />
+              <span className="pp-trigger-name">{t(`popup.trigger.${v}`)}</span>
+            </span>
+            <span className="pp-chip">
+              {t(kept ? "popup.trigger.chipKept" : "popup.trigger.chipHidden")}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Opening: shared by Popup and Lightbox ────────────────────────────────
 
 /**
@@ -131,6 +181,7 @@ function OpenerSettings({
   showAutoOpen = true,
   showLink = true,
   afterTrigger = null,
+  afterTriggerNote = null,
 }) {
   const t = useT("customize");
   const set = useSetter(popup, onChange);
@@ -195,15 +246,81 @@ function OpenerSettings({
                   : "popup.trigger.thumbnail",
               )}
             </Heading>
-            {triggers.length > 1 && (
-              <Segmented
-                value={type}
-                onChange={(v) => set("trigger", "type", v)}
-                options={triggers.map((v) => ({
-                  value: v,
-                  label: t(`popup.trigger.${v}`),
-                }))}
-              />
+            {/* A grid player gets picture cards that show what the store
+                page will look like, and a note on what happens to its
+                Grid / Layout: a button (or the merchant's own element, or
+                one thumbnail) replaces the whole block, all thumbnails keep
+                it. Single players keep the plain switch. */}
+            {isMultiple && triggers.length === 2 ? (
+              <>
+                <TriggerCards
+                  value={type}
+                  display={popup.trigger.display}
+                  onChange={(v) => set("trigger", "type", v)}
+                />
+                <LayoutCallout
+                  kept={gridTiles}
+                  title={t(
+                    gridTiles
+                      ? "popup.trigger.thumbnailGridTitle"
+                      : "popup.trigger.buttonGridTitle",
+                  )}
+                  details={
+                    <>
+                      <p className="pp-drawer-lead">
+                        {t("popup.trigger.details.intro")}
+                      </p>
+                      <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                        <div className="pp-drawer-options">
+                          <DetailOption
+                            tone="is-kept"
+                            name={t("popup.trigger.thumbnail")}
+                            title={t("popup.trigger.thumbnailGridTitle")}
+                            current={type === "thumbnail"}
+                            art={<Shot name="popup-grid-thumbnail" />}
+                            best={t("popup.trigger.details.thumbnailBest")}
+                          >
+                            {t("popup.trigger.thumbnailGridNote")}
+                          </DetailOption>
+                          <DetailOption
+                            tone="is-hidden"
+                            name={t("popup.trigger.button")}
+                            title={t("popup.trigger.buttonGridTitle")}
+                            current={type === "button"}
+                            art={<Shot name="popup-grid-button" />}
+                            best={t("popup.trigger.details.buttonBest")}
+                          >
+                            {t("popup.trigger.buttonGridNote")}
+                          </DetailOption>
+                        </div>
+                      </DrawerSection>
+                      <DrawerSection title={t("popup.details.goodToKnow")}>
+                        <ul className="pp-drawer-list">
+                          <li>{t("popup.trigger.details.oneThumbnail")}</li>
+                          <li>{t("popup.trigger.details.switch")}</li>
+                        </ul>
+                      </DrawerSection>
+                    </>
+                  }
+                >
+                  {t(
+                    gridTiles
+                      ? "popup.trigger.thumbnailGridShort"
+                      : "popup.trigger.buttonGridShort",
+                  )}
+                </LayoutCallout>
+              </>
+            ) : (
+              triggers.length > 1 && (
+                <Segmented
+                  value={type}
+                  onChange={(v) => set("trigger", "type", v)}
+                  options={triggers.map((v) => ({
+                    value: v,
+                    label: t(`popup.trigger.${v}`),
+                  }))}
+                />
+              )
             )}
 
             {type === "button" && (
@@ -362,6 +479,7 @@ function OpenerSettings({
       {afterTrigger && (
         <>
           {afterTrigger}
+          {afterTriggerNote}
           {(showAutoOpen || showLink) && <Divider />}
         </>
       )}
@@ -615,7 +733,41 @@ function OverlaySettings({ popup, onChange, corner = false }) {
         />
         {closeOnEnd}
         {!popup.style.showCloseButton && !popup.style.closeOnBackdrop && (
-          <Note>{t("popup.closing.noWay")}</Note>
+          <LayoutCallout
+            kept={false}
+            title={t("popup.closing.noWayTitle")}
+            details={
+              <>
+                <p className="pp-drawer-lead">{t("popup.closing.noWay")}</p>
+                <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                  <DrawerFigures
+                    items={[
+                      {
+                        art: <Shot name="popup-no-close" />,
+                        caption: t("popup.closing.details.now"),
+                        text: t("popup.closing.details.nowText"),
+                        current: true,
+                        badge: false,
+                      },
+                      {
+                        art: <Shot name="popup-with-close" />,
+                        caption: t("popup.closing.details.fixed"),
+                        text: t("popup.closing.details.fixedText"),
+                      },
+                    ]}
+                  />
+                </DrawerSection>
+                <DrawerSection title={t("popup.details.goodToKnow")}>
+                  <ul className="pp-drawer-list">
+                    <li>{t("popup.closing.details.esc")}</li>
+                    <li>{t("popup.closing.details.end")}</li>
+                  </ul>
+                </DrawerSection>
+              </>
+            }
+          >
+            {t("popup.closing.noWayShort")}
+          </LayoutCallout>
         )}
       </BlockStack>
     </>
@@ -673,6 +825,47 @@ export function PopupTriggerSettings(props) {
                 }))}
               />
             }
+            afterTriggerNote={
+              /* A corner window keeps only a few controls (svp-player.js,
+                 .svp-pp-corner): say so, so missing ones don't look broken. */
+              corner ? (
+                <LayoutCallout
+                  info
+                  title={t("popup.corner.controlsTitle")}
+                  details={
+                    <>
+                      <p className="pp-drawer-lead">
+                        {t("popup.corner.controlsNote")}
+                      </p>
+                      <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                        <DrawerFigures
+                          items={[
+                            {
+                              art: <Shot name="popup-corner" />,
+                              caption: t("popup.corner.details.inCorner"),
+                              text: t("popup.corner.details.cornerList"),
+                            },
+                            {
+                              art: <Shot name="popup-corner-fullscreen" />,
+                              caption: t("popup.corner.details.inFull"),
+                              text: t("popup.corner.details.fullList"),
+                            },
+                          ]}
+                        />
+                      </DrawerSection>
+                      <DrawerSection title={t("popup.details.goodToKnow")}>
+                        <ul className="pp-drawer-list">
+                          <li>{t("popup.corner.details.why")}</li>
+                          <li>{t("popup.corner.details.where")}</li>
+                        </ul>
+                      </DrawerSection>
+                    </>
+                  }
+                >
+                  {t("popup.corner.controlsShort")}
+                </LayoutCallout>
+              ) : null
+            }
           />
           <Note>{t("popup.tabs.styleNote")}</Note>
         </>
@@ -712,6 +905,39 @@ export function LightboxSettings(props) {
       </WithHelp>
       {on && (
         <>
+          <LayoutCallout
+            info
+            title={t("popup.lightbox.calloutTitle")}
+            details={
+              <>
+                <p className="pp-drawer-lead">{t("popup.lightbox.help")}</p>
+                <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                  <DrawerFigures
+                    items={[
+                      {
+                        art: <Shot name="lightbox-page" />,
+                        caption: t("popup.lightbox.details.onPage"),
+                        text: t("popup.lightbox.details.onPageText"),
+                      },
+                      {
+                        art: <Shot name="lightbox-open" />,
+                        caption: t("popup.lightbox.details.afterClick"),
+                        text: t("popup.lightbox.details.afterClickText"),
+                      },
+                    ]}
+                  />
+                </DrawerSection>
+                <DrawerSection title={t("popup.details.goodToKnow")}>
+                  <ul className="pp-drawer-list">
+                    <li>{t("popup.lightbox.details.closing")}</li>
+                    <li>{t("popup.lightbox.details.style")}</li>
+                  </ul>
+                </DrawerSection>
+              </>
+            }
+          >
+            {t("popup.lightbox.short")}
+          </LayoutCallout>
           <Divider />
 
           {/* The Lightbox buttons: one group with the top-bar
@@ -723,15 +949,7 @@ export function LightboxSettings(props) {
               buttons. */}
           <>
             <BlockStack gap="200">
-              <Heading
-                help={t(
-                  isMultiple
-                    ? "popup.lbButtons.help"
-                    : "popup.lbButtons.singleHelp",
-                )}
-              >
-                {t("popup.lbButtons")}
-              </Heading>
+              <Heading>{t("popup.lbButtons")}</Heading>
               {LIGHTBOX_BUTTONS.filter(
                 (k) => isMultiple || k !== "slideshow",
               ).map((k) => (
@@ -754,6 +972,78 @@ export function LightboxSettings(props) {
                   }
                 />
               ))}
+              {/* Where each button sits, drawn with the merchant's own
+                  switches: parts turned off are left out of the drawing. */}
+              <LayoutCallout
+                info
+                title={t("popup.lbButtons.calloutTitle")}
+                details={
+                  <>
+                    <p className="pp-drawer-lead">
+                      {t(
+                        isMultiple
+                          ? "popup.lbButtons.details.intro"
+                          : "popup.lbButtons.singleHelp",
+                      )}
+                    </p>
+                    <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                      <div className="pp-drawer-art">
+                        <Shot name="lightbox-classic" />
+                      </div>
+                      <DrawerLegend
+                        items={[
+                          ...(isMultiple
+                            ? [
+                                {
+                                  label: t("popup.gallery.counter"),
+                                  on: gallery.counter !== false,
+                                },
+                                {
+                                  label: t("popup.lbButtons.slideshow"),
+                                  on: gallery.slideshow !== false,
+                                },
+                              ]
+                            : []),
+                          {
+                            label: t("popup.lbButtons.sound"),
+                            on: gallery.sound !== false,
+                          },
+                          {
+                            label: t("popup.lbButtons.fullscreen"),
+                            on: gallery.fullscreen !== false,
+                          },
+                          ...(isMultiple
+                            ? [
+                                {
+                                  label: t("popup.gallery.arrows"),
+                                  on: gallery.arrows !== false,
+                                },
+                                {
+                                  label: t("popup.gallery.strip"),
+                                  on: gallery.strip !== false,
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </DrawerSection>
+                    {isMultiple && (
+                      <DrawerSection title={t("popup.details.goodToKnow")}>
+                        <ul className="pp-drawer-list">
+                          <li>{t("popup.lbButtons.details.slideshow")}</li>
+                          <li>{t("popup.lbButtons.details.story")}</li>
+                        </ul>
+                      </DrawerSection>
+                    )}
+                  </>
+                }
+              >
+                {t(
+                  isMultiple
+                    ? "popup.lbButtons.short"
+                    : "popup.lbButtons.singleShort",
+                )}
+              </LayoutCallout>
             </BlockStack>
             <Divider />
           </>
@@ -790,29 +1080,70 @@ export function ViewerStyleSettings({ popup, onChange, isMultiple = false }) {
           grid players have them, and only in the lightbox. */}
       {isMultiple && lightbox && (
         <BlockStack gap="300">
-          <WithHelp help={t(`popup.viewer.${popup.style.viewer}Help`)}>
-            <SelectInput
-              label={t("popup.viewer")}
-              value={popup.style.viewer}
-              onChange={(v) =>
-                // Shorts & Reels are swiped top to bottom: start it there.
-                onChange({
-                  ...popup,
-                  style: {
-                    ...popup.style,
-                    viewer: v,
-                    ...(v === "reels" && popup.style.viewer !== "reels"
-                      ? { swipe: "vertical" }
-                      : {}),
-                  },
-                })
-              }
-              options={LIGHTBOX_VIEWERS.map((v) => ({
-                value: v,
-                label: t(`popup.viewer.${v}`),
-              }))}
-            />
-          </WithHelp>
+          <SelectInput
+            label={t("popup.viewer")}
+            value={popup.style.viewer}
+            onChange={(v) =>
+              // Shorts & Reels are swiped top to bottom: start it there.
+              onChange({
+                ...popup,
+                style: {
+                  ...popup.style,
+                  viewer: v,
+                  ...(v === "reels" && popup.style.viewer !== "reels"
+                    ? { swipe: "vertical" }
+                    : {}),
+                },
+              })
+            }
+            options={LIGHTBOX_VIEWERS.map((v) => ({
+              value: v,
+              label: t(`popup.viewer.${v}`),
+            }))}
+          />
+          <LayoutCallout
+            info
+            title={`${t("popup.viewer")}: ${t(`popup.viewer.${popup.style.viewer}`)}`}
+            details={
+              <>
+                <p className="pp-drawer-lead">
+                  {t("popup.viewer.details.intro")}
+                </p>
+                <DrawerSection title={t("popup.details.whatShoppersSee")}>
+                  <div className="pp-drawer-options">
+                    {LIGHTBOX_VIEWERS.map((v) => (
+                      <DetailOption
+                        key={v}
+                        tone="is-info"
+                        name={t(`popup.viewer.${v}`)}
+                        current={popup.style.viewer === v}
+                        art={
+                          v === "classic" ? (
+                            <Shot name="lightbox-classic" />
+                          ) : v === "story" ? (
+                            <Shot name="lightbox-story" />
+                          ) : (
+                            <Shot name="lightbox-reels" />
+                          )
+                        }
+                      >
+                        {t(`popup.viewer.${v}Help`)}
+                      </DetailOption>
+                    ))}
+                  </div>
+                </DrawerSection>
+                <DrawerSection title={t("popup.details.goodToKnow")}>
+                  <ul className="pp-drawer-list">
+                    <li>{t("popup.shape.storyHelp")}</li>
+                    <li>{t("popup.controls.help")}</li>
+                    <li>{t("popup.viewer.singleClassic")}</li>
+                  </ul>
+                </DrawerSection>
+              </>
+            }
+          >
+            {t(`popup.viewer.${popup.style.viewer}Short`)}
+          </LayoutCallout>
           {viewerIsStory(popup.style.viewer) && (
             <SelectInput
               label={t("popup.swipe")}

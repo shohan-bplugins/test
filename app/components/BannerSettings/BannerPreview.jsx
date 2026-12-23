@@ -4,13 +4,15 @@
  * Drawn inside the customizer's device frame as a store page with the banner
  * on it, the way svpBannerMount in svp-player.js draws it: the video muted
  * and looping behind the text, the shoppable product cards under the text and
- * the sound button in the corner. The cards show the product details cached
- * on each tag; the storefront reads them live from the theme.
+ * the sound button in the corner. The cards use the storefront's markup and
+ * stylesheet in the chosen card style, with the product details cached on
+ * each tag; the storefront reads them live from the theme.
  */
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { videoSource, youTubeId, vimeoId, fallbackPoster } from "../../utils/popupSettings";
 import { tagsForItem } from "../../utils/shoppable";
+import { SHOP_CSS } from "../ShoppableSettings/shopCss";
 
 // Mirrors svpBannerInjectCss (storefront). Scoped under .bnp so nothing
 // leaks into the admin.
@@ -32,12 +34,14 @@ const BANNER_CSS = `
 .bnp-title{margin:0;font-size:32px;font-weight:700;line-height:1.15;text-shadow:0 1px 12px rgba(0,0,0,.25)}
 .bnp-body{margin:0;font-size:15px;line-height:1.5;opacity:.95}
 .bnp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;padding:0 22px;border-radius:999px;background:var(--bn-bbg);color:var(--bn-bfg);font-size:14px;font-weight:600;text-decoration:none}
-.bnp-shop{display:flex;flex-direction:column;gap:8px;width:min(328px,100%);margin-top:8px}
-.bnp-card{display:flex;align-items:center;height:80px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.25);color:#111;text-align:left}
-.bnp-card img,.bnp-card-noimg{width:80px;height:80px;flex:none;object-fit:contain;background:#fff;display:block}
-.bnp-card-text{display:flex;flex-direction:column;min-width:0;padding:0 16px}
-.bnp-card-title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bnp-card-price{font-size:12.5px;color:#333;margin-top:4px}
+.bnp-shop{position:relative;width:min(328px,100%);margin-top:8px}
+.bnp-a-right .bnp-shop{align-self:flex-end}
+.bnp-shop .svp-shop{position:relative;inset:auto;z-index:auto}
+.bnp-shop .svp-shop-cards{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:100%;flex-direction:column;overflow:visible;scroll-snap-type:none}
+.bnp-shop .svp-shop:not(.svp-shop-full) .svp-shop-cards{align-items:flex-start;top:auto!important;bottom:auto!important;left:auto!important;right:auto!important;transform:none}
+.bnp-shop .svp-shop-st-card:not(.svp-shop-full) .svp-shop-card,.bnp-shop .svp-shop-st-bar:not(.svp-shop-full) .svp-shop-card{width:100%}
+.bnp-shop .svp-shop-st-card:not(.svp-shop-full) .svp-shop-card-title{max-width:none}
+.bnp-shop .svp-shop-card-text{text-align:left}
 .bnp-ctrl{position:absolute;z-index:3;display:flex;gap:8px}
 .bnp-cp-top-right{top:16px;right:16px}.bnp-cp-top-left{top:16px;left:16px}
 .bnp-cp-bottom-right{bottom:16px;right:16px}.bnp-cp-bottom-left{bottom:16px;left:16px}
@@ -73,6 +77,11 @@ const icon = (d) => (
   </svg>
 );
 const ICON_PLAY = icon("M8 5v14l11-7z");
+const ICON_PLUS = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
 const ICON_PAUSE = icon("M7 5h3.5v14H7zM13.5 5H17v14h-3.5z");
 const ICON_FS = icon("M6 14c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1h3c.55 0 1-.45 1-1s-.45-1-1-1H7v-2c0-.55-.45-1-1-1zm0-4c.55 0 1-.45 1-1V7h2c.55 0 1-.45 1-1s-.45-1-1-1H6c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1zm11 7h-2c-.55 0-1 .45-1 1s.45 1 1 1h3c.55 0 1-.45 1-1v-3c0-.55-.45-1-1-1s-1 .45-1 1v2zM14 6c0 .55.45 1 1 1h2v2c0 .55.45 1 1 1s1-.45 1-1V6c0-.55-.45-1-1-1h-3c-.55 0-1 .45-1 1z");
 
@@ -164,7 +173,7 @@ export default function BannerPreview({ banner, video, shoppable, device = "desk
 
   return (
     <div className={`ppv-stage ppv-dev-${device}`}>
-      <style>{BANNER_CSS}</style>
+      <style>{SHOP_CSS + BANNER_CSS}</style>
       <div className="ppv-page">
         <div className="ppv-header" aria-hidden="true">
           <span className="ppv-logo" />
@@ -211,16 +220,35 @@ export default function BannerPreview({ banner, video, shoppable, device = "desk
                 </a>
               )}
               {cards.length > 0 && (
+                // The storefront's own card markup and styles (svpShopAttach),
+                // in the card style picked in Shoppable video. Like the store:
+                // always cards, stacked under the text whatever the position.
                 <div className="bnp-shop">
-                  {cards.map((tag) => (
-                    <div key={tag.id} className="bnp-card">
-                      {tag.image ? <img src={tag.image} alt="" /> : <span className="bnp-card-noimg" />}
-                      <span className="bnp-card-text">
-                        <span className="bnp-card-title">{tag.title}</span>
-                        {tag.price && <span className="bnp-card-price">{tag.price}</span>}
-                      </span>
+                  <div
+                    className={`svp-shop svp-shop-l-card svp-shop-pos-bottom-left svp-shop-st-${shoppable.cardStyle || "card"} svp-shop-bare${cards.length > 1 ? " svp-shop-many" : ""}`}
+                    style={{
+                      "--svp-shop-accent": shoppable.accent,
+                      "--svp-shop-accent-text": shoppable.accentText,
+                    }}
+                  >
+                    <div className="svp-shop-cards">
+                      {cards.map((tag) => (
+                        <div key={tag.id} className="svp-shop-card svp-shop-in">
+                          <span className="svp-shop-card-main">
+                            {tag.image ? <img src={tag.image} alt="" /> : <span className="svp-shop-card-noimg" />}
+                            <span className="svp-shop-card-text">
+                              <span className="svp-shop-card-title">{tag.title}</span>
+                              <span className="svp-shop-card-price">{tag.price}</span>
+                            </span>
+                          </span>
+                          <span className="svp-shop-card-add">
+                            {ICON_PLUS}
+                            <span className="svp-shop-card-add-t">{t("shoppable.preview.add")}</span>
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -1,0 +1,422 @@
+/* "Learn more" callouts and their side panel (LearnMore.jsx). */
+.pp-callout {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid;
+  border-inline-start-width: 4px;
+  animation: pp-callout-in 0.2s ease-out;
+}
+.pp-callout.is-kept {
+  background: #f0fdf5;
+  border-color: #b4fed2;
+  border-inline-start-color: #29845a;
+}
+.pp-callout.is-hidden {
+  background: #fff8eb;
+  border-color: #ffe2a8;
+  border-inline-start-color: #e8a100;
+}
+.pp-callout.is-info {
+  background: #f0f7ff;
+  border-color: #c4dfff;
+  border-inline-start-color: #2563eb;
+}
+.pp-callout.is-info .pp-callout-icon {
+  background: #2563eb;
+}
+.pp-callout-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.pp-callout.is-kept .pp-callout-icon {
+  background: #29845a;
+}
+.pp-callout.is-hidden .pp-callout-icon {
+  background: #e8a100;
+}
+.pp-callout-icon svg {
+  width: 14px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pp-callout-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pp-callout-title {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 20px;
+  color: #303030;
+}
+/* A one-sentence summary, then Learn more (it opens the side panel). */
+.pp-callout-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: #4a4a4a;
+}
+.pp-callout-more {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 17px;
+  color: #005bd3;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pp-callout-more:hover {
+  text-decoration: underline;
+}
+.pp-callout-more:focus-visible {
+  outline: 2px solid #005bd3;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ── Side panel with a note's full text ──
+   Slides in from the right like the storefront's Shoppable product panel
+   (svp-shop-sheet / svp-shop-panel); a sheet from the bottom when narrow. */
+.pp-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  justify-content: flex-end;
+  color: #303030;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pp-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+.pp-drawer.is-open .pp-drawer-backdrop {
+  opacity: 1;
+}
+.pp-drawer-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100% - 16px));
+  height: calc(100% - 16px);
+  margin: 8px;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  transform: translateX(calc(100% + 16px));
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  outline: 0;
+}
+.pp-drawer.is-open .pp-drawer-panel {
+  transform: none;
+}
+.pp-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px 14px 16px;
+  border-bottom: 1px solid #ebebeb;
+  border-top: 4px solid;
+}
+.pp-drawer-panel.is-info .pp-drawer-head {
+  border-top-color: #2563eb;
+  background: #f0f7ff;
+}
+.pp-drawer-panel.is-kept .pp-drawer-head {
+  border-top-color: #29845a;
+  background: #f0fdf5;
+}
+.pp-drawer-panel.is-hidden .pp-drawer-head {
+  border-top-color: #e8a100;
+  background: #fff8eb;
+}
+.pp-drawer-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 22px;
+}
+.pp-drawer-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #4a4a4a;
+  cursor: pointer;
+}
+.pp-drawer-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.pp-drawer-close:focus-visible {
+  outline: 2px solid #005bd3;
+  outline-offset: 1px;
+}
+.pp-drawer-close svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.pp-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  overscroll-behavior: contain;
+}
+.pp-drawer-lead {
+  margin: 0 0 20px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #303030;
+}
+.pp-drawer-section + .pp-drawer-section {
+  margin-top: 22px;
+}
+.pp-drawer-h {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #616161;
+}
+.pp-drawer-art {
+  margin: 0 0 10px;
+  line-height: 0;
+}
+.pp-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #1f2124;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.pp-drawer-figs {
+  display: grid;
+  gap: 14px;
+}
+.pp-drawer-fig {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+  background: #fafafa;
+}
+.pp-drawer-fig.is-current {
+  border-color: #e8a100;
+  background: #fff8eb;
+}
+.pp-drawer-fig figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pp-drawer-fig-cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 20px;
+}
+.pp-drawer-fig-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: #4a4a4a;
+}
+.pp-drawer-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #303030;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pp-drawer-best {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed #dcdcdc;
+  font-size: 12px;
+  line-height: 18px;
+  color: #303030;
+}
+.pp-drawer-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pp-drawer-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.pp-drawer-legend-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pp-drawer-legend-state {
+  flex: none;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e3f1df;
+  color: #0c5132;
+  font-size: 11px;
+  font-weight: 600;
+}
+.pp-drawer-legend li.is-off {
+  color: #8a8a8a;
+}
+.pp-drawer-legend li.is-off .pp-drawer-legend-state {
+  background: #f1f1f1;
+  color: #616161;
+}
+.pp-drawer-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #4a4a4a;
+}
+.pp-drawer-list li + li {
+  margin-top: 8px;
+}
+.pp-drawer-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #4a4a4a;
+}
+.pp-drawer-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pp-drawer-option {
+  padding: 12px;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+  background: #fafafa;
+}
+.pp-drawer-option.is-current.is-kept {
+  background: #f0fdf5;
+  border-color: #29845a;
+}
+.pp-drawer-option.is-current.is-info {
+  background: #f0f7ff;
+  border-color: #2563eb;
+}
+.pp-drawer-option.is-current.is-hidden {
+  background: #fff8eb;
+  border-color: #e8a100;
+}
+.pp-drawer-option-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #616161;
+}
+.pp-drawer-option-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 20px;
+}
+.pp-drawer-option-title .pp-callout-icon {
+  width: 18px;
+  height: 18px;
+}
+.pp-drawer-option-title .pp-callout-icon svg {
+  width: 12px;
+}
+.pp-drawer-panel .pp-callout-icon {
+  background: #2563eb;
+}
+.pp-drawer-panel.is-kept .pp-drawer-head .pp-callout-icon,
+.pp-drawer-option.is-kept .pp-callout-icon {
+  background: #29845a;
+}
+.pp-drawer-panel.is-hidden .pp-drawer-head .pp-callout-icon,
+.pp-drawer-option.is-hidden .pp-callout-icon {
+  background: #e8a100;
+}
+@media (max-width: 520px) {
+  .pp-drawer {
+    align-items: flex-end;
+  }
+  .pp-drawer-panel {
+    width: 100%;
+    height: auto;
+    max-height: 88vh;
+    max-height: 88dvh;
+    margin: 0;
+    border-radius: 18px 18px 0 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes pp-callout-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-callout,
+  .pp-drawer-backdrop,
+  .pp-drawer-panel {
+    transition: none;
+    animation: none;
+  }
+}

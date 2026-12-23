@@ -678,3 +678,119 @@
 .pp-tab-dot.is-on {
   background: var(--p-color-bg-fill-success, #29845a);
 }
+
+/* ── Trigger cards (grid players): Button / Thumbnail ──────────────────── */
+
+.pp-trigger-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Each card carries its own tone: amber when the layout is hidden, green
+   when it is kept. The chosen card takes it on its border and background. */
+.pp-trigger-card {
+  --pp-tone: #b28400;
+  --pp-tone-text: #8a4b00;
+  --pp-tone-bg: #fff8eb;
+  --pp-tone-chip: #ffeac2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--p-color-border, #e3e3e3);
+  border-radius: 10px;
+  background: var(--p-color-bg-surface, #fff);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  min-width: 0;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.pp-trigger-card.is-kept {
+  --pp-tone: #29845a;
+  --pp-tone-text: #0c5132;
+  --pp-tone-bg: #f0fdf5;
+  --pp-tone-chip: #cdfee1;
+}
+
+.pp-trigger-card:hover {
+  border-color: #b5b5b5;
+  background: #fafafa;
+}
+
+.pp-trigger-card:focus-visible {
+  outline: 2px solid var(--p-color-border-focus, #005bd3);
+  outline-offset: 2px;
+}
+
+.pp-trigger-card.is-active {
+  border-color: var(--pp-tone);
+  background: var(--pp-tone-bg);
+  box-shadow: 0 0 0 1px var(--pp-tone);
+}
+
+.pp-trigger-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Radio dot: an empty ring, filled with the card's tone when chosen. */
+.pp-trigger-radio {
+  box-sizing: border-box;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #8a8a8a;
+  background: #fff;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.pp-trigger-card.is-active .pp-trigger-radio {
+  border: 5px solid var(--pp-tone);
+}
+
+.pp-trigger-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #303030;
+}
+
+/* "Layout kept" / "Layout hidden". */
+.pp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--pp-tone-text);
+  background: var(--pp-tone-chip);
+}
+.pp-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-trigger-card {
+    transition: none;
+    animation: none;
+  }
+}
