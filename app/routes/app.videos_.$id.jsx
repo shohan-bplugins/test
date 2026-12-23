@@ -61,7 +61,7 @@ import ShareSettings, {
   useShareLabel,
 } from "../components/ShareSettings/ShareSettings";
 import { attachSharePreview } from "../components/ShareSettings/sharePreview";
-import { normalizeShare } from "../utils/shareSettings";
+import { floatShareForTile, normalizeShare } from "../utils/shareSettings";
 import {
   fetchShopProducts,
   refreshTags,
@@ -4197,6 +4197,16 @@ const Customize = () => {
     () => (shareControlsOff ? { ...share, placement: "overlay" } : share),
     [share, shareControlsOff],
   );
+  // Grid tiles that hide the control bar (self-playing tiles with corner
+  // controls, or tiles that open the popup) float the Share button, as the
+  // storefront does (svpShareFloat).
+  const tileShare = useMemo(
+    () =>
+      cornerProps.cornerControls || gridOpener
+        ? floatShareForTile(previewShare)
+        : previewShare,
+    [previewShare, cornerProps, gridOpener],
+  );
   useEffect(() => {
     if (!player) return undefined;
     return attachSharePreview(player, previewShare, shareLabel);
@@ -6196,7 +6206,7 @@ const Customize = () => {
                                   <ClientOnly fallback={skeletonLoaderJSX}>
                                     {() => (
                                       <PlyrGridItem
-                                        share={previewShare}
+                                        share={tileShare}
                                         shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}
@@ -6275,7 +6285,7 @@ const Customize = () => {
                                   <ClientOnly fallback={skeletonLoaderJSX}>
                                     {() => (
                                       <PlyrGridItem
-                                        share={previewShare}
+                                        share={tileShare}
                                         shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}
@@ -6404,7 +6414,7 @@ const Customize = () => {
                                   <ClientOnly fallback={skeletonLoaderJSX}>
                                     {() => (
                                       <PlyrGridItem
-                                        share={previewShare}
+                                        share={tileShare}
                                         shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}

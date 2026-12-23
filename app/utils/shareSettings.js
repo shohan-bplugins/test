@@ -82,6 +82,22 @@ export function normalizeShare(raw) {
   };
 }
 
+/**
+ * Share settings for a multiple-player tile that hides Plyr's control bar:
+ * one that plays by itself (hover / active / all playback swaps the bar for
+ * sound and pause circles in the top-right corner) or one that opens the
+ * popup. A button in the bar would never be seen there, so it floats at the
+ * top left instead, clear of those circles; a floating spot on the left or
+ * middle right is kept. Mirrors svpShareFloat in svp-player.js.
+ */
+export function floatShareForTile(share) {
+  if (!share || typeof share !== "object") return share;
+  const keep = ["top-left", "middle-left", "middle-right"];
+  return keep.includes(share.placement)
+    ? share
+    : { ...share, placement: "top-left" };
+}
+
 // utm_source for each target; copy is reported as "copy_link".
 const UTM_SOURCE = {
   copy: "copy_link",

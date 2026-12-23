@@ -3233,6 +3233,22 @@ function svpShareConfig(options) {
   };
 }
 
+// options for a multiple-player tile that hides Plyr's control bar: one
+// that plays by itself (svpTileCtrls swaps the bar for corner circles at the
+// top right) or one that opens the popup. A Share button in the bar would
+// never be seen, so it floats at the top left, clear of those circles; a
+// floating spot on the left or middle right is kept. Mirrors
+// floatShareForTile in app/utils/shareSettings.js.
+function svpShareFloat(options) {
+  var s = options && options.share;
+  if (!s || typeof s !== "object") return options;
+  if (["top-left", "middle-left", "middle-right"].indexOf(s.placement) !== -1)
+    return options;
+  return Object.assign({}, options, {
+    share: Object.assign({}, s, { placement: "top-left" }),
+  });
+}
+
 // The app's public host, where the video share page (/share/<id>) lives.
 // The same host the settings and tracking calls above use.
 var SVP_APP_ORIGIN = "https://shopify-video-app-test.bplugins.com";
@@ -3412,13 +3428,21 @@ function svpShareLabel(network) {
 // What gets shared is the video's share page (/share/<id>), so social sites
 // show the video, with the store page (UTM-tagged) as its way back to the
 // store. Safe to call more than once for the same player.
-function svpShareAttach(player, options, image, id, item) {
+// `own` (optional) is for viewers without a Plyr control bar, such as the
+// story viewer: { container, button, onOpen, onClose }. Its button opens the
+// menu, and the menu sits in `container`, below the button. There `image`
+// and `item` may be functions, read each time the menu opens, so the link
+// follows the story on screen.
+function svpShareAttach(player, options, image, id, item, own) {
   var cfg = svpShareConfig(options);
-  if (!cfg || !player) return;
+  if (!cfg || (!player && !own)) return;
   svpShareLoadOrigin();
+  var val = function (v) {
+    return typeof v === "function" ? v() : v;
+  };
   var shareUrl = function (network) {
     var store = svpSharePageUrl(network, cfg.utm);
-    return svpShareVideoUrl(svpShareBase(), id, store, item) || store;
+    return svpShareVideoUrl(svpShareBase(), id, store, val(item)) || store;
   };
   if (!document.getElementById("svp-share-css")) {
     var styleEl = document.createElement("style");
@@ -3428,19 +3452,30 @@ function svpShareAttach(player, options, image, id, item) {
   }
 
   var build = function () {
-    var container = player.elements && player.elements.container;
+    var container = own
+      ? own.container
+      : player.elements && player.elements.container;
     if (!container || container.querySelector(".svp-share-host")) return;
     var bar =
+      !own &&
       cfg.placement === "controls" &&
       container.querySelector(".plyr__controls");
     // Plyr builds an empty bar when every control is off: that counts as none.
     if (bar && !bar.querySelector(".plyr__controls__item")) bar = null;
     // The control bar is turned off (or not built yet for a YouTube/Vimeo
     // player): float the button instead of losing it. "ready" retries.
-    if (cfg.placement === "controls" && !bar && !player.ready) return;
+    if (!own && cfg.placement === "controls" && !bar && !player.ready) return;
     var inBar = !!bar;
 
-    var btn = document.createElement("button");
+    var btn = own ? own.button : document.createElement("button");
+    if (own) {
+      btn.setAttribute("aria-label", svpT("share"));
+      btn.setAttribute("aria-haspopup", "true");
+      btn.setAttribute("aria-expanded", "false");
+      btn.title = svpT("share");
+      btn.innerHTML = SVP_SHARE_ICONS.share;
+      btn.hidden = false;
+    } else {
     btn.type = "button";
     btn.className = inBar
       ? "plyr__controls__item plyr__control svp-share-btn svp-share-ctl"
@@ -3452,6 +3487,7 @@ function svpShareAttach(player, options, image, id, item) {
       SVP_SHARE_ICONS.share +
       (inBar ? '<span class="plyr__tooltip">' + svpT("share") + "</span>" : "");
     if (!inBar) btn.title = svpT("share");
+    }
 
     var menu = document.createElement("ul");
     menu.className = "svp-share-menu";
@@ -3530,7 +3566,7 @@ function svpShareAttach(player, options, image, id, item) {
         } else {
           // Refresh the link in case the page URL changed since the popup
           // opened (a variant picked, for example).
-          var href = svpShareLink(network, url, title, image);
+          var href = svpShareLink(network, url, title, val(image));
           el.href = href;
           // On a computer the network's share page opens in a small window
           // with the link filled in. On a phone the link is followed as is,
@@ -3580,7 +3616,7 @@ function svpShareAttach(player, options, image, id, item) {
     function open() {
       items.forEach(function (it) {
         if (it.el.tagName === "A") {
-          var href = svpShareLink(it.network, shareUrl(it.network), title, image);
+          var href = svpShareLink(it.network, shareUrl(it.network), title, val(image));
           // No shareable page (not http/https): hide the target rather than
           // leave a link that points back at this page.
           it.el.parentNode.hidden = !href;
@@ -3593,6 +3629,7 @@ function svpShareAttach(player, options, image, id, item) {
       btn.setAttribute("aria-expanded", "true");
       container.classList.add("svp-share-open");
       document.addEventListener("pointerdown", onDocDown, true);
+      if (own && own.onOpen) own.onOpen();
       var first = menu.querySelector("li:not([hidden]) .svp-share-item");
       if (first) first.focus({ preventScroll: true });
     }
@@ -3602,6 +3639,7 @@ function svpShareAttach(player, options, image, id, item) {
       btn.setAttribute("aria-expanded", "false");
       container.classList.remove("svp-share-open");
       document.removeEventListener("pointerdown", onDocDown, true);
+      if (own && own.onClose) own.onClose();
       if (refocus) btn.focus({ preventScroll: true });
     }
 
@@ -3637,13 +3675,17 @@ function svpShareAttach(player, options, image, id, item) {
     });
 
     var root = svpShareHost(container);
-    if (inBar) {
+    if (own) {
+      // The viewer's own button is already in place; let it close the menu.
+      own.close = close;
+    } else if (inBar) {
       var fs = bar.querySelector('[data-plyr="fullscreen"]');
       bar.insertBefore(btn, fs || null);
     } else {
       root.appendChild(btn);
     }
     root.appendChild(menu);
+    if (own) return;
     // Fullscreen moves the player; a menu left open would sit in the wrong place.
     player.on("enterfullscreen", function () {
       close(false);
@@ -3654,7 +3696,7 @@ function svpShareAttach(player, options, image, id, item) {
   };
 
   build();
-  if (typeof player.on === "function") player.on("ready", build);
+  if (player && typeof player.on === "function") player.on("ready", build);
 }
 
 function watermarkInit(player, content, plyrWrapper, color) {
@@ -4325,7 +4367,8 @@ function svpShopAttach(player, data, itemId, host) {
     }
 
     // Full-screen viewing (Plyr fullscreen, a popup / lightbox, stories):
-    // the products become a wide bar along the bottom of the video.
+    // the cards keep the merchant's chosen style; only "Below" becomes a
+    // wide bar along the bottom of the video (see `on` below).
     var setFull = function () {
       if (ctx.dead) return;
       var fs = !bare && svpShopIsFs(container);
@@ -4347,9 +4390,12 @@ function svpShopAttach(player, data, itemId, host) {
       );
       ctx.inDialog = inDialog;
       // The banner (a host element beside its text) keeps the chosen style
-      // too; the story viewer stays the bar.
-      var on =
-        (bare && !host) || fs || (inDialog && ctx.cfg.position === "below");
+      // too; the story viewer stays the bar. Fullscreen keeps it as well
+      // (as the admin preview does): forcing the wide bar there made every
+      // style the same full-width strip. Only "Below", which has no room
+      // under a fullscreen video, still turns into the bar.
+      var below = ctx.cfg.position === "below";
+      var on = (bare && !host) || ((fs || inDialog) && below);
       if (on !== ctx.full) {
         ctx.full = on;
         layer.classList.toggle("svp-shop-full", on);
@@ -6793,6 +6839,10 @@ function svpPopupInjectCss() {
     ".svp-pp-sbtn,.svp-pp-story .svp-pp-close{position:relative;top:auto;right:auto;flex:none;width:36px;height:36px;margin:0;border:0;border-radius:50%;background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:none}" +
     ".svp-pp-sbtn:hover,.svp-pp-story .svp-pp-close:hover{background:rgba(255,255,255,.18)}" +
     ".svp-pp-sbtn svg{width:20px;height:20px;fill:currentColor}" +
+    ".svp-pp-sbtn.svp-pp-sshare svg{fill:none;stroke:currentColor;width:19px;height:19px}" +
+    // The share menu's host (svpShareAttach) in the story viewer: over the
+    // stage, or the dialog when the button is in the top bar.
+    ".svp-pp-root .svp-share-host{position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:8!important;display:block!important;margin:0!important;padding:0!important;border:0!important;background:none!important;pointer-events:none!important}" +
     ".svp-pp-sbtn:focus-visible{outline:3px solid #fff;outline-offset:1px}" +
     // One touch surface over the whole video: tap = pause / play, swipe =
     // next / previous. The header lets clicks through except on its buttons.
@@ -7806,6 +7856,75 @@ function svpPopupMount(el, data, origUrl) {
 // opens its video in the popup instead of playing it in place. The cover
 // sits inside Plyr's box under the shoppable cards (z-index 4), so products
 // stay clickable. Mirrors PlyrGridItem's onOpen in the admin preview.
+// ── Password-protected videos unlocked on this page ──
+// The settings API withholds a locked video's url; only /api/video/:id with
+// the right password returns it. Once a shopper has unlocked a video, keep
+// what that call returned (per video id, for this page view only, never
+// stored) so every other render of the same video — above all the player
+// built inside the popup / lightbox, which reads the cached settings that
+// still have no url — plays it straight away instead of asking again.
+window.__svpUnlocked = window.__svpUnlocked || {};
+
+function svpRememberUnlock(id, rec) {
+  if (!id || !rec || !rec.url) return;
+  window.__svpUnlocked = window.__svpUnlocked || {};
+  window.__svpUnlocked[id] = {
+    url: rec.url,
+    poster: rec.poster || "",
+    videoType: rec.videoType || "",
+  };
+}
+
+// The settings record as it is once unlocked: the url filled in and the
+// password screen off. A copy: the cached record stays locked as served.
+function svpUnlockedRecord(data) {
+  var u = data && data.id && (window.__svpUnlocked || {})[data.id];
+  var pp = data && data.data && data.data.passwordProtected;
+  if (!u || !pp || !pp.enabled || data.url) return data;
+  var out = {};
+  Object.keys(data).forEach(function (k) {
+    out[k] = data[k];
+  });
+  out.url = u.url;
+  if (u.poster) out.poster = u.poster;
+  if (u.videoType) out.videoType = u.videoType;
+  var d = {};
+  Object.keys(data.data).forEach(function (k) {
+    d[k] = data.data[k];
+  });
+  var p = {};
+  Object.keys(pp).forEach(function (k) {
+    p[k] = pp[k];
+  });
+  p.enabled = false;
+  d.passwordProtected = p;
+  out.data = d;
+  return out;
+}
+
+// After a locked player in Lightbox mode is unlocked on the page: give the
+// popup the real video (it was set up with an empty url) and put back the
+// click-to-open cover that the locked placeholder went without. Then open the
+// lightbox, since the shopper just asked to watch it.
+function svpPopupAfterUnlock(ctx, player, wrap, rec) {
+  if (!ctx || !rec || !rec.url) return;
+  ctx.items.forEach(function (it) {
+    if (it.index !== null) return;
+    it.url = rec.url;
+    it.poster = svpPopupPoster(rec.url, rec.poster || it.poster || "");
+    it.videoType = rec.videoType || it.videoType;
+  });
+  var pause = function () {
+    try {
+      player.pause();
+    } catch (e) {}
+  };
+  svpPopupGridOpener(ctx, player, wrap, null, pause);
+  pause();
+  var btn = wrap && wrap.querySelector(".svp-pp-tileopen");
+  svpPopupOpen(ctx, 0, { opener: btn || undefined });
+}
+
 function svpPopupGridOpener(ctx, player, wrap, itemIndex, pauseAll) {
   if (!ctx) return;
   var k = -1;
@@ -8329,6 +8448,8 @@ function svpPopupOpen(ctx, index, opts) {
             : "") +
           '<button type="button" class="svp-pp-sbtn svp-pp-ssound"></button>' +
           '<button type="button" class="svp-pp-sbtn svp-pp-sfs"></button>' +
+          // Social share (options.share): wired by svpStoryShare.
+          '<button type="button" class="svp-pp-sbtn svp-pp-sshare" hidden></button>' +
           closeHtml +
           "</div></div>"
         : "") +
@@ -8361,6 +8482,8 @@ function svpPopupOpen(ctx, index, opts) {
         : '<button type="button" class="svp-pp-sbtn svp-pp-sfs"></button>' +
           // Sound: mute / unmute.
           '<button type="button" class="svp-pp-sbtn svp-pp-ssound"></button>' +
+          // Social share (options.share): wired by svpStoryShare.
+          '<button type="button" class="svp-pp-sbtn svp-pp-sshare" hidden></button>' +
           closeHtml) +
       "</div>" +
       unmuteHtml +
@@ -8470,6 +8593,7 @@ function svpPopupOpen(ctx, index, opts) {
     });
   if (story) {
     svpStoryBind(ctx);
+    svpStoryShare(ctx);
     svpStoryHintLater(ctx);
   }
   if (multi) {
@@ -8868,6 +8992,64 @@ function svpStoryBind(ctx) {
       { passive: false },
     );
   }
+}
+
+// The Share button in the story viewer. Stories don't build Plyr's control
+// bar (and uploaded videos skip Plyr entirely), so the player's own Share
+// button never appears there: the viewer gets one in its header instead,
+// sharing the story on screen. The story pauses while the menu is open.
+function svpStoryShare(ctx) {
+  var root = ctx.root;
+  var btn = root && root.querySelector(".svp-pp-sshare");
+  if (!btn) return;
+  var opts = ctx.data && ctx.data.options;
+  if (typeof opts === "string") {
+    try {
+      opts = JSON.parse(opts);
+    } catch (e) {
+      opts = null;
+    }
+  }
+  if (!svpShareConfig(opts)) {
+    btn.remove();
+    return;
+  }
+  var cur = function () {
+    return ctx.items[ctx.index] || {};
+  };
+  var wasPaused = false;
+  var own = {
+    // The menu goes below the button: in the stage (header over the
+    // video), or the whole dialog when the button is in the top bar.
+    container:
+      btn.closest(".svp-pp-stage") || root.querySelector(".svp-pp-dialog"),
+    button: btn,
+    onOpen: function () {
+      wasPaused = !!ctx.paused;
+      if (!wasPaused) svpStorySetPaused(ctx, true);
+    },
+    onClose: function () {
+      if (!wasPaused && ctx.root === root) svpStorySetPaused(ctx, false);
+    },
+  };
+  ctx.share = own;
+  svpShareAttach(
+    null,
+    opts,
+    function () {
+      return cur().poster;
+    },
+    ctx.id,
+    function () {
+      var i = cur().index;
+      return i === null || i === undefined ? undefined : i;
+    },
+    own,
+  );
+  // Keep the tap surface and swipe gestures off the button.
+  btn.addEventListener("pointerdown", function (e) {
+    e.stopPropagation();
+  });
 }
 
 function svpStorySetPaused(ctx, paused) {
@@ -9600,6 +9782,8 @@ function svpPopupGo(delta, fromEnd) {
   if (!ctx || ctx.items.length < 2) return;
   if (fromEnd && ctx.index + delta >= ctx.items.length) return;
   if (!delta) return;
+  // A share menu left open would share the previous story.
+  if (ctx.share && ctx.share.close) ctx.share.close(false);
   ctx.index = (ctx.index + delta + ctx.items.length) % ctx.items.length;
   svpStoryHideHint(ctx);
   ctx.muted = false;
@@ -9612,6 +9796,12 @@ function svpPopupClose(instant) {
   var ctx = window.__svpPopupOpenCtx;
   if (!ctx || !ctx.root) return;
   var root = ctx.root;
+  // Close the share menu without resuming the story being closed.
+  if (ctx.share && ctx.share.close) {
+    ctx.share.onClose = null;
+    ctx.share.close(false);
+  }
+  ctx.share = null;
   // The next opening starts from the default again (svpShopDockAuto).
   root.__svpShopFollow = undefined;
   root.__svpShopClosedOn = null;
@@ -9668,6 +9858,10 @@ if (!window.__svpPopupKeysBound) {
     function (e) {
       var ctx = window.__svpPopupOpenCtx;
       if (!ctx || !ctx.root) return;
+      // The share menu (in its shadow root) handles its own keys: Escape
+      // closes the menu, not the viewer, and arrows move between targets.
+      if (e.target && e.target.closest && e.target.closest(".svp-share-host"))
+        return;
       if (e.key === "Escape" || e.key === "Esc") {
         if (document.fullscreenElement || document.webkitFullscreenElement)
           return;
@@ -10832,8 +11026,10 @@ window.svpRefresh = function () {
 
             // Cleaned once here; everything below reads the cleaned copy.
             // Then the merchant's text is swapped for the shopper's language.
-            const data = svpLocalizeVideo(
-              svpCleanVideo(datas?.data?.find((item) => item.id == id)),
+            const data = svpUnlockedRecord(
+              svpLocalizeVideo(
+                svpCleanVideo(datas?.data?.find((item) => item.id == id)),
+              ),
             );
 
             // Do this BEFORE any provider detection below — those checks look for
@@ -11860,7 +12056,17 @@ window.svpRefresh = function () {
                       svpApplyHideEmbedUi(plyrItem, plyrWrapper);
                     }
 
-                    svpShareAttach(plyrItem, parsedOptions, mItem?.poster, id, mIdx);
+                    // Self-playing and popup-opener tiles hide the control
+                    // bar, so their Share button floats instead.
+                    svpShareAttach(
+                      plyrItem,
+                      carouselPlay !== "click" || item.__svpPopupGrid
+                        ? svpShareFloat(parsedOptions)
+                        : parsedOptions,
+                      mItem?.poster,
+                      id,
+                      mIdx,
+                    );
 
                     // Same silent decode failure as the single player — an item
                     // the browser can't play is otherwise just a black tile.
@@ -12871,6 +13077,15 @@ window.svpRefresh = function () {
                           data.data = svpLocalizeVideo(
                             svpCleanVideo(data.data),
                           );
+                          // Remember the unlock (url as saved, before the
+                          // normalising below) so the lightbox and any other
+                          // render of this video don't ask for it again.
+                          svpRememberUnlock(id, data.data);
+                          const svpUnlockRec = {
+                            url: data?.data?.url || "",
+                            poster: data?.data?.poster || "",
+                            videoType: data?.data?.videoType || "",
+                          };
                           // This response is fetched separately from the main one,
                           // so it needs the same Vimeo normalisation.
                           if (data?.data?.url) {
@@ -12940,6 +13155,15 @@ window.svpRefresh = function () {
                               data?.data?.poster,
                               id,
                             );
+                            // Lightbox mode: a click now opens the lightbox.
+                            if (item.__svpPopupGrid) {
+                              svpPopupAfterUnlock(
+                                item.__svpPopupGrid,
+                                player,
+                                videoParentElement,
+                                svpUnlockRec,
+                              );
+                            }
 
                             setTimeout(() => {
                               const wrapper = item.querySelector(".wrapper");
@@ -13015,6 +13239,15 @@ window.svpRefresh = function () {
                               );
                             if (window.__svpKeepCaptionChoice)
                               window.__svpKeepCaptionChoice(newPlayer);
+                            // Lightbox mode: a click now opens the lightbox.
+                            if (item.__svpPopupGrid) {
+                              svpPopupAfterUnlock(
+                                item.__svpPopupGrid,
+                                newPlayer,
+                                videoParentElement,
+                                svpUnlockRec,
+                              );
+                            }
                             newPlayer.on("ready", () => {
                               // `data` here is the unlock response, whose loader
                               // never selects autoPlay — so this was always
@@ -13024,8 +13257,12 @@ window.svpRefresh = function () {
                                   newPlayer,
                                   svpOuterPopup.sound,
                                 );
-                              } else if (svpOuterAutoPlay) {
-                                // force autoplay-safe state
+                              } else if (
+                                svpOuterAutoPlay &&
+                                !item.__svpPopupGrid
+                              ) {
+                                // force autoplay-safe state (not behind the
+                                // lightbox, which plays the video itself)
                                 newPlayer.muted = true;
                                 newPlayer.volume = 0;
 

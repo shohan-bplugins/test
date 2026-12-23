@@ -358,8 +358,8 @@ function PlyrEmbed({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, embedId, src, poster, muted, bare, html5, tracksKey]);
 
-  // The Share button and menu, as on the storefront. Not on the story viewer:
-  // it has no Plyr controls of its own.
+  // The Share button and menu, as on the storefront. The story viewer has no
+  // Plyr controls of its own: it gets a header button instead (storyShare).
   useEffect(() => {
     if (!plyr || bare || !share || typeof shareLabel !== "function")
       return undefined;
@@ -738,6 +738,31 @@ export default function PopupPreview({
     pausedRef.current = !was;
     setPaused(!was);
   }, []);
+  // The story viewer's Share button (mirrors svpStoryShare): its menu opens
+  // below it, in the stage (header over the video) or the whole dialog when
+  // the button is in the Lightbox top bar, and the story pauses while it is
+  // open.
+  const [storyShareBtn, setStoryShareBtn] = useState(null);
+  useEffect(() => {
+    if (!storyShareBtn || !share || typeof shareLabel !== "function")
+      return undefined;
+    let wasPaused = false;
+    return attachSharePreview(null, share, shareLabel, {
+      container:
+        storyShareBtn.closest(".svp-pp-stage") ||
+        storyShareBtn.closest(".svp-pp-dialog"),
+      button: storyShareBtn,
+      onOpen: () => {
+        wasPaused = pausedRef.current;
+        if (!wasPaused) togglePause();
+      },
+      onClose: () => {
+        if (!wasPaused && pausedRef.current) togglePause();
+      },
+    });
+    // shareLabel is a new function each render but only reads translations.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storyShareBtn, share, togglePause]);
   // Rewind / forward 10s (mirrors svpStorySeek), kept inside the video.
   const seekBy = (by) => {
     const p = playerRef.current;
@@ -1682,6 +1707,17 @@ export default function PopupPreview({
         </svg>
       </button>
     );
+    // Social share (options.share), as svpStoryShare adds it on the store.
+    const storyShare =
+      share?.enabled &&
+      share.networks?.length > 0 &&
+      typeof shareLabel === "function" ? (
+        <button
+          type="button"
+          className="svp-pp-sbtn svp-pp-sshare"
+          ref={setStoryShareBtn}
+        />
+      ) : null;
     const lbStoryBtns =
       lbStory && gal.slideshow !== false ? (
         <button
@@ -1771,6 +1807,7 @@ export default function PopupPreview({
                   {lbStoryBtns}
                   {gal.sound !== false && storySound}
                   {gal.fullscreen !== false && lbStoryFs}
+                  {storyShare}
                   {closeBtn}
                 </div>
               </div>
@@ -1874,6 +1911,7 @@ export default function PopupPreview({
                     )}
                     {/* Sound: mute / unmute. */}
                     {!lbStory && storySound}
+                    {!lbStory && storyShare}
                     {!lbStory && closeBtn}
                   </div>
                 </div>

@@ -18,10 +18,14 @@ const STYLE_ID = "svp-share-css";
  * @param {object}   player  the preview's Plyr instance
  * @param {object}   share   normalised options.share
  * @param {Function} label   (network | "share") => the text to show
+ * @param {object}   [own]   for a viewer without a Plyr control bar (the
+ *   story viewer), as svpShareAttach's `own` on the storefront:
+ *   { container, button, onOpen, onClose }. Its button opens the menu, which
+ *   sits in `container`, below the button. `player` is then unused.
  * @returns {Function} removes everything it added
  */
-export function attachSharePreview(player, share, label) {
-  const container = player?.elements?.container;
+export function attachSharePreview(player, share, label, own) {
+  const container = own ? own.container : player?.elements?.container;
   if (!container || !share?.enabled || !share.networks?.length) return () => {};
   if (!document.getElementById(STYLE_ID)) {
     const el = document.createElement("style");
@@ -30,12 +34,15 @@ export function attachSharePreview(player, share, label) {
     document.head.appendChild(el);
   }
 
-  let bar = share.placement === "controls" && container.querySelector(".plyr__controls");
+  let bar =
+    !own &&
+    share.placement === "controls" &&
+    container.querySelector(".plyr__controls");
   // Plyr builds an empty bar when every control is off: that counts as none.
   if (bar && !bar.querySelector(".plyr__controls__item")) bar = null;
   // A YouTube / Vimeo player builds its bar once ready: wait for it, as the
   // storefront does (svpShareAttach), rather than float the button.
-  if (share.placement === "controls" && !bar && !player.ready) {
+  if (!own && share.placement === "controls" && !bar && !player.ready) {
     let undo = null;
     let gone = false;
     const onReady = () => {
@@ -54,12 +61,15 @@ export function attachSharePreview(player, share, label) {
   }
   const inBar = !!bar;
 
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = inBar
-    ? "plyr__controls__item plyr__control svp-share-btn svp-share-ctl"
-    : `svp-share-btn svp-share-ov svp-share-at-${share.placement}`;
+  const btn = own ? own.button : document.createElement("button");
+  if (!own) {
+    btn.type = "button";
+    btn.className = inBar
+      ? "plyr__controls__item plyr__control svp-share-btn svp-share-ctl"
+      : `svp-share-btn svp-share-ov svp-share-at-${share.placement}`;
+  }
   btn.setAttribute("aria-label", label("share"));
+  btn.setAttribute("aria-haspopup", "true");
   btn.setAttribute("aria-expanded", "false");
   btn.innerHTML = SHARE_ICONS.share;
   const tip = document.createElement("span");
@@ -67,6 +77,7 @@ export function attachSharePreview(player, share, label) {
   tip.textContent = label("share");
   if (inBar) btn.appendChild(tip);
   else btn.title = label("share");
+  if (own) btn.hidden = false;
 
   const menu = document.createElement("ul");
   menu.className = "svp-share-menu";
@@ -120,13 +131,16 @@ export function attachSharePreview(player, share, label) {
     status.textContent = "";
     menu.hidden = !open;
     if (open) sharePlace(container, btn, menu, inBar);
+    const was = btn.getAttribute("aria-expanded") === "true";
     btn.setAttribute("aria-expanded", String(open));
     container.classList.toggle("svp-share-open", open);
+    if (own && open !== was) (open ? own.onOpen : own.onClose)?.();
   }
-  btn.addEventListener("click", (e) => {
+  const onBtn = (e) => {
     e.stopPropagation();
     toggle(menu.hidden);
-  });
+  };
+  btn.addEventListener("click", onBtn);
   menu.addEventListener("click", (e) => e.stopPropagation());
   menu.addEventListener("keydown", (e) => {
     e.stopPropagation();
@@ -138,15 +152,24 @@ export function attachSharePreview(player, share, label) {
 
   // Drawn in a shadow root over the player, as on the storefront.
   const root = shareHost(container);
-  if (inBar) bar.insertBefore(btn, bar.querySelector('[data-plyr="fullscreen"]'));
-  else root.appendChild(btn);
+  if (own) {
+    // The viewer's own button is already in place.
+  } else if (inBar) {
+    bar.insertBefore(btn, bar.querySelector('[data-plyr="fullscreen"]'));
+  } else root.appendChild(btn);
   root.appendChild(menu);
 
   return () => {
     clearTimeout(copiedTimer);
     document.removeEventListener("pointerdown", onDocDown, true);
     container.classList.remove("svp-share-open");
-    btn.remove();
+    btn.removeEventListener("click", onBtn);
+    if (own) {
+      // The button belongs to the viewer: leave it, empty and hidden.
+      btn.innerHTML = "";
+      btn.removeAttribute("title");
+      btn.hidden = true;
+    } else btn.remove();
     root.host?.remove();
   };
 }
