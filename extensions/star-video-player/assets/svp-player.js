@@ -3249,6 +3249,118 @@ function svpShareFloat(options) {
   });
 }
 
+// ── Previous / next in full screen (multiple player) ──
+// A grid / carousel / slider tile in full screen gets two arrows at its
+// sides. One moves full screen to the neighbouring video and plays it, so
+// the shopper can watch the whole set without leaving full screen. The
+// arrows sit in the player's container (the element shown full screen) and
+// fade with Plyr's controls. `list` is the group's players by item index,
+// read on each click. iPhone's own video full screen draws no page content,
+// so the arrows can't show there.
+var SVP_FSNAV_CSS =
+  ".plyr .svp-fsnav{display:none!important}" +
+  ".plyr.plyr--fullscreen-active .svp-fsnav,.plyr.plyr--fullscreen-fallback .svp-fsnav{display:flex!important}" +
+  ".plyr .svp-fsnav{all:unset;box-sizing:border-box!important;position:absolute!important;top:50%!important;z-index:4!important;" +
+  "align-items:center;justify-content:center;width:48px!important;height:48px!important;min-width:0!important;min-height:0!important;" +
+  "margin:-24px 0 0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(0,0,0,.5)!important;" +
+  "color:#fff!important;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .3s ease,background .15s ease}" +
+  ".plyr .svp-fsnav-prev{left:16px!important;right:auto!important}" +
+  ".plyr .svp-fsnav-next{right:16px!important;left:auto!important}" +
+  ".plyr .svp-fsnav:hover{background:rgba(0,0,0,.75)!important}" +
+  ".plyr .svp-fsnav:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
+  ".plyr .svp-fsnav[hidden]{display:none!important}" +
+  ".plyr .svp-fsnav svg{display:block!important;width:26px!important;height:26px!important;fill:none!important;stroke:currentColor!important;" +
+  "stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}" +
+  ".plyr.plyr--hide-controls .svp-fsnav{opacity:0;pointer-events:none}";
+
+function svpFsIsNative() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+// Leaves full screen on `cur` and enters it on `next`. A page can't hand
+// native full screen from one element to another (the first comes back when
+// the second exits), so it waits for the exit, then enters, still inside
+// the click's user activation.
+function svpFsMove(cur, next) {
+  try {
+    cur.pause();
+  } catch (e) {}
+  var enter = function () {
+    try {
+      next.fullscreen.enter();
+      var p = next.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (e) {}
+  };
+  if (!svpFsIsNative()) {
+    // Plyr's own (fallback) full screen: switch at once.
+    try {
+      cur.fullscreen.exit();
+    } catch (e) {}
+    enter();
+    return;
+  }
+  var done = false;
+  var go = function () {
+    if (done || svpFsIsNative()) return;
+    done = true;
+    document.removeEventListener("fullscreenchange", go);
+    document.removeEventListener("webkitfullscreenchange", go);
+    enter();
+  };
+  document.addEventListener("fullscreenchange", go);
+  document.addEventListener("webkitfullscreenchange", go);
+  try {
+    cur.fullscreen.exit();
+  } catch (e) {}
+  setTimeout(function () {
+    go();
+    done = true;
+    document.removeEventListener("fullscreenchange", go);
+    document.removeEventListener("webkitfullscreenchange", go);
+  }, 1500);
+}
+
+function svpFsNav(player, list, idx) {
+  var c = player && player.elements && player.elements.container;
+  if (!c || c.querySelector(".svp-fsnav")) return;
+  if (!document.getElementById("svp-fsnav-css")) {
+    var st = document.createElement("style");
+    st.id = "svp-fsnav-css";
+    st.textContent = SVP_FSNAV_CSS;
+    document.head.appendChild(st);
+  }
+  var make = function (dir) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "svp-fsnav svp-fsnav-" + (dir < 0 ? "prev" : "next");
+    b.setAttribute("aria-label", svpT(dir < 0 ? "previous" : "next"));
+    b.innerHTML = svpNavIcon("chevron", dir);
+    b.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var next = list[idx + dir];
+      if (next && next !== player) svpFsMove(player, next);
+    });
+    // Plyr shows its controls on a tap; keep a tap on an arrow from also
+    // pausing the video under it.
+    b.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation();
+    });
+    c.appendChild(b);
+    return b;
+  };
+  var prev = make(-1);
+  var next = make(1);
+  // No arrow past the first or last video.
+  var sync = function () {
+    prev.hidden = !list[idx - 1];
+    next.hidden = !list[idx + 1];
+  };
+  sync();
+  player.on("enterfullscreen", sync);
+}
+
 // The app's public host, where the video share page (/share/<id>) lives.
 // The same host the settings and tracking calls above use.
 var SVP_APP_ORIGIN = "https://shopify-video-app-test.bplugins.com";
@@ -11981,6 +12093,9 @@ window.svpRefresh = function () {
                     }
                   }
 
+                  // The group's players by item index, for the previous /
+                  // next arrows in full screen (svpFsNav).
+                  const fsNavList = [];
                   multiItems.forEach((mItem, mIdx) => {
                     let options = {
                       ...optionsBase,
@@ -12055,6 +12170,10 @@ window.svpRefresh = function () {
                     if (isYouTubeOrVimeo && parsedOptions?.hideEmbedUi) {
                       svpApplyHideEmbedUi(plyrItem, plyrWrapper);
                     }
+
+                    // Previous / next arrows while this tile is full screen.
+                    fsNavList[mIdx] = plyrItem;
+                    svpFsNav(plyrItem, fsNavList, mIdx);
 
                     // Self-playing and popup-opener tiles hide the control
                     // bar, so their Share button floats instead.
