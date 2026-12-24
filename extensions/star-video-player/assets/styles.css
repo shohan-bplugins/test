@@ -185,3 +185,24 @@
   height: 10px;
   border-radius: 3px;
 }
+
+/* ── Controls by device: every control the merchant turned on shows ──────
+   Plyr's own CSS hides the duration on phone-sized screens
+   (@media (max-width:767px) .plyr__time+.plyr__time). The player is already
+   built with only the controls the merchant turned on for this device, so
+   show them all, as the customizer preview does, and fit them with tighter
+   spacing instead. (A corner popup, the story viewer and banners trim their
+   bars on purpose, with their own !important rules, which still win.) */
+@media (max-width: 767px) {
+  .plyr__controls .plyr__time + .plyr__time {
+    display: block;
+  }
+
+  .plyr {
+    --plyr-control-spacing: 6px;
+  }
+
+  .plyr__volume input[type="range"] {
+    min-width: 44px;
+  }
+}

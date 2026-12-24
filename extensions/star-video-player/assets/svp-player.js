@@ -11664,23 +11664,21 @@ window.svpRefresh = function () {
             .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__video-wrapper > video {
                width: 100%; height: 100%; object-fit: contain;
             }
+            /* Every control the merchant turned on (Controls by device)
+               shows, as in the customizer preview: a narrow tile tightens
+               the bar instead of dropping controls. */
             @container (max-width: 480px) {
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume input[type="range"],
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__time--duration,
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="restart"],
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="rewind"],
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="fast-forward"],
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="airplay"],
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="download"] { display: none !important; }
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume { min-width: 0; width: auto; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr { --plyr-control-spacing: 5px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control { padding: 5px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control svg { width: 16px; height: 16px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume input[type="range"] { min-width: 40px; max-width: 60px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__progress__container { min-width: 40px; }
             }
             @container (max-width: 340px) {
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__time,
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="pip"] { display: none !important; }
-            }
-            @container (max-width: 240px) {
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) [data-plyr="settings"],
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume { display: none !important; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr { --plyr-control-spacing: 3px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control { padding: 4px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control svg { width: 14px; height: 14px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__time { font-size: 11px; }
             }
             .multi-item-plyr-wrap-${id} .plyr__controls .plyr__control { flex-shrink: 0; }
             `

@@ -221,8 +221,14 @@ function PlyrEmbed({
   // { go(dir), carry: ref, labels }. `carry.current` is set when the video
   // before was in full screen, so this one goes straight into it too.
   fsNav = null,
+  // The player's controls for the previewed device (Controls by device), as
+  // Plyr names them. The storefront builds the popup / lightbox player with
+  // these; a corner popup then trims them with CSS (.svp-pp-corner). Null:
+  // the old fixed set.
+  controls = null,
 }) {
   const hostRef = useRef(null);
+  const controlsKey = Array.isArray(controls) ? controls.join(",") : "";
   const [plyr, setPlyr] = useState(null);
   const capTracks = html5Tracks(provider, tracks);
   const tracksKey = capTracks
@@ -279,17 +285,23 @@ function PlyrEmbed({
           // The story viewer draws its own controls.
           controls: bare
             ? []
-            : [
-                "play-large",
-                "play",
-                "progress",
-                "current-time",
-                "mute",
-                "volume",
-                ...(capTracks.length ? ["captions"] : []),
-                "settings",
-                "fullscreen",
-              ],
+            : Array.isArray(controls)
+              ? // Plyr needs a captions button to show them (as the store
+                // adds one when the video has captions).
+                capTracks.length && !controls.includes("captions")
+                ? [...controls, "captions"]
+                : controls
+              : [
+                  "play-large",
+                  "play",
+                  "progress",
+                  "current-time",
+                  "mute",
+                  "volume",
+                  ...(capTracks.length ? ["captions"] : []),
+                  "settings",
+                  "fullscreen",
+                ],
           settings: capTracks.length
             ? ["captions", "quality", "speed"]
             : ["quality", "speed"],
@@ -375,7 +387,17 @@ function PlyrEmbed({
     };
     // tracksKey stands for capTracks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provider, embedId, src, poster, muted, bare, html5, tracksKey]);
+  }, [
+    provider,
+    embedId,
+    src,
+    poster,
+    muted,
+    bare,
+    html5,
+    tracksKey,
+    controlsKey,
+  ]);
 
   // The Share button and menu, as on the storefront. The story viewer has no
   // Plyr controls of its own: it gets a header button instead (storyShare).
@@ -422,6 +444,9 @@ const Loader = () => (
  *   it) and this draws only the dialog over it, opened by `requestOpen`
  * @param {object}  props.requestOpen { index, el }: index into `videos`; a
  *   new object each time opens it again
+ * @param {Array}   props.playerControls the player's Plyr controls for
+ *   `device` (Controls by device), as the storefront builds the popup /
+ *   lightbox player; a corner popup trims them (.svp-pp-corner)
  * @param {Array}   props.captionTracks a single upload's caption tracks
  *   ({ label, srclang, default, src }), shown in the popup / lightbox player
  */
@@ -440,6 +465,7 @@ export default function PopupPreview({
   captionTracks = null,
   share = null,
   shareLabel = null,
+  playerControls = null,
 }) {
   const t = useT("customize");
   const [open, setOpen] = useState(null); // { index, auto }
@@ -1454,6 +1480,7 @@ export default function PopupPreview({
             share={share}
             shareLabel={shareLabel}
             fsNav={galleryFsNav}
+            controls={playerControls}
           />
         ) : src === "file" ? (
           // The story viewer draws its own controls over a bare <video>.
@@ -1497,6 +1524,7 @@ export default function PopupPreview({
             share={share}
             shareLabel={shareLabel}
             fsNav={galleryFsNav}
+            controls={playerControls}
           />
         ) : iframe ? (
           <iframe

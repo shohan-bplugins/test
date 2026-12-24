@@ -6084,6 +6084,7 @@ const Customize = () => {
                     gridColumns={gridSettings?.columns}
                     gridGap={gridSettings?.gap}
                     gridViewMode={gridSettings?.viewMode}
+                    playerControls={previewGridOptions.controls}
                     storiesWrap={
                       storiesView && gridSettings?.stories?.layout === "wrap"
                     }
@@ -6096,6 +6097,7 @@ const Customize = () => {
                     share={previewShare}
                     shareLabel={shareLabel}
                     requestOpen={gridPopupReq}
+                    playerControls={previewGridOptions.controls}
                     popup={popup}
                     videos={popupVideos}
                     ratio={popupRatio}

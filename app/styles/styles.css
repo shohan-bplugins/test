@@ -351,29 +351,20 @@ body {
   max-width: none !important;
 }
 
-@container (max-width: 480px) {
-
-  /* Duration, leaving the current time. Exactly what Plyr itself drops on a
-     phone-sized viewport. */
-  .plyr__controls .plyr__time+.plyr__time {
-    display: none;
-  }
+/* Every control the merchant turned on (Controls by device) shows at every
+   width, as on the storefront (styles.css in the theme extension): the phone
+   frame tightens the bar instead of dropping the duration or the volume
+   slider. Mirrors the storefront's @media (max-width: 767px) rules. */
+.smartphone .plyr__controls .plyr__time+.plyr__time {
+  display: block;
 }
 
-@container (max-width: 380px) {
+.smartphone .plyr {
+  --plyr-control-spacing: 6px;
+}
 
-  /* The slider alone reserves 60-90px. The mute button is a sibling inside
-     .plyr__volume and stays, so the control is still reachable — which is how
-     a real phone behaves, hardware keys doing the rest. */
-  .plyr__volume input[type="range"] {
-    display: none;
-  }
-
-  /* Tightens the gaps between what is left rather than letting the row
-     overflow again. */
-  .plyr {
-    --plyr-control-spacing: 6px;
-  }
+.smartphone .plyr__volume input[type="range"] {
+  min-width: 44px;
 }
 
 

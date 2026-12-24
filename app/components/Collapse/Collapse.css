@@ -188,9 +188,22 @@
   background: var(--p-color-bg-surface-hover, #f7f7f7);
 }
 
+/* The open section's header gets an active background: a light tint of the
+   brand colour, matching its border and icon tile. */
 .svp-collapse.is-open .svp-collapse__header {
-  background: var(--p-color-bg-surface-secondary, #f7f7f7);
-  border-bottom: 1px solid var(--p-color-border-secondary, #ebebeb);
+  background: #e8f3ed;
+  background: color-mix(in srgb, var(--app-primary, #178050) 10%, #fff);
+  border-bottom: 1px solid #c5e0d1;
+  border-bottom-color: color-mix(
+    in srgb,
+    var(--app-primary, #178050) 22%,
+    #fff
+  );
+}
+
+.svp-collapse.is-open .svp-collapse__header:hover {
+  background: #dcede3;
+  background: color-mix(in srgb, var(--app-primary, #178050) 14%, #fff);
 }
 
 .svp-collapse__header:focus-visible {
