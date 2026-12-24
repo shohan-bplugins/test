@@ -3277,14 +3277,12 @@ function svpFsIsNative() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
 
-// Leaves full screen on `cur` and enters it on `next`. A page can't hand
+// Enters full screen on `next` once the page has left it. A page can't hand
 // native full screen from one element to another (the first comes back when
 // the second exits), so it waits for the exit, then enters, still inside
-// the click's user activation.
-function svpFsMove(cur, next) {
-  try {
-    cur.pause();
-  } catch (e) {}
+// the click's user activation. Plyr's own (fallback) full screen has no
+// exit to wait for: it enters at once.
+function svpFsEnterWhenOut(next) {
   var enter = function () {
     try {
       next.fullscreen.enter();
@@ -3293,37 +3291,45 @@ function svpFsMove(cur, next) {
     } catch (e) {}
   };
   if (!svpFsIsNative()) {
-    // Plyr's own (fallback) full screen: switch at once.
-    try {
-      cur.fullscreen.exit();
-    } catch (e) {}
     enter();
     return;
   }
   var done = false;
-  var go = function () {
-    if (done || svpFsIsNative()) return;
+  var stop = function () {
     done = true;
     document.removeEventListener("fullscreenchange", go);
     document.removeEventListener("webkitfullscreenchange", go);
+  };
+  var go = function () {
+    if (done || svpFsIsNative()) return;
+    stop();
     enter();
   };
   document.addEventListener("fullscreenchange", go);
   document.addEventListener("webkitfullscreenchange", go);
-  try {
-    cur.fullscreen.exit();
-  } catch (e) {}
   setTimeout(function () {
     go();
-    done = true;
-    document.removeEventListener("fullscreenchange", go);
-    document.removeEventListener("webkitfullscreenchange", go);
+    stop();
   }, 1500);
 }
 
-function svpFsNav(player, list, idx) {
+// Leaves full screen on `cur` and enters it on `next`.
+function svpFsMove(cur, next) {
+  try {
+    cur.pause();
+  } catch (e) {}
+  try {
+    cur.fullscreen.exit();
+  } catch (e) {}
+  svpFsEnterWhenOut(next);
+}
+
+// The arrow buttons themselves, in `player`'s container. `go(dir)` moves
+// to the previous (-1) / next (1) video; `has(dir)` says whether there is
+// one. Returns false when the player already has them.
+function svpFsNavButtons(player, go, has) {
   var c = player && player.elements && player.elements.container;
-  if (!c || c.querySelector(".svp-fsnav")) return;
+  if (!c || c.querySelector(".svp-fsnav")) return false;
   if (!document.getElementById("svp-fsnav-css")) {
     var st = document.createElement("style");
     st.id = "svp-fsnav-css";
@@ -3339,8 +3345,7 @@ function svpFsNav(player, list, idx) {
     b.addEventListener("click", function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
-      var next = list[idx + dir];
-      if (next && next !== player) svpFsMove(player, next);
+      if (has(dir)) go(dir);
     });
     // Plyr shows its controls on a tap; keep a tap on an arrow from also
     // pausing the video under it.
@@ -3354,11 +3359,57 @@ function svpFsNav(player, list, idx) {
   var next = make(1);
   // No arrow past the first or last video.
   var sync = function () {
-    prev.hidden = !list[idx - 1];
-    next.hidden = !list[idx + 1];
+    prev.hidden = !has(-1);
+    next.hidden = !has(1);
   };
   sync();
   player.on("enterfullscreen", sync);
+  return true;
+}
+
+function svpFsNav(player, list, idx) {
+  svpFsNavButtons(
+    player,
+    function (dir) {
+      var next = list[idx + dir];
+      if (next && next !== player) svpFsMove(player, next);
+    },
+    function (dir) {
+      return !!list[idx + dir];
+    },
+  );
+}
+
+// The same arrows on the player inside a popup / lightbox gallery, used
+// when the shopper puts that player in full screen with Plyr's own button.
+// The gallery builds a new player for each video, so an arrow leaves full
+// screen, moves the gallery on (svpPopupGo) and marks ctx.fsCarry;
+// svpPopupShow then puts the new video in full screen (svpPopupFsResume).
+function svpPopupFsNav(ctx, p) {
+  if (!ctx || ctx.items.length < 2) return;
+  svpFsNavButtons(
+    p,
+    function (dir) {
+      if (window.__svpPopupOpenCtx !== ctx) return;
+      try {
+        p.pause();
+      } catch (e) {}
+      try {
+        p.fullscreen.exit();
+      } catch (e) {}
+      ctx.fsCarry = true;
+      svpPopupGo(dir);
+    },
+    function () {
+      // The gallery wraps round: there is always another video.
+      return ctx.items.length > 1;
+    },
+  );
+}
+function svpPopupFsResume(ctx, p) {
+  if (!ctx.fsCarry) return;
+  ctx.fsCarry = false;
+  svpFsEnterWhenOut(p);
 }
 
 // The app's public host, where the video share page (/share/<id>) lives.
@@ -6881,12 +6932,10 @@ function svpPopupInjectCss() {
     // A horizontal row that scrolls when it overflows. Alignment uses auto
     // margins (not justify-content), so a scrolled row is never clipped.
     ".svp-pp-swrap,.svp-pp-swrap *{box-sizing:border-box}" +
-    // Responsive bubbles: the row is a size container, and each bubble takes
-    // its share of the row's width (--svp-pp-fit), never more than the
-    // merchant's size (--svp-pp-bmax) nor less than 52px. Below that the row
-    // scrolls, with faded edges and (on desktop) arrows.
-    ".svp-pp-swrap{position:relative;width:100%;container-type:inline-size;--svp-pp-g:var(--svp-pp-sgap,16px);--svp-pp-bmax:var(--svp-pp-bs,80px);--svp-pp-fit:calc((100cqi - 8px - (var(--svp-pp-n,5) - 1) * var(--svp-pp-g)) / var(--svp-pp-n,5) - 10px);--svp-pp-bz:clamp(min(52px,var(--svp-pp-bmax)),var(--svp-pp-fit),var(--svp-pp-bmax))}" +
-    "@supports not (width:1cqi){.svp-pp-swrap{--svp-pp-bz:var(--svp-pp-bmax)}}" +
+    // Bubbles are always exactly the merchant's size (--svp-pp-bs) on every
+    // screen; they never shrink to fit. When they overflow, the row scrolls,
+    // with faded edges and (on desktop) arrows.
+    ".svp-pp-swrap{position:relative;width:100%;--svp-pp-g:var(--svp-pp-sgap,16px);--svp-pp-bmax:var(--svp-pp-bs,80px);--svp-pp-bz:var(--svp-pp-bmax)}" +
     ".svp-pp-stories{display:flex;gap:var(--svp-pp-g);width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 4px 8px;scroll-padding-inline:4px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}" +
     ".svp-pp-swrap.svp-pp-ovl .svp-pp-stories{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px);mask-image:linear-gradient(to right,transparent,#000 40px)}" +
     ".svp-pp-swrap.svp-pp-ovr .svp-pp-stories{-webkit-mask-image:linear-gradient(to left,transparent,#000 40px);mask-image:linear-gradient(to left,transparent,#000 40px)}" +
@@ -6907,14 +6956,10 @@ function svpPopupInjectCss() {
     ".svp-pp-bubble:hover .svp-pp-ring{transform:scale(1.05)}" +
     ".svp-pp-bubble:focus-visible{outline:none}.svp-pp-bubble:focus-visible .svp-pp-ring{outline:3px solid var(--svp-pp-r2,#dd2a7b);outline-offset:2px}" +
     ".svp-pp-blabel{display:block;max-width:100%;font-size:clamp(11px,calc(var(--svp-pp-bz) * .16),13px);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
-    "@media(max-width:767px){.svp-pp-swrap{--svp-pp-bmax:calc(var(--svp-pp-bs,80px) * .82);--svp-pp-g:min(var(--svp-pp-sgap,16px),12px)}}" +
-    // "Wrap onto more rows": every bubble shows. Full size on wider screens;
-    // on a phone sized so up to 4 fit per row (--svp-pp-nw).
-    ".svp-pp-swrap.svp-pp-wrap{--svp-pp-bz:var(--svp-pp-bmax)}" +
+    // "Wrap onto more rows": every bubble shows, at the merchant's size.
     ".svp-pp-wrap .svp-pp-stories{flex-wrap:wrap;overflow:visible;row-gap:14px;justify-content:center}" +
     ".svp-pp-wrap .svp-pp-stories>*{margin:0!important}" +
     ".svp-pp-wrap .svp-pp-st-left{justify-content:flex-start}.svp-pp-wrap .svp-pp-st-right{justify-content:flex-end}" +
-    "@media(max-width:767px){.svp-pp-swrap.svp-pp-wrap{--svp-pp-n:var(--svp-pp-nw,4);--svp-pp-bz:clamp(min(52px,var(--svp-pp-bmax)),var(--svp-pp-fit),var(--svp-pp-bmax))}}" +
     // ── Stories: the viewer ──
     // A 9:16 frame with progress bars and a header over the video; tap the
     // left third for the previous video, elsewhere for the next, hold to pause.
@@ -7455,11 +7500,7 @@ function svpStoryBubblesHtml(ctx) {
   return (
     '<div class="svp-pp-swrap' +
     (wrap ? " svp-pp-wrap" : "") +
-    '" style="--svp-pp-n:' +
-    ctx.items.length +
-    ";--svp-pp-nw:" +
-    Math.min(4, ctx.items.length) +
-    ";--svp-pp-bs:" +
+    '" style="--svp-pp-bs:' +
     t.bubbleSize +
     "px;--svp-pp-sgap:" +
     gap +
@@ -9648,6 +9689,10 @@ function svpPopupShow(ctx) {
 
   svpPopupWhenPlayer(ctx, function (p) {
     svpPopupFitNatural(ctx, p, item);
+    // Previous / next arrows while this player is in full screen, and
+    // full screen carried over from the video before (svpPopupFsNav).
+    svpPopupFsNav(ctx, p);
+    svpPopupFsResume(ctx, p);
     if (!story && ctx.cfg.mode === "lightbox") {
       try {
         ["play", "playing", "pause", "ended", "volumechange"].forEach(
@@ -9925,6 +9970,7 @@ function svpPopupClose(instant) {
   cancelAnimationFrame(ctx.progRaf);
   ctx.navHover = false;
   ctx.expanded = false;
+  ctx.fsCarry = false;
   svpLbToolsUnbind(ctx, root);
   svpPopupStopPlayer(ctx);
   svpStoryReleasePool(ctx);
@@ -12030,6 +12076,8 @@ window.svpRefresh = function () {
                         let isHovering = false;
 
                         const advance = () => {
+                          // Wait while a popup / lightbox is open over it.
+                          if (window.__svpPopupOpenCtx) return;
                           pauseAllPlayers(); // ← pause all on auto-scroll
                           if (carouselLoop) {
                             carouselLoop.move(
@@ -12388,7 +12436,12 @@ window.svpRefresh = function () {
                     `multi-track-${id}-${index}`,
                   );
                   const cpItems = cpTrack ? Array.from(cpTrack.children) : [];
-                  const held = () => fsPlayers.size > 0 || pipPlayers.size > 0;
+                  // Also held while a popup / lightbox is open over the page
+                  // (a tile opened it), so the row waits behind the dialog.
+                  const held = () =>
+                    fsPlayers.size > 0 ||
+                    pipPlayers.size > 0 ||
+                    !!window.__svpPopupOpenCtx;
                   const anyPlaying = () =>
                     allPlyrInstances.some((p) => {
                       try {

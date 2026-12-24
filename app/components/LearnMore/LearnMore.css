@@ -220,6 +220,11 @@
   background: #1f2124;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
+.pp-drawer-clip {
+  margin-bottom: 14px;
+  display: block;
+  line-height: 0;
+}
 .pp-drawer-figs {
   display: grid;
   gap: 14px;

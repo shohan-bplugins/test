@@ -1,11 +1,12 @@
 /**
  * "Learn more" notes for the customize page: a tinted callout with a
  * one-sentence summary, and a side panel (slides in from the right, like the
- * storefront's Shoppable product panel) with real storefront screenshots and
- * the full explanation. Used by Popup, Lightbox and Shoppable.
+ * storefront's Shoppable product panel) with a short GIF at the top, real
+ * storefront screenshots and the full explanation. Used by Popup, Lightbox
+ * and Shoppable.
  *
- * Screenshots live in public/learn-more/, taken from the real storefront of
- * the dev store (see tutorial/tools/.lm-shot.mjs).
+ * GIFs and screenshots live in public/learn-more/, the screenshots taken from
+ * the real storefront of the dev store (see tutorial/tools/.lm-shot.mjs).
  */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -22,6 +23,31 @@ export function Shot({ name, alt = "" }) {
       loading="lazy"
       decoding="async"
     />
+  );
+}
+
+/**
+ * The looping GIF at the top of a side panel, from public/learn-more/.
+ * `still` is the screenshot shown instead to people who prefer less motion.
+ */
+export function Clip({ name, still }) {
+  return (
+    <picture className="pp-drawer-clip">
+      <source
+        media="(prefers-reduced-motion: reduce)"
+        srcSet={`/learn-more/${still}.jpg`}
+      />
+      <img
+        // A new name is a new image, so the old GIF never lingers.
+        key={name}
+        className="pp-shot"
+        src={`/learn-more/${name}.gif`}
+        alt=""
+        width="760"
+        height="475"
+        decoding="async"
+      />
+    </picture>
   );
 }
 

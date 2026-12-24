@@ -1,0 +1,190 @@
+/**
+ * Previous / next arrows on a multiple-player tile, or on the popup /
+ * lightbox gallery's player, in full screen, for the customizer preview.
+ * A copy of svpFsNav / svpPopupFsNav / svpFsEnterWhenOut in
+ * extensions/star-video-player/assets/svp-player.js: keep the two in step.
+ *
+ * The arrows sit in the player's container (the element shown full screen),
+ * show only in full screen and fade with Plyr's controls. One moves full
+ * screen to the neighbouring video and plays it. `getList` returns the
+ * group's players in display order, read on each use, since tiles come and
+ * go in the preview. `labels` = { prev, next }.
+ */
+/* eslint-disable no-var */
+var FSNAV_CSS =
+  ".plyr .svp-fsnav{display:none!important}" +
+  ".plyr.plyr--fullscreen-active .svp-fsnav,.plyr.plyr--fullscreen-fallback .svp-fsnav{display:flex!important}" +
+  ".plyr .svp-fsnav{all:unset;box-sizing:border-box!important;position:absolute!important;top:50%!important;z-index:4!important;" +
+  "align-items:center;justify-content:center;width:48px!important;height:48px!important;min-width:0!important;min-height:0!important;" +
+  "margin:-24px 0 0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(0,0,0,.5)!important;" +
+  "color:#fff!important;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .3s ease,background .15s ease}" +
+  ".plyr .svp-fsnav-prev{left:16px!important;right:auto!important}" +
+  ".plyr .svp-fsnav-next{right:16px!important;left:auto!important}" +
+  ".plyr .svp-fsnav:hover{background:rgba(0,0,0,.75)!important}" +
+  ".plyr .svp-fsnav:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
+  ".plyr .svp-fsnav[hidden]{display:none!important}" +
+  ".plyr .svp-fsnav svg{display:block!important;width:26px!important;height:26px!important;fill:none!important;stroke:currentColor!important;" +
+  "stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}" +
+  ".plyr.plyr--hide-controls .svp-fsnav{opacity:0;pointer-events:none}";
+
+function chevron(dir) {
+  return (
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+    (dir < 0 ? "M15 18l-6-6 6-6" : "M9 6l6 6-6 6") +
+    '"/></svg>'
+  );
+}
+
+function isNativeFs() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+// Enters full screen on `next` once the page has left it. A page can't hand
+// native full screen from one element to another (the first comes back when
+// the second exits), so it waits for the exit, then enters, still inside
+// the click's user activation. Plyr's own (fallback) full screen has no
+// exit to wait for: it enters at once.
+export function fsEnterWhenOut(next) {
+  var enter = function () {
+    try {
+      next.fullscreen.enter();
+      var p = next.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (e) {
+      /* destroyed */
+    }
+  };
+  if (!isNativeFs()) {
+    enter();
+    return;
+  }
+  var done = false;
+  var stop = function () {
+    done = true;
+    document.removeEventListener("fullscreenchange", go);
+    document.removeEventListener("webkitfullscreenchange", go);
+  };
+  var go = function () {
+    if (done || isNativeFs()) return;
+    stop();
+    enter();
+  };
+  document.addEventListener("fullscreenchange", go);
+  document.addEventListener("webkitfullscreenchange", go);
+  setTimeout(function () {
+    go();
+    stop();
+  }, 1500);
+}
+
+// Pauses `cur` and takes it out of full screen.
+function leave(cur) {
+  try {
+    cur.pause();
+  } catch (e) {
+    /* destroyed */
+  }
+  try {
+    cur.fullscreen.exit();
+  } catch (e) {
+    /* destroyed */
+  }
+}
+
+// The arrow buttons in `player`'s container. `go(dir)` moves to the
+// previous (-1) / next (1) video; `has(dir)` says whether there is one.
+// Returns a function that removes them.
+function addButtons(player, go, has, labels) {
+  var c = player && player.elements && player.elements.container;
+  if (!c || c.querySelector(".svp-fsnav")) return function () {};
+  if (!document.getElementById("svp-fsnav-css")) {
+    var st = document.createElement("style");
+    st.id = "svp-fsnav-css";
+    st.textContent = FSNAV_CSS;
+    document.head.appendChild(st);
+  }
+  var make = function (dir) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "svp-fsnav svp-fsnav-" + (dir < 0 ? "prev" : "next");
+    b.setAttribute(
+      "aria-label",
+      (labels && (dir < 0 ? labels.prev : labels.next)) ||
+        (dir < 0 ? "Previous" : "Next"),
+    );
+    b.innerHTML = chevron(dir);
+    b.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (has(dir)) go(dir);
+    });
+    // Keep a tap on an arrow from also reaching the video under it.
+    b.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation();
+    });
+    c.appendChild(b);
+    return b;
+  };
+  var prev = make(-1);
+  var next = make(1);
+  // No arrow past the first or last video.
+  var sync = function () {
+    prev.hidden = !has(-1);
+    next.hidden = !has(1);
+  };
+  sync();
+  player.on("enterfullscreen", sync);
+  return function () {
+    try {
+      player.off("enterfullscreen", sync);
+    } catch (e) {
+      /* destroyed */
+    }
+    prev.remove();
+    next.remove();
+  };
+}
+
+/** Adds the arrows to `player`; returns a function that removes them. */
+export function fsNav(player, getList, labels) {
+  var neighbour = function (dir) {
+    var list = getList();
+    var i = list.indexOf(player);
+    return i === -1 ? null : list[i + dir] || null;
+  };
+  return addButtons(
+    player,
+    function (dir) {
+      var next = neighbour(dir);
+      if (next && next !== player) {
+        leave(player);
+        fsEnterWhenOut(next);
+      }
+    },
+    function (dir) {
+      return !!neighbour(dir);
+    },
+    labels,
+  );
+}
+
+/**
+ * The same arrows on the popup / lightbox preview's player (svpPopupFsNav
+ * in svp-player.js). The gallery builds a new player for each video, so an
+ * arrow leaves full screen and calls `go(dir)`; the caller marks that full
+ * screen should carry on and calls fsEnterWhenOut on the next player. The
+ * gallery wraps round, so both arrows always show.
+ */
+export function fsNavGallery(player, go, labels) {
+  return addButtons(
+    player,
+    function (dir) {
+      leave(player);
+      go(dir);
+    },
+    function () {
+      return true;
+    },
+    labels,
+  );
+}

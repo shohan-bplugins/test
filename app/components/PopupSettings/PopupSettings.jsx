@@ -61,6 +61,7 @@ import {
   viewerIsStory,
 } from "../../utils/popupSettings";
 import {
+  Clip,
   DetailOption,
   DrawerFigures,
   DrawerLegend,
@@ -69,6 +70,20 @@ import {
   Shot,
 } from "../LearnMore/LearnMore";
 import "./PopupSettings.css";
+
+/** The GIF at the top of the Trigger type panel: all thumbnails, one, a button. */
+const TRIGGER_CLIP = {
+  all: { name: "popup-trigger-thumbnail", still: "popup-grid-thumbnail" },
+  one: { name: "popup-one-thumbnail", still: "popup-one-thumbnail" },
+  button: { name: "popup-trigger-button", still: "popup-grid-button" },
+};
+
+/** The GIF at the top of the Viewer style panel, for the style in use. */
+const VIEWER_CLIP = {
+  classic: { name: "viewer-classic", still: "lightbox-classic" },
+  story: { name: "viewer-story", still: "lightbox-story" },
+  reels: { name: "viewer-shorts-reels", still: "lightbox-reels" },
+};
 
 /** `set(group, key, value)` for one popup object. */
 function useSetter(popup, onChange) {
@@ -267,6 +282,15 @@ function OpenerSettings({
                   )}
                   details={
                     <>
+                      <Clip
+                        {...TRIGGER_CLIP[
+                          gridTiles
+                            ? "all"
+                            : type === "thumbnail"
+                              ? "one"
+                              : "button"
+                        ]}
+                      />
                       <p className="pp-drawer-lead">
                         {t("popup.trigger.details.intro")}
                       </p>
@@ -274,13 +298,22 @@ function OpenerSettings({
                         <div className="pp-drawer-options">
                           <DetailOption
                             tone="is-kept"
-                            name={t("popup.trigger.thumbnail")}
+                            name={`${t("popup.trigger.thumbnail")}: ${t("popup.display.all")}`}
                             title={t("popup.trigger.thumbnailGridTitle")}
-                            current={type === "thumbnail"}
+                            current={gridTiles}
                             art={<Shot name="popup-grid-thumbnail" />}
                             best={t("popup.trigger.details.thumbnailBest")}
                           >
                             {t("popup.trigger.thumbnailGridNote")}
+                          </DetailOption>
+                          <DetailOption
+                            tone="is-hidden"
+                            name={`${t("popup.trigger.thumbnail")}: ${t("popup.display.one")}`}
+                            title={t("popup.trigger.buttonGridTitle")}
+                            current={type === "thumbnail" && !gridTiles}
+                            art={<Shot name="popup-one-thumbnail" />}
+                          >
+                            {t("popup.display.oneHelp")}
                           </DetailOption>
                           <DetailOption
                             tone="is-hidden"
@@ -306,7 +339,9 @@ function OpenerSettings({
                   {t(
                     gridTiles
                       ? "popup.trigger.thumbnailGridShort"
-                      : "popup.trigger.buttonGridShort",
+                      : type === "thumbnail"
+                        ? "popup.display.oneHelp"
+                        : "popup.trigger.buttonGridShort",
                   )}
                 </LayoutCallout>
               </>
@@ -738,6 +773,7 @@ function OverlaySettings({ popup, onChange, corner = false }) {
             title={t("popup.closing.noWayTitle")}
             details={
               <>
+                <Clip name="popup-closing" still="popup-with-close" />
                 <p className="pp-drawer-lead">{t("popup.closing.noWay")}</p>
                 <DrawerSection title={t("popup.details.whatShoppersSee")}>
                   <DrawerFigures
@@ -834,6 +870,7 @@ export function PopupTriggerSettings(props) {
                   title={t("popup.corner.controlsTitle")}
                   details={
                     <>
+                      <Clip name="popup-corner" still="popup-corner" />
                       <p className="pp-drawer-lead">
                         {t("popup.corner.controlsNote")}
                       </p>
@@ -910,6 +947,7 @@ export function LightboxSettings(props) {
             title={t("popup.lightbox.calloutTitle")}
             details={
               <>
+                <Clip name="lightbox-open" still="lightbox-open" />
                 <p className="pp-drawer-lead">{t("popup.lightbox.help")}</p>
                 <DrawerSection title={t("popup.details.whatShoppersSee")}>
                   <DrawerFigures
@@ -979,6 +1017,15 @@ export function LightboxSettings(props) {
                 title={t("popup.lbButtons.calloutTitle")}
                 details={
                   <>
+                    {/* A single video has no counter, arrows or strip. */}
+                    <Clip
+                      {...(isMultiple
+                        ? {
+                            name: "lightbox-buttons",
+                            still: "lightbox-classic",
+                          }
+                        : { name: "lightbox-open", still: "lightbox-open" })}
+                    />
                     <p className="pp-drawer-lead">
                       {t(
                         isMultiple
@@ -1106,6 +1153,7 @@ export function ViewerStyleSettings({ popup, onChange, isMultiple = false }) {
             title={`${t("popup.viewer")}: ${t(`popup.viewer.${popup.style.viewer}`)}`}
             details={
               <>
+                <Clip {...VIEWER_CLIP[popup.style.viewer]} />
                 <p className="pp-drawer-lead">
                   {t("popup.viewer.details.intro")}
                 </p>

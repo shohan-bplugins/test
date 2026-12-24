@@ -6,6 +6,7 @@ import { CustomBox } from "../../utils/polarisWebComponents";
 import { cssValue, escapeHtml, safeUrl } from "../../utils/sanitize";
 import { guardOverlay } from "../../utils/overlayGuard";
 import { attachSharePreview } from "../ShareSettings/sharePreview";
+import { fsNav } from "../../utils/fsNav";
 
 /**
  * A single Plyr.io player for use in the multiple-video grid preview.
@@ -53,7 +54,14 @@ const PlyrGridItem = ({
   // corner while the video plays (svpTileCtrls on the store).
   cornerControls = false,
   cornerLabels = null,
+  // Previous / next arrows in full screen (svpFsNav on the store): tiles
+  // sharing an `fsGroup` step through each other in display order.
+  // `fsLabels` = { prev, next }.
+  fsGroup = "",
+  fsLabels = null,
 }) => {
+  const fsLabelsRef = useRef(fsLabels);
+  fsLabelsRef.current = fsLabels;
   const shareLabelRef = useRef(shareLabel);
   shareLabelRef.current = shareLabel;
   const containerRef = useRef(null);
@@ -373,6 +381,8 @@ const PlyrGridItem = ({
       // Clear the container so React doesn't try to reconcile Plyr's DOM
       if (container) {
         container.innerHTML = "";
+        // No longer a player for the full-screen arrows (fsNav) to step to.
+        delete container.__svpPlyr;
       }
     };
   }, [
@@ -397,6 +407,24 @@ const PlyrGridItem = ({
       shareLabelRef.current ? shareLabelRef.current(n) : n,
     );
   }, [player, share]);
+
+  // Previous / next in full screen, among the tiles of the same group.
+  useEffect(() => {
+    if (!player || !fsGroup) return undefined;
+    const getList = () =>
+      Array.from(document.querySelectorAll(".plyr-grid-container"))
+        .filter((el) => el.getAttribute("data-fs-group") === fsGroup)
+        .map((el) => el.__svpPlyr)
+        .filter(Boolean);
+    return fsNav(player, getList, {
+      get prev() {
+        return fsLabelsRef.current?.prev;
+      },
+      get next() {
+        return fsLabelsRef.current?.next;
+      },
+    });
+  }, [player, fsGroup]);
 
   return (
     <>
@@ -442,6 +470,7 @@ const PlyrGridItem = ({
       </style>
       <CustomBox
         ref={containerRef}
+        data-fs-group={fsGroup || undefined}
         className={`plyr-grid-container${fill ? " pgi-fill" : ""}${fill || aspectRatio ? " pgi-cover" : ""}${opener ? " pgi-opener" : ""}`}
         style={{
           borderRadius,

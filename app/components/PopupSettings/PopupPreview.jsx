@@ -27,6 +27,7 @@ import {
 } from "../../utils/popupSettings";
 import { POPUP_CSS } from "./popupCss";
 import { loadPlyr } from "../../utils/loadPlyr";
+import { fsEnterWhenOut, fsNavGallery } from "../../utils/fsNav";
 
 const SIZES = ["sm", "md", "lg", "full"];
 
@@ -216,6 +217,10 @@ function PlyrEmbed({
   // adds its Share button to the popup / lightbox player too (svpShareAttach).
   share = null,
   shareLabel = null,
+  // A gallery's previous / next arrows in full screen (fsNavGallery):
+  // { go(dir), carry: ref, labels }. `carry.current` is set when the video
+  // before was in full screen, so this one goes straight into it too.
+  fsNav = null,
 }) {
   const hostRef = useRef(null);
   const [plyr, setPlyr] = useState(null);
@@ -223,8 +228,8 @@ function PlyrEmbed({
   const tracksKey = capTracks
     .map((t) => t.src + (t.default ? "*" : ""))
     .join("|");
-  const cb = useRef({ onReady, onEnded, onRatio, onPlayer });
-  cb.current = { onReady, onEnded, onRatio, onPlayer };
+  const cb = useRef({ onReady, onEnded, onRatio, onPlayer, fsNav });
+  cb.current = { onReady, onEnded, onRatio, onPlayer, fsNav };
   const html5 = provider === "html5";
 
   useEffect(() => {
@@ -232,6 +237,7 @@ function PlyrEmbed({
     if (!host) return undefined;
     let player = null;
     let dead = false;
+    let dropFsNav = null;
     let el;
     if (html5) {
       el = document.createElement("video");
@@ -311,6 +317,18 @@ function PlyrEmbed({
         if (muted) player.muted = true;
         setPlyr(player);
         cb.current.onPlayer?.(player);
+        const fs = cb.current.fsNav;
+        if (fs && !bare) {
+          dropFsNav = fsNavGallery(
+            player,
+            (d) => cb.current.fsNav?.go(d),
+            fs.labels,
+          );
+          if (fs.carry.current) {
+            fs.carry.current = false;
+            fsEnterWhenOut(player);
+          }
+        }
         const ready = () => cb.current.onReady?.();
         player.on("ready", ready);
         // Vimeo: Plyr learns the video's ratio ("16:9") once the embed is up.
@@ -345,6 +363,7 @@ function PlyrEmbed({
       .catch(() => cb.current.onReady?.());
     return () => {
       dead = true;
+      dropFsNav?.();
       setPlyr(null);
       cb.current.onPlayer?.(null);
       try {
@@ -595,6 +614,8 @@ export default function PopupPreview({
   // svpStoryScroller in svp-player.js).
   const storyWrapRef = useRef(null);
   const [storyEdges, setStoryEdges] = useState({ l: false, r: false });
+  // Full screen carries on to the gallery's next player (galleryFsNav).
+  const fsCarryRef = useRef(false);
   const playerRef = useRef(null); // <video> or Plyr: currentTime, duration, play(), pause(), muted
   const fillRef = useRef(null);
   // Scrubber parts (mirrors svpStoryScrubBind): hover fill, knob, time.
@@ -621,6 +642,7 @@ export default function PopupPreview({
     [story, popup.style?.gallery?.autoNext],
   );
   const close = useCallback(() => {
+    fsCarryRef.current = false;
     setInFullscreen(false);
     setLbMax(false);
     if (lbRootRef.current && document.fullscreenElement === lbRootRef.current) {
@@ -1098,9 +1120,8 @@ export default function PopupPreview({
       </div>
     );
   } else if (storyTrigger) {
-    // Mirrors svpStoryBubblesHtml: the grid's gap (4–40px); on a phone the
-    // bubbles are 82% size and the gap at most 12px. The storefront does the
-    // phone part with a media query, which can't see this device frame.
+    // Mirrors svpStoryBubblesHtml: the grid's gap (4–40px) and the
+    // merchant's bubble size, the same on every device.
     const sgap = Math.min(
       40,
       Math.max(4, Number.isFinite(Number(gridGap)) ? Number(gridGap) : 16),
@@ -1111,23 +1132,8 @@ export default function PopupPreview({
         ref={storyWrapRef}
         className={`svp-pp-swrap${storiesWrap ? " svp-pp-wrap" : ""}${storyEdges.l ? " svp-pp-ovl" : ""}${storyEdges.r ? " svp-pp-ovr" : ""}`}
         style={{
-          "--svp-pp-n":
-            phone && storiesWrap ? Math.min(4, items.length) : items.length,
           "--svp-pp-bs": `${tr.bubbleSize}px`,
           "--svp-pp-sgap": `${sgap}px`,
-          ...(phone
-            ? {
-                "--svp-pp-bmax": `calc(${tr.bubbleSize}px * .82)`,
-                "--svp-pp-g": `${Math.min(sgap, 12)}px`,
-                // The storefront's phone rule for "wrap" is a media query.
-                ...(storiesWrap
-                  ? {
-                      "--svp-pp-bz":
-                        "clamp(min(52px,var(--svp-pp-bmax)),var(--svp-pp-fit),var(--svp-pp-bmax))",
-                    }
-                  : {}),
-              }
-            : {}),
         }}
       >
         <div
@@ -1408,6 +1414,22 @@ export default function PopupPreview({
         </svg>
       </button>
     );
+    // Previous / next in Plyr's own full screen (svpPopupFsNav): the next
+    // player picks full screen up again (fsCarryRef).
+    const galleryFsNav =
+      multi && !story
+        ? {
+            go: (d) => {
+              fsCarryRef.current = true;
+              go(d);
+            },
+            carry: fsCarryRef,
+            labels: {
+              prev: t("popup.preview.prev"),
+              next: t("popup.preview.next"),
+            },
+          }
+        : null;
     const media = (
       <div
         key={`m${open.index}`}
@@ -1431,6 +1453,7 @@ export default function PopupPreview({
             onEnded={onEnded}
             share={share}
             shareLabel={shareLabel}
+            fsNav={galleryFsNav}
           />
         ) : src === "file" ? (
           // The story viewer draws its own controls over a bare <video>.
@@ -1473,6 +1496,7 @@ export default function PopupPreview({
             onEnded={onEnded}
             share={share}
             shareLabel={shareLabel}
+            fsNav={galleryFsNav}
           />
         ) : iframe ? (
           <iframe

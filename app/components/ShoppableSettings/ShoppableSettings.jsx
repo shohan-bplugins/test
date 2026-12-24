@@ -44,7 +44,7 @@ import {
   tagsForItem,
 } from "../../utils/shoppable";
 import { pickProducts } from "./pickProducts";
-import { DetailOption, DrawerFigures, DrawerSection, LayoutCallout, Shot } from "../LearnMore/LearnMore";
+import { Clip, DetailOption, DrawerFigures, DrawerSection, LayoutCallout, Shot } from "../LearnMore/LearnMore";
 import "./ShoppableSettings.css";
 
 const LAYOUT_ART = {
@@ -185,6 +185,13 @@ function HotspotPicker({ x, y, poster, ratio, onChange, label }) {
 // Real storefront screenshots for each "After adding to cart" choice. The
 // cart drawer depends on the theme, so it has none.
 const AFTER_ADD_SHOT = { stay: "shop-added", drawer: "", cart: "shop-cart", checkout: "shop-checkout" };
+// The GIF at the top of the same panel, for the option in use. The cart drawer
+// is the theme's own, so it has none.
+const AFTER_ADD_CLIP = {
+  stay: { name: "after-add-keep-watching", still: "shop-added" },
+  cart: { name: "after-add-cart-page", still: "shop-cart" },
+  checkout: { name: "after-add-checkout", still: "shop-checkout" },
+};
 
 export default function ShoppableSettings({
   shoppable,
@@ -295,6 +302,7 @@ export default function ShoppableSettings({
         title={t("shoppable.learn.title")}
         details={
           <>
+            <Clip name="shop-flow" still="shop-cards" />
             <p className="pp-drawer-lead">{t("shoppable.intro")}</p>
             <DrawerSection title={t("popup.details.whatShoppersSee")}>
               <DrawerFigures
@@ -584,6 +592,7 @@ export default function ShoppableSettings({
               title={t("shoppable.bannerOn.title")}
               details={
                 <>
+                  <Clip name="shop-banner" still="shop-banner" />
                   <p className="pp-drawer-lead">{t("shoppable.bannerOn")}</p>
                   <DrawerSection title={t("popup.details.whatShoppersSee")}>
                     <DrawerFigures
@@ -625,6 +634,11 @@ export default function ShoppableSettings({
                   title={t(`shoppable.position.${shoppable.position}`)}
                   details={
                     <>
+                      <Clip
+                        {...(shoppable.position === "below"
+                          ? { name: "shop-below-video", still: "shop-below-video" }
+                          : { name: "shop-wide-bar", still: "shop-bar" })}
+                      />
                       <p className="pp-drawer-lead">{t(`shoppable.position.${shoppable.position}Help`)}</p>
                       {shoppable.position === "bottom-full" && (
                         <DrawerSection title={t("popup.details.whatShoppersSee")}>
@@ -664,6 +678,9 @@ export default function ShoppableSettings({
               title={`${t("shoppable.afterAdd")}: ${t(`shoppable.afterAdd.${shoppable.afterAdd}`)}`}
               details={
                 <>
+                  {AFTER_ADD_CLIP[shoppable.afterAdd] && (
+                    <Clip {...AFTER_ADD_CLIP[shoppable.afterAdd]} />
+                  )}
                   <p className="pp-drawer-lead">{t("shoppable.afterAdd.intro")}</p>
                   <DrawerSection title={t("popup.details.whatShoppersSee")}>
                     <div className="pp-drawer-options">
@@ -705,6 +722,7 @@ export default function ShoppableSettings({
             title={t("shoppable.live.title")}
             details={
               <>
+                <Clip name="live-from-store" still="shop-panel" />
                 <p className="pp-drawer-lead">{t("shoppable.liveNote")}</p>
                 <DrawerSection title={t("popup.details.whatShoppersSee")}>
                   <DrawerFigures

@@ -355,6 +355,13 @@ export const loader = async ({ params, request }) => {
 
 // validateUpload's English messages -> keys in the "videos" namespace (the
 // same table as routes/pages/index/action.jsx).
+// Whether the preview's popup / lightbox (PopupPreview) is open: its
+// .svp-pp-root is only rendered while a video is open. The preview carousel's
+// autoplay and auto scroll wait while it is, as svp-player.js does with
+// window.__svpPopupOpenCtx on the storefront.
+const popupPreviewOpen = () =>
+  typeof document !== "undefined" && !!document.querySelector(".svp-pp-root");
+
 const UPLOAD_ERROR_KEYS = {
   "This file type is not allowed.": "errors.fileTypeNotAllowed",
   "This file is too large.": "errors.fileTooLarge",
@@ -2378,7 +2385,7 @@ const Customize = () => {
 
     const intervalId = setInterval(
       () => {
-        if (isPaused || isPipActive()) return;
+        if (isPaused || isPipActive() || popupPreviewOpen()) return;
 
         const track = document.getElementById(trackId);
         if (!track) return;
@@ -2656,16 +2663,20 @@ const Customize = () => {
     const speed = gridSettings.slideSpeed || "normal";
     if (effect === "marquee") {
       const mode = gridSettings.carouselPlay || "click";
-      // Holds still while the merchant watches a video they started.
+      // Holds still while the merchant watches a video they started, and
+      // while a tile's popup / lightbox is open (as on the storefront).
       const held = () =>
-        mode === "click" &&
-        Array.from(track.querySelectorAll(".plyr-grid-container")).some((c) => {
-          try {
-            return c.__svpPlyr?.playing;
-          } catch (e) {
-            return false;
-          }
-        });
+        popupPreviewOpen() ||
+        (mode === "click" &&
+          Array.from(track.querySelectorAll(".plyr-grid-container")).some(
+            (c) => {
+              try {
+                return c.__svpPlyr?.playing;
+              } catch (e) {
+                return false;
+              }
+            },
+          ));
       const m = trackMarquee(track, speed, held);
       return () => m.destroy();
     }
@@ -4197,6 +4208,11 @@ const Customize = () => {
     () => (shareControlsOff ? { ...share, placement: "overlay" } : share),
     [share, shareControlsOff],
   );
+  // The grid tiles' previous / next arrows in full screen (fsNav).
+  const fsNavLabels = {
+    prev: t("popup.preview.prev"),
+    next: t("popup.preview.next"),
+  };
   // Grid tiles that hide the control bar (self-playing tiles with corner
   // controls, or tiles that open the popup) float the Share button, as the
   // storefront does (svpShareFloat).
@@ -6207,6 +6223,8 @@ const Customize = () => {
                                     {() => (
                                       <PlyrGridItem
                                         share={tileShare}
+                                        fsGroup="preview"
+                                        fsLabels={fsNavLabels}
                                         shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}
@@ -6286,6 +6304,8 @@ const Customize = () => {
                                     {() => (
                                       <PlyrGridItem
                                         share={tileShare}
+                                        fsGroup="preview"
+                                        fsLabels={fsNavLabels}
                                         shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}
@@ -6360,20 +6380,17 @@ const Customize = () => {
                             )}
                         </CustomBox>
                       ) : (
-                        /* ===== SLIDER VIEW ===== */
-                        /* One slide fills the slider, so at full preview
-                           width it dwarfed everything else. Capped like the
-                           single player's preview (80%), centred; the phone
-                           frame is narrow already and keeps the full width. */
+                        /* ===== SLIDER VIEW =====
+                           Drawn as the storefront draws it: the player's
+                           width (the container above), one slide per view,
+                           the grid's gap between slides (seen as they move
+                           and in auto scroll). Mirrors the .slider-view
+                           rules in svp-player.js. */
                         <CustomBox
                           className={NAV_SCOPE}
                           style={{
                             position: "relative",
                             width: "100%",
-                            maxWidth:
-                              activeDevice === "mobile" ? "100%" : "80%",
-                            margin: "0 auto",
-                            textAlign: "center",
                           }}
                         >
                           <CustomBox
@@ -6382,19 +6399,22 @@ const Customize = () => {
                             onScroll={(e) => {
                               const track = e.currentTarget;
                               const index = Math.round(
-                                track.scrollLeft / track.offsetWidth,
+                                Math.abs(track.scrollLeft) /
+                                  (track.offsetWidth + previewGridGap),
                               );
                               markNavDots(track.parentElement, index);
                             }}
                             style={{
                               display: "flex",
-                              gap: "0px",
+                              gap: `${previewGridGap}px`,
+                              alignItems: "flex-start",
                               overflowX: "auto",
                               scrollSnapType: "x mandatory",
                               scrollBehavior: "smooth",
                               WebkitOverflowScrolling: "touch",
                               scrollbarWidth: "none",
                               msOverflowStyle: "none",
+                              paddingBottom: "4px",
                               width: "100%",
                               maxWidth: "100%",
                             }}
@@ -6415,6 +6435,8 @@ const Customize = () => {
                                     {() => (
                                       <PlyrGridItem
                                         share={tileShare}
+                                        fsGroup="preview"
+                                        fsLabels={fsNavLabels}
                                         shareLabel={shareLabel}
                                         video={item.video}
                                         poster={item.poster}
@@ -6506,7 +6528,8 @@ const Customize = () => {
                                       "multi-slider-track",
                                     );
                                   track?.scrollTo({
-                                    left: track.offsetWidth * i,
+                                    left:
+                                      (track.offsetWidth + previewGridGap) * i,
                                     behavior: "smooth",
                                   });
                                 }}
