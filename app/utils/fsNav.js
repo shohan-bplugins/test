@@ -91,6 +91,111 @@ function leave(cur) {
   }
 }
 
+// The element Plyr puts in full screen for `p`.
+function fsTarget(p) {
+  try {
+    return (p.fullscreen && p.fullscreen.target) || p.elements.container;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Handing native full screen straight over (like YouTube: no exit, no
+// re-enter). A request on another element while in full screen switches at
+// once, but the browser keeps the earlier element underneath: leaving full
+// screen from the new video would bring the old one back. So while a hand-
+// over is live, any element that surfaces other than the current video is
+// exited too (hidden by .svp-fs-left so it doesn't flash), until the page
+// is fully out. Esc leaves everything at once anyway.
+var chain = { cur: null, left: [] };
+var chainWatched = false;
+function chainReset() {
+  for (var i = 0; i < chain.left.length; i++) {
+    chain.left[i].classList.remove("svp-fs-left");
+  }
+  chain.left = [];
+  chain.cur = null;
+}
+function chainWatch() {
+  if (chainWatched) return;
+  chainWatched = true;
+  var st = document.createElement("style");
+  st.textContent =
+    ".plyr.svp-fs-left{background:#000!important}" +
+    ".plyr.svp-fs-left>*{visibility:hidden!important}";
+  document.head.appendChild(st);
+  var onChange = function () {
+    if (!chain.cur) return;
+    var el = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!el) {
+      chainReset();
+      return;
+    }
+    if (el !== chain.cur) {
+      try {
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (e) {
+        /* not in full screen */
+      }
+    }
+  };
+  document.addEventListener("fullscreenchange", onChange);
+  document.addEventListener("webkitfullscreenchange", onChange);
+}
+
+// Moves full screen from `cur` to `next` and plays it.
+function move(cur, next) {
+  var from = fsTarget(cur);
+  var to = fsTarget(next);
+  var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (
+    !from ||
+    !to ||
+    fsEl !== from ||
+    !(to.requestFullscreen || to.webkitRequestFullscreen)
+  ) {
+    leave(cur);
+    fsEnterWhenOut(next);
+    return;
+  }
+  try {
+    cur.pause();
+  } catch (e) {
+    /* destroyed */
+  }
+  chainWatch();
+  if (chain.left.indexOf(from) === -1) chain.left.push(from);
+  from.classList.add("svp-fs-left");
+  var i = chain.left.indexOf(to);
+  if (i !== -1) chain.left.splice(i, 1);
+  to.classList.remove("svp-fs-left");
+  chain.cur = to;
+  // The browser refused the hand-over: fall back to exit, then enter.
+  var offErr = function () {
+    document.removeEventListener("fullscreenerror", onErr);
+    document.removeEventListener("webkitfullscreenerror", onErr);
+  };
+  var onErr = function () {
+    offErr();
+    if (chain.cur !== to) return;
+    chain.cur = null;
+    from.classList.remove("svp-fs-left");
+    leave(cur);
+    fsEnterWhenOut(next);
+  };
+  document.addEventListener("fullscreenerror", onErr);
+  document.addEventListener("webkitfullscreenerror", onErr);
+  setTimeout(offErr, 2000);
+  try {
+    next.fullscreen.enter();
+    var p = next.play();
+    if (p && typeof p.catch === "function") p.catch(function () {});
+  } catch (e) {
+    /* destroyed */
+  }
+}
+
 // The arrow buttons in `player`'s container. `go(dir)` moves to the
 // previous (-1) / next (1) video; `has(dir)` says whether there is one.
 // Returns a function that removes them.
@@ -156,10 +261,7 @@ export function fsNav(player, getList, labels) {
     player,
     function (dir) {
       var next = neighbour(dir);
-      if (next && next !== player) {
-        leave(player);
-        fsEnterWhenOut(next);
-      }
+      if (next && next !== player) move(player, next);
     },
     function (dir) {
       return !!neighbour(dir);

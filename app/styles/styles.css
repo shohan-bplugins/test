@@ -827,10 +827,10 @@ body.svp-no-page-scroll {
   }
 
   .svp-accordion.is-compact .svp-collapse.is-open .svp-collapse__header {
-    background: var(--p-color-bg-surface-selected, #f1f1f1);
+    background: #f0f0f0;
   }
 
   .svp-accordion.is-compact .svp-collapse.is-open {
-    border-color: var(--p-color-border, #d4d4d4);
+    border-color: var(--app-primary, #178050);
   }
 }

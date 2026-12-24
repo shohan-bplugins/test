@@ -3313,11 +3313,102 @@ function svpFsEnterWhenOut(next) {
   }, 1500);
 }
 
+// The element Plyr puts in full screen for `p`.
+function svpFsTarget(p) {
+  try {
+    return (p.fullscreen && p.fullscreen.target) || p.elements.container;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Handing native full screen straight over (like YouTube: no exit, no
+// re-enter). A request on another element while in full screen switches at
+// once, but the browser keeps the earlier element underneath: leaving full
+// screen from the new video would bring the old one back. So while a hand-
+// over is live, any element that surfaces other than the current video is
+// exited too (hidden by .svp-fs-left so it doesn't flash), until the page
+// is fully out. Esc leaves everything at once anyway.
+var svpFsChain = { cur: null, left: [] };
+function svpFsChainReset() {
+  for (var i = 0; i < svpFsChain.left.length; i++) {
+    svpFsChain.left[i].classList.remove("svp-fs-left");
+  }
+  svpFsChain.left = [];
+  svpFsChain.cur = null;
+}
+function svpFsChainWatch() {
+  if (window.__svpFsChainWatch) return;
+  window.__svpFsChainWatch = true;
+  var st = document.createElement("style");
+  st.textContent =
+    ".plyr.svp-fs-left{background:#000!important}" +
+    ".plyr.svp-fs-left>*{visibility:hidden!important}";
+  document.head.appendChild(st);
+  var onChange = function () {
+    if (!svpFsChain.cur) return;
+    var el = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!el) {
+      svpFsChainReset();
+      return;
+    }
+    if (el !== svpFsChain.cur) {
+      try {
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (e) {}
+    }
+  };
+  document.addEventListener("fullscreenchange", onChange);
+  document.addEventListener("webkitfullscreenchange", onChange);
+}
+
 // Leaves full screen on `cur` and enters it on `next`.
 function svpFsMove(cur, next) {
   try {
     cur.pause();
   } catch (e) {}
+  var from = svpFsTarget(cur);
+  var to = svpFsTarget(next);
+  var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (
+    from &&
+    to &&
+    fsEl === from &&
+    (to.requestFullscreen || to.webkitRequestFullscreen)
+  ) {
+    svpFsChainWatch();
+    if (svpFsChain.left.indexOf(from) === -1) svpFsChain.left.push(from);
+    from.classList.add("svp-fs-left");
+    var i = svpFsChain.left.indexOf(to);
+    if (i !== -1) svpFsChain.left.splice(i, 1);
+    to.classList.remove("svp-fs-left");
+    svpFsChain.cur = to;
+    // The browser refused the hand-over: fall back to exit, then enter.
+    var offErr = function () {
+      document.removeEventListener("fullscreenerror", onErr);
+      document.removeEventListener("webkitfullscreenerror", onErr);
+    };
+    var onErr = function () {
+      offErr();
+      if (svpFsChain.cur !== to) return;
+      svpFsChain.cur = null;
+      from.classList.remove("svp-fs-left");
+      try {
+        cur.fullscreen.exit();
+      } catch (e) {}
+      svpFsEnterWhenOut(next);
+    };
+    document.addEventListener("fullscreenerror", onErr);
+    document.addEventListener("webkitfullscreenerror", onErr);
+    setTimeout(offErr, 2000);
+    try {
+      next.fullscreen.enter();
+      var p = next.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (e) {}
+    return;
+  }
   try {
     cur.fullscreen.exit();
   } catch (e) {}
@@ -4792,6 +4883,19 @@ function svpShopDockWatch(sh) {
 
 function svpShopIsFs(c) {
   var f = document.fullscreenElement || document.webkitFullscreenElement;
+  // A lightbox / popup put in fullscreen with its own button (the whole
+  // dialog, not this player) still works as the lightbox: its product panel
+  // docks beside it (svpShopPp). Treating it as a fullscreen video squeezed
+  // the small player and the panel never showed.
+  if (
+    f &&
+    f !== c &&
+    f.classList &&
+    f.classList.contains("svp-pp-root") &&
+    f.contains(c)
+  ) {
+    return !!(c.closest && c.closest(".plyr--fullscreen-fallback"));
+  }
   if (f && (f === c || (f.contains && f.contains(c)))) return true;
   return !!(c.closest && c.closest(".plyr--fullscreen-fallback"));
 }
@@ -5463,6 +5567,40 @@ function svpShopAfterAdd(ctx, line, sh) {
 // ── The product panel ──
 // One at a time, mounted on <body> — or in the fullscreen element, which is
 // the only thing visible in fullscreen.
+// Where the panel lives: in fullscreen it must be inside the fullscreen
+// element (native fullscreen shows nothing else, and the fallback (iOS) is
+// pinned at the highest z-index, above anything on <body>).
+function svpShopHost(ctx) {
+  var host =
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    (ctx.container.closest &&
+      ctx.container.closest(".plyr--fullscreen-fallback")) ||
+    document.body;
+  if (!host || /^(VIDEO|IFRAME)$/.test(host.tagName)) host = document.body;
+  return host;
+}
+
+// A panel opened before fullscreen (the lightbox opens it by itself) stays
+// on <body>, where fullscreen hides it: move it in and out with fullscreen.
+function svpShopRehost() {
+  var sh = window.__svpShopSheet;
+  if (!sh || !sh.root || !sh.ctx) return;
+  var host = svpShopHost(sh.ctx);
+  if (sh.root.parentNode === host) return;
+  var had = sh.root.contains(document.activeElement);
+  host.appendChild(sh.root);
+  if (had) {
+    var panel = sh.root.querySelector(".svp-shop-panel");
+    if (panel) panel.focus({ preventScroll: true });
+  }
+}
+if (!window.__svpShopRehostOn) {
+  window.__svpShopRehostOn = true;
+  document.addEventListener("fullscreenchange", svpShopRehost);
+  document.addEventListener("webkitfullscreenchange", svpShopRehost);
+}
+
 function svpShopOpen(ctx, tagId, opener, opts) {
   opts = opts || {};
   // The side panel is already open beside this video: show the new choice
@@ -5481,6 +5619,7 @@ function svpShopOpen(ctx, tagId, opener, opts) {
       open.root.style.setProperty("--svp-shop-accent", ctx.cfg.accent);
       open.root.style.setProperty("--svp-shop-accent-text", ctx.cfg.accentText);
     }
+    svpShopRehost();
     open.auto = !!opts.auto;
     open.byVideo = !!opts.auto;
     open.fromList = !tagId;
@@ -5504,16 +5643,7 @@ function svpShopOpen(ctx, tagId, opener, opts) {
     byVideo: !!opts.auto,
   };
   // The video keeps playing: shoppers browse while they watch.
-  // In fullscreen the panel must live inside the fullscreen element: native
-  // fullscreen shows nothing else, and the fallback (iOS) is pinned at the
-  // highest z-index, above anything on <body>.
-  var host =
-    document.fullscreenElement ||
-    document.webkitFullscreenElement ||
-    (ctx.container.closest &&
-      ctx.container.closest(".plyr--fullscreen-fallback")) ||
-    document.body;
-  if (!host || /^(VIDEO|IFRAME)$/.test(host.tagName)) host = document.body;
+  var host = svpShopHost(ctx);
 
   var root = document.createElement("div");
   // Over a full-screen video the panel floats beside it, without dimming it.

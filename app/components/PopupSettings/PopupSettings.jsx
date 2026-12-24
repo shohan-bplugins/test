@@ -298,33 +298,27 @@ function OpenerSettings({
                         <div className="pp-drawer-options">
                           <DetailOption
                             tone="is-kept"
-                            name={`${t("popup.trigger.thumbnail")}: ${t("popup.display.all")}`}
-                            title={t("popup.trigger.thumbnailGridTitle")}
+                            name={`${t("popup.trigger.thumbnail")} → ${t("popup.display.all")}`}
+                            title={t("popup.trigger.details.allLine")}
                             current={gridTiles}
                             art={<Shot name="popup-grid-thumbnail" />}
                             best={t("popup.trigger.details.thumbnailBest")}
-                          >
-                            {t("popup.trigger.thumbnailGridNote")}
-                          </DetailOption>
+                          />
                           <DetailOption
                             tone="is-hidden"
-                            name={`${t("popup.trigger.thumbnail")}: ${t("popup.display.one")}`}
-                            title={t("popup.trigger.buttonGridTitle")}
+                            name={`${t("popup.trigger.thumbnail")} → ${t("popup.display.one")}`}
+                            title={t("popup.trigger.details.oneLine")}
                             current={type === "thumbnail" && !gridTiles}
                             art={<Shot name="popup-one-thumbnail" />}
-                          >
-                            {t("popup.display.oneHelp")}
-                          </DetailOption>
+                          />
                           <DetailOption
                             tone="is-hidden"
                             name={t("popup.trigger.button")}
-                            title={t("popup.trigger.buttonGridTitle")}
+                            title={t("popup.trigger.details.buttonLine")}
                             current={type === "button"}
                             art={<Shot name="popup-grid-button" />}
                             best={t("popup.trigger.details.buttonBest")}
-                          >
-                            {t("popup.trigger.buttonGridNote")}
-                          </DetailOption>
+                          />
                         </div>
                       </DrawerSection>
                       <DrawerSection title={t("popup.details.goodToKnow")}>
@@ -1174,9 +1168,9 @@ export function ViewerStyleSettings({ popup, onChange, isMultiple = false }) {
                             <Shot name="lightbox-reels" />
                           )
                         }
-                      >
-                        {t(`popup.viewer.${v}Help`)}
-                      </DetailOption>
+                        title={t(`popup.viewer.details.${v}Line`)}
+                        best={t(`popup.viewer.details.${v}Best`)}
+                      />
                     ))}
                   </div>
                 </DrawerSection>

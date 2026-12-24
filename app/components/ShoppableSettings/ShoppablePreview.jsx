@@ -42,6 +42,16 @@ const SIDE_MIN_WIDTH = 600;
 function isFullscreen(container) {
   if (!container || typeof document === "undefined") return false;
   const f = document.fullscreenElement || document.webkitFullscreenElement;
+  // A lightbox / popup in fullscreen (the whole dialog) still works as the
+  // lightbox, as on the store (svpShopIsFs).
+  if (
+    f &&
+    f !== container &&
+    f.classList?.contains("svp-pp-root") &&
+    f.contains(container)
+  ) {
+    return container.classList.contains("plyr--fullscreen-fallback");
+  }
   if (f && (f === container || f.contains?.(container))) return true;
   return container.classList.contains("plyr--fullscreen-fallback");
 }

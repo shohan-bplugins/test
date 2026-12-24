@@ -187,6 +187,8 @@ function HotspotPicker({ x, y, poster, ratio, onChange, label }) {
 const AFTER_ADD_SHOT = { stay: "shop-added", drawer: "", cart: "shop-cart", checkout: "shop-checkout" };
 // The GIF at the top of the same panel, for the option in use. The cart drawer
 // is the theme's own, so it has none.
+// Options whose Learn more entry has a "best for" line.
+const AFTER_ADD_BEST = { stay: true, drawer: true, cart: false, checkout: true };
 const AFTER_ADD_CLIP = {
   stay: { name: "after-add-keep-watching", still: "shop-added" },
   cart: { name: "after-add-cart-page", still: "shop-cart" },
@@ -691,9 +693,9 @@ export default function ShoppableSettings({
                           name={t(`shoppable.afterAdd.${v}`)}
                           current={shoppable.afterAdd === v}
                           art={AFTER_ADD_SHOT[v] ? <Shot name={AFTER_ADD_SHOT[v]} /> : null}
-                        >
-                          {t(`shoppable.afterAdd.${v}Help`)}
-                        </DetailOption>
+                          title={t(`shoppable.afterAdd.details.${v}Line`)}
+                          best={AFTER_ADD_BEST[v] ? t(`shoppable.afterAdd.details.${v}Best`) : undefined}
+                        />
                       ))}
                     </div>
                   </DrawerSection>

@@ -229,7 +229,7 @@ export function DetailOption({ tone, name, title, current, art, best, children }
           {title}
         </p>
       )}
-      <p className="pp-drawer-text">{children}</p>
+      {children && <p className="pp-drawer-text">{children}</p>}
       {best && <p className="pp-drawer-best">{best}</p>}
     </div>
   );
