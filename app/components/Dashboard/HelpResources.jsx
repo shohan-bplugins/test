@@ -164,7 +164,7 @@ const HelpResources = ({ onOpenTicket, onOpenVideo }) => {
                   {t("help.watchTutorial")}
                 </Text>
                 <VideoThumbnail
-                  videoLength={82}
+                  videoLength={141}
                   thumbnailUrl="/Video_Player_by_bPlugins_thumbnail.png"
                   onClick={onOpenVideo}
                   accessibilityLabel={t("help.playOverview")}

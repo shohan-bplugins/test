@@ -507,7 +507,7 @@ const Dashboard = ({ loaderData: routeData, apiKey }) => {
       <VideoModal
         id="dashboardOverviewVideo"
         title={t("video.tutorialTitle")}
-        src="https://www.youtube.com/embed/9tYK6ZgsDVk?autoplay=1&mute=1"
+        src="https://www.youtube.com/embed/videoseries?list=PLfj54GBgD_Tg&autoplay=1&mute=1"
         open={isVideoModalOpen}
         onClose={closeVideoModal}
       />
