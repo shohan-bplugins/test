@@ -12,9 +12,10 @@ import {
   ButtonGroup,
 } from "@shopify/polaris";
 import { ChevronUpIcon, ChevronDownIcon } from "@shopify/polaris-icons";
-import { ICONS, useGo } from "./StatusCards";
+import { ICONS } from "./StatusCards";
 import { useT } from "../../i18n";
 import { showToast } from "../../utils/toast";
+import { DOCS_URL } from "../../utils/docsUrl";
 
 const SUPPORT_EMAIL = "support@bplugins.com";
 const REVIEW_URL =
@@ -22,7 +23,6 @@ const REVIEW_URL =
 
 const HelpResources = ({ onOpenTicket, onOpenVideo }) => {
   const t = useT("home");
-  const go = useGo();
   const [open, setOpen] = useState(true);
   const [emailCopied, setEmailCopied] = useState(false);
 
@@ -43,8 +43,7 @@ const HelpResources = ({ onOpenTicket, onOpenVideo }) => {
     {
       label: t("help.viewDocs"),
       icon: ICONS.docs,
-      onClick: go("/app/documentation"),
-      href: "/app/documentation",
+      onClick: () => window.open(DOCS_URL, "_blank", "noopener"),
     },
     {
       label: t("help.writeReview"),

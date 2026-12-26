@@ -1,5 +1,5 @@
 {
-  "preparing": "ドキュメントを準備しています…",
-  "fetching": "最新のチュートリアルとガイドを読み込んでいます",
-  "frameTitle": "Video Playerのドキュメント"
+  "title": "ドキュメント",
+  "description": "Video Playerの各機能のガイドとチュートリアルは、ドキュメントサイトの新しいタブで開きます。",
+  "open": "ドキュメントを開く"
 }

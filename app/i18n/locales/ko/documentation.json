@@ -1,5 +1,5 @@
 {
-  "preparing": "문서를 준비하는 중…",
-  "fetching": "최신 튜토리얼과 가이드를 불러오는 중",
-  "frameTitle": "Video Player 문서"
+  "title": "문서",
+  "description": "Video Player의 모든 기능에 대한 가이드와 튜토리얼이 문서 사이트의 새 탭에서 열립니다.",
+  "open": "문서 열기"
 }

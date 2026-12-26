@@ -1,5 +1,5 @@
 {
-  "preparing": "Documentatie wordt voorbereid…",
-  "fetching": "De nieuwste tutorials en handleidingen worden opgehaald",
-  "frameTitle": "Documentatie van Video Player"
+  "title": "Documentatie",
+  "description": "Handleidingen en tutorials voor alle functies van Video Player openen op onze documentatiesite in een nieuw tabblad.",
+  "open": "Documentatie openen"
 }

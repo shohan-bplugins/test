@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "@remix-run/react";
 import SupportTicketModal from "../SupportTicketModal/SupportTicketModal";
 import { useT } from "../../i18n";
+import { DOCS_URL } from "../../utils/docsUrl";
 
 // External destinations. Change these in one place.
 const CHANGELOG_URL = "https://bplugins.com/changelog/";
@@ -67,9 +68,9 @@ export default function AppTitleBar({
   };
 
   const items = [
-    { key: "changelog", onClick: () => openExternal(CHANGELOG_URL) },
-    { key: "community", onClick: () => openExternal(COMMUNITY_URL) },
-    { key: "documentation", onClick: () => navigate("/app/documentation") },
+    // { key: "changelog", onClick: () => openExternal(CHANGELOG_URL) },
+    // { key: "community", onClick: () => openExternal(COMMUNITY_URL) },
+    { key: "documentation", onClick: () => openExternal(DOCS_URL) },
     { key: "faq", onClick: goToFaq },
     {
       key: "requestFeature",
@@ -89,10 +90,7 @@ export default function AppTitleBar({
             host / session token, so the app answered with its login page.
             Remix's navigate stays in the app like the rest of the admin. */}
         {breadcrumb && (
-          <button
-            variant="breadcrumb"
-            onClick={() => navigate(breadcrumb.to)}
-          >
+          <button variant="breadcrumb" onClick={() => navigate(breadcrumb.to)}>
             {breadcrumb.label}
           </button>
         )}

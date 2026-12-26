@@ -1,5 +1,5 @@
 {
-  "preparing": "Preparing documentation…",
-  "fetching": "Fetching the latest tutorials and guides",
-  "frameTitle": "Video Player documentation"
+  "title": "Documentation",
+  "description": "Guides and tutorials for every Video Player feature open on our documentation site in a new tab.",
+  "open": "Open documentation"
 }

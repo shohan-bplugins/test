@@ -1,5 +1,5 @@
 {
-  "preparing": "正在准备文档…",
-  "fetching": "正在获取最新的教程和指南",
-  "frameTitle": "Video Player 文档"
+  "title": "文档",
+  "description": "Video Player 各项功能的指南和教程将在文档网站的新标签页中打开。",
+  "open": "打开文档"
 }
