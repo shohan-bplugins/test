@@ -2,6 +2,7 @@ import { json } from "@remix-run/node";
 import { authenticate } from "../shopify.server";
 import {
   CLOUD_PROVIDERS,
+  accountAvatar,
   authorizeUrl,
   connectionStatus,
   disconnect,
@@ -11,12 +12,19 @@ import {
 
 // Connected Google Drive / Dropbox accounts for the media modal.
 //   GET                                   → status per provider (no tokens)
+//   GET ?avatar=<provider>                → { url } of the account's photo, or null
 //   POST {intent:"connect", provider}     → { url } to open in the popup
 //   POST {intent:"pickerToken", provider:"gdrive"} → short-lived token for the Picker
 //   POST {intent:"disconnect", provider}  → revokes and forgets the account
 
 export const loader = async ({ request }) => {
   const { session } = await authenticate.admin(request);
+  const avatarOf = new URL(request.url).searchParams.get("avatar");
+  if (avatarOf) {
+    // Decoration only: on any failure the panel shows the account's initial.
+    const url = await accountAvatar(session.shop, avatarOf).catch(() => null);
+    return json({ url });
+  }
   return json({ connections: await connectionStatus(session.shop) });
 };
 

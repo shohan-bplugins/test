@@ -27,6 +27,8 @@ import {
 } from "../../utils/popupSettings";
 import { POPUP_CSS } from "./popupCss";
 import { loadPlyr } from "../../utils/loadPlyr";
+import { tiktokVideoId } from "../../utils/tiktok";
+import { svpTikTokPlyr } from "../../utils/tiktokPlyr";
 import { fsEnterWhenOut, fsNavGallery } from "../../utils/fsNav";
 
 const SIZES = ["sm", "md", "lg", "full"];
@@ -95,10 +97,6 @@ function embedSrc(item, muted) {
     return id
       ? `https://player.vimeo.com/video/${id}?autoplay=1&muted=${muted ? 1 : 0}`
       : "";
-  }
-  if (src === "tiktok") {
-    const m = String(item.url).match(/(?:video\/|player\/v1\/)(\d+)/);
-    return m ? `https://www.tiktok.com/player/v1/${m[1]}?autoplay=1` : "";
   }
   if (src === "instagram") {
     const m = String(item.url).match(
@@ -267,6 +265,9 @@ function PlyrEmbed({
       );
       el.addEventListener("loadeddata", () => cb.current.onReady?.());
       el.addEventListener("error", () => cb.current.onReady?.());
+    } else if (provider === "tiktok") {
+      el = document.createElement("video");
+      el.setAttribute("playsinline", "");
     } else {
       el = document.createElement("div");
       el.setAttribute("data-plyr-provider", provider);
@@ -276,7 +277,7 @@ function PlyrEmbed({
     loadPlyr()
       .then((Plyr) => {
         if (dead || !Plyr) return;
-        player = new Plyr(el, {
+        const plyrOptions = {
           autoplay: true,
           muted,
           clickToPlay: true,
@@ -325,7 +326,11 @@ function PlyrEmbed({
             transparent: false,
             playsinline: true,
           },
-        });
+        };
+        player =
+          provider === "tiktok"
+            ? svpTikTokPlyr(Plyr, el, plyrOptions, embedId)
+            : new Plyr(el, plyrOptions);
         if (muted) player.muted = true;
         setPlyr(player);
         cb.current.onPlayer?.(player);
@@ -1390,15 +1395,17 @@ export default function PopupPreview({
     const plyrProvider =
       src === "youtube" || src === "shorts"
         ? "youtube"
-        : src === "vimeo"
-          ? "vimeo"
+        : src === "vimeo" || src === "tiktok"
+          ? src
           : "";
     const plyrId =
       plyrProvider === "youtube"
         ? youTubeId(item.url)
         : plyrProvider === "vimeo"
           ? vimeoId(item.url)
-          : "";
+          : plyrProvider === "tiktok"
+            ? tiktokVideoId(item.url) || ""
+            : "";
     const iframe = src !== "file" && !plyrId ? embedSrc(item, open.auto) : "";
     // Mirrors the storefront: next video first, "close on end" only after the last.
     // The lightbox's slideshow (classic or story viewer) can be paused:

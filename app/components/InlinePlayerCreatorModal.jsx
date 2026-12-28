@@ -20,6 +20,8 @@ import FileUploadModal from "./Mediaaa";
 import ImgUploadModal from "./MediaImg";
 import { useT } from "../i18n";
 import { showToast } from "../utils/toast";
+import { isTikTokUrl } from "../utils/tiktok";
+import { isInstagramUrl } from "../utils/instagram";
 
 const MEDIA_ENDPOINT = "/app/api/media";
 const DEFAULT_BRAND_COLOR = "#1a8d5a";
@@ -247,7 +249,9 @@ export default function InlinePlayerCreatorModal({
 
     setUrl(u);
     let vt = "html5";
-    if (u.includes("youtu")) vt = "youtube";
+    if (isTikTokUrl(u)) vt = "tiktok";
+    else if (isInstagramUrl(u)) vt = "instagram";
+    else if (u.includes("youtu")) vt = "youtube";
     else if (u.includes("vimeo")) vt = "vimeo";
     setVideoType(vt);
     if (p) setPoster((prev) => prev || p);

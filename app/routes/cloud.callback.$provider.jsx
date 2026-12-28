@@ -5,7 +5,7 @@ import {
 } from "../utils/cloudAccounts.server";
 import { escapeHtml } from "../utils/sanitize";
 
-// OAuth redirect target for connecting Google Drive / Dropbox. Runs in the
+// OAuth redirect target for connecting Google Drive / Dropbox / TikTok. Runs in the
 // popup the media modal opened (top-level, outside the Shopify admin), so it
 // has no Shopify session: the shop comes from the signed `state` instead.
 // It stores the tokens, then closes the popup; the modal notices the popup
@@ -61,8 +61,8 @@ export const loader = async ({ request, params }) => {
     const account = await completeConnection(state.shop, provider, code);
     return page(
       "Connected",
-      account?.email
-        ? `Connected as ${account.email}. You can close this window.`
+      account?.email || account?.name
+        ? `Connected as ${account.email || account.name}. You can close this window.`
         : "Connected. You can close this window.",
       true,
     );

@@ -23,7 +23,7 @@ const body = `
 
 <h2>4. Your content</h2>
 <p>You keep all rights to the videos, images, text and settings you use with the App ("Your Content"). You grant us a limited licence to host, process and display Your Content only as needed to operate the App for you.</p>
-<p>You are responsible for Your Content and confirm that you have all rights and permissions needed to use it in your store. In particular, when you add videos from YouTube, Vimeo or any other creator or platform, including videos you did not create, you are responsible for having the right to display them and for following that platform's terms and the creator's rights.</p>
+<p>You are responsible for Your Content and confirm that you have all rights and permissions needed to use it in your store. In particular, when you add videos from TikTok, Instagram, YouTube, Vimeo or any other creator or platform, including videos you did not create, you are responsible for having the right to display them and for following that platform's terms and the creator's rights.</p>
 
 <h2>5. Third-party services</h2>
 <p>The App works with services we do not control, including Shopify, Google Drive, Dropbox, TikTok, Instagram, YouTube and Vimeo. Your use of those services is governed by their own terms and privacy policies, including the <a href="https://www.tiktok.com/legal/page/global/terms-of-service/en" rel="noopener">TikTok Terms of Service</a> and <a href="https://help.instagram.com/581066165581870" rel="noopener">Instagram Terms of Use</a>. Videos from YouTube, Vimeo, TikTok and Instagram play in those platforms' official players.</p>

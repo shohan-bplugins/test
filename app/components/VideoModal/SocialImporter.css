@@ -1,0 +1,507 @@
+/* TikTok import picker. Polaris tokens with fallbacks: renders inside the
+   App Bridge modal iframe. Tiles are portrait (TikTok videos are 9:16). */
+
+.tt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--p-space-200, 8px);
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.tt-tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: var(--p-border-width-025, 1px) solid var(--p-color-border-secondary, #ebebeb);
+  border-radius: var(--p-border-radius-200, 8px);
+  background: var(--p-color-bg-surface, #fff);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tt-tile:hover:not(:disabled),
+.tt-tile:focus-visible {
+  border-color: var(--app-primary, #178050);
+  outline: none;
+}
+
+.tt-tile.is-on {
+  border-color: var(--app-primary, #178050);
+  box-shadow: 0 0 0 2px var(--app-primary, #178050);
+}
+
+.tt-tile.is-done {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.tt-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  background: var(--p-color-bg-fill-tertiary, #e3e3e3);
+}
+
+.tt-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tt-check {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.tt-tile.is-on .tt-check {
+  background: var(--app-primary, #178050)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='m5 10.5 3.2 3.2L15 7'/%3E%3C/svg%3E")
+    center / 14px no-repeat;
+}
+
+.tt-badge {
+  position: absolute;
+  inset-block-end: 6px;
+  inset-inline-start: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tt-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* No bottom padding: the clamped third line would show in it. */
+  padding: 6px 8px 0;
+  margin-block-end: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  min-height: 38px;
+  color: var(--p-color-text, #303030);
+}
+
+/* A profile's videos, in a dialog over the media modal (ProfileDialog). */
+.tt-dialog {
+  width: min(880px, calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  height: fit-content;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--p-border-radius-400, 16px);
+  background: var(--p-color-bg-surface, #fff);
+  color: var(--p-color-text, #303030);
+  box-shadow: var(--p-shadow-600, 0 20px 40px rgba(0, 0, 0, 0.3));
+  overflow: hidden;
+}
+
+.tt-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.tt-dialog-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+
+.tt-dialog-head,
+.tt-dialog-foot {
+  flex: none;
+  padding: var(--p-space-400, 16px);
+}
+
+.tt-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--p-space-400, 16px);
+  border-block-end: 1px solid var(--p-color-border-secondary, #ebebeb);
+}
+
+.tt-dialog-foot {
+  border-block-start: 1px solid var(--p-color-border-secondary, #ebebeb);
+}
+
+.tt-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--p-space-400, 16px);
+}
+
+/* The dialog's body scrolls, not the grid. */
+.tt-dialog .tt-grid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--p-space-300, 12px);
+  max-height: none;
+  overflow: visible;
+}
+
+.tt-dialog-panel:focus {
+  outline: none;
+}
+
+.tt-dialog .tt-tile {
+  border-radius: var(--p-border-radius-300, 12px);
+}
+
+.tt-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-300, 12px);
+  min-width: 0;
+}
+
+.tt-profile-text {
+  min-width: 0;
+}
+
+.tt-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--p-color-bg-fill-tertiary, #e3e3e3);
+}
+
+/* Tiles: view count, preview button, and the preview playing in place. */
+.tt-item {
+  position: relative;
+}
+
+.tt-thumb {
+  overflow: hidden;
+}
+
+.tt-thumb img {
+  transition: transform 250ms ease;
+}
+
+.tt-item:hover .tt-tile:not(:disabled) .tt-thumb img {
+  transform: scale(1.04);
+}
+
+/* Taller than the tile and centred, so TikTok's overlay isn't under our
+   buttons; the video keeps its size (as in tiktokPlyr.js). */
+.tt-thumb iframe {
+  position: absolute;
+  inset-block-start: -220px;
+  inset-inline-start: 0;
+  width: 100%;
+  height: calc(100% + 440px);
+  border: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+.tt-plays {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 8px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tt-plays svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+/* The view count has the bottom corner. */
+.tt-badge {
+  inset-block: 6px auto;
+}
+
+.tt-play {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-start: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.tt-play:hover,
+.tt-play.is-live {
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.tt-play:focus-visible {
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 4px var(--app-primary, #178050);
+}
+
+.tt-play svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.tt-tile.is-done ~ .tt-play {
+  inset-inline: auto 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tt-dialog[open] {
+    animation: tt-dialog-in 180ms ease-out;
+  }
+}
+
+@keyframes tt-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@media (max-width: 480px) {
+  .tt-dialog .tt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The panel's title and tabs, on one line when they fit. */
+.sa-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-space-200, 8px);
+}
+
+/* The connected account (AccountPanel). */
+.sa-card {
+  border: 1px solid var(--p-color-border, #e3e3e3);
+  border-radius: var(--p-border-radius-200, 8px);
+  background: var(--p-color-bg-surface, #fff);
+}
+
+.sa-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-space-200, 8px) var(--p-space-300, 12px);
+  padding: var(--p-space-200, 8px) var(--p-space-300, 12px);
+}
+
+.sa-who,
+.sa-actions,
+.sa-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-200, 8px);
+  min-width: 0;
+}
+
+.sa-text {
+  min-width: 0;
+}
+
+.sa-actions {
+  flex-wrap: wrap;
+}
+
+.sa-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--app-primary, #178050);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.sa-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sa-confirm {
+  border-block-start: 1px solid var(--p-color-border-secondary, #ebebeb);
+  background: var(--p-color-bg-surface-critical, #fee8eb);
+  border-end-start-radius: var(--p-border-radius-200, 8px);
+  border-end-end-radius: var(--p-border-radius-200, 8px);
+}
+
+.sa-setting {
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sa-switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 32px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--p-color-icon-secondary, #8a8a8a);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.sa-switch::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: inset-inline-start 150ms ease;
+}
+
+.sa-switch:checked {
+  background: var(--app-primary, #178050);
+}
+
+.sa-switch:checked::before {
+  inset-inline-start: 15px;
+}
+
+.sa-switch:focus-visible,
+.sa-help:focus-visible {
+  outline: 2px solid var(--app-primary, #178050);
+  outline-offset: 2px;
+}
+
+.sa-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* "?" with its text on hover, focus or tap. Drawn in CSS: a Polaris Tooltip
+   would open in the admin page, behind the media modal's own iframe. */
+.sa-help {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-inline-start: -4px;
+  border-radius: 50%;
+  cursor: help;
+}
+
+.sa-help:hover::after,
+.sa-help:focus::after {
+  content: attr(data-tip);
+  position: absolute;
+  /* Above Polaris text fields, which stack up to 30. */
+  z-index: 100;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: -60px;
+  width: 240px;
+  padding: 8px 10px;
+  border-radius: var(--p-border-radius-200, 8px);
+  background: #303030;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* The title's "?": its text opens towards the panel, not off its edge. */
+.sa-title {
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-200, 8px);
+}
+
+.sa-title .sa-help::after {
+  inset-inline: -8px auto;
+}
+
+/* A field and its button (Add by link, From a profile). */
+.sa-form {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.sa-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.sa-done {
+  padding-block-start: 0;
+}
+
+/* Phones: one line of actions, and the help text as wide as the card. */
+@media (max-width: 480px) {
+  .sa-row {
+    padding-inline: var(--p-space-200, 8px);
+  }
+
+  .sa-row > .sa-actions {
+    position: relative;
+    width: 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .sa-confirm > .sa-actions {
+    justify-content: flex-start;
+    gap: var(--p-space-200, 8px);
+  }
+
+  .sa-help {
+    position: static;
+    margin-inline-start: 0;
+  }
+
+  .sa-top {
+    position: relative;
+  }
+
+  .sa-card .sa-help::after,
+  .sa-title .sa-help::after {
+    inset-inline: 0;
+    width: auto;
+  }
+}

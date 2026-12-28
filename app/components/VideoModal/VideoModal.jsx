@@ -42,9 +42,11 @@ import {
   CloudFolderPanel,
   DropboxChooserPanel,
   FolderTabs,
+  libraryItemToEdge,
   useVideoFolders,
 } from "./VideoFolders";
 import CloudBrowser from "./CloudBrowser";
+import SocialImporter from "./SocialImporter";
 import UploadQueue from "./UploadQueue";
 import "./VideoModal.css";
 import useShopifyUploads, { VIDEO_TYPES } from "./useShopifyUploads";
@@ -705,6 +707,26 @@ const VideoModal = ({ video }) => {
                     ) : folders.isCloud ? null : (
                       // Cloud folders show only Connect (not connected) or the
                       // live account browser (connected) — no separate library.
+                      <>
+                      {folders.folder === "tiktok" || folders.folder === "instagram" ? (
+                        <SocialImporter
+                          key={folders.folder}
+                          provider={folders.folder}
+                          connection={folders.connections?.[folders.folder]}
+                          reloadConnections={folders.reloadConnections}
+                          onDisconnect={() => folders.disconnectCloud(folders.folder)}
+                          libraryItems={folders.libraryItems}
+                          search={folders.search}
+                          setSearch={folders.setSearch}
+                          onSynced={folders.reloadLibrary}
+                          onImported={(rows) => {
+                            folders.reloadLibrary();
+                            if (rows?.[0]) {
+                              selectFile(libraryItemToEdge(rows[0]).node);
+                            }
+                          }}
+                        />
+                      ) : null}
                       <Box paddingInline="300" paddingBlockEnd="300">
                         {(isLoading && paginationLoading) ||
                         folders.libraryLoading ? (
@@ -730,9 +752,11 @@ const VideoModal = ({ video }) => {
                                 variant="headingSm"
                                 alignment="center"
                               >
-                                {t("folder.empty")}
+                                {folders.search
+                                  ? t(`${folders.folder}.library.noMatch`)
+                                  : t("folder.empty")}
                               </Text>
-                              {folders.isLibrary ? (
+                              {folders.isLibrary && !folders.search ? (
                                 <Text as="p" alignment="center" tone="subdued">
                                   {t("folder.emptyCloud")}
                                 </Text>
@@ -842,6 +866,7 @@ const VideoModal = ({ video }) => {
                           />
                         )}
                       </Box>
+                      </>
                     )}
                   </Scrollable>
                 </div>

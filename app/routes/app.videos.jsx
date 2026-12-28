@@ -54,6 +54,8 @@ import { useT, useLocale } from "../i18n";
 import AppTitleBar from "../components/AppTitleBar/AppTitleBar";
 import { isInDateRange } from "../utils/dateRange";
 import { showToast } from "../utils/toast";
+import { isTikTokUrl } from "../utils/tiktok";
+import { isInstagramUrl } from "../utils/instagram";
 
 export const loader = handleIndexLoader;
 
@@ -179,7 +181,11 @@ export default function Index() {
 
   const handleSubmitVideo = useCallback(() => {
     let videoType = "html5";
-    if (url?.includes("youtu")) {
+    if (isTikTokUrl(url)) {
+      videoType = "tiktok";
+    } else if (isInstagramUrl(url)) {
+      videoType = "instagram";
+    } else if (url?.includes("youtu")) {
       videoType = "youtube";
     } else if (url?.includes("player.vimeo")) {
       videoType = "vimeo";

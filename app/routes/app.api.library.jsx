@@ -25,9 +25,15 @@ function publicConfig() {
 export const loader = async ({ request }) => {
   const { session } = await authenticate.admin(request);
   const items = await prisma.libraryVideo.findMany({
-    where: { shop: session.shop },
+    // Hidden = a synced TikTok video the merchant removed (see DELETE).
+    // Spelled out: Prisma's `NOT { hidden: true }` follows SQL null rules and
+    // would also drop every row that has no `hidden` field (all older rows).
+    where: {
+      shop: session.shop,
+      OR: [{ hidden: false }, { hidden: null }, { hidden: { isSet: false } }],
+    },
     orderBy: { createdAt: "desc" },
-    take: 500,
+    take: 1000,
   });
   return json({ items, config: publicConfig() });
 };
@@ -42,7 +48,15 @@ export const action = async ({ request }) => {
       return json({ error: "missing id" }, { status: 400 });
     }
     // Scoped by shop, so one store can never remove another's rows.
-    await prisma.libraryVideo.deleteMany({ where: { id: body.id, shop } });
+    // A video synced from the connected TikTok account is hidden instead of
+    // deleted, so the next auto-sync doesn't add it straight back.
+    const hidden = await prisma.libraryVideo.updateMany({
+      where: { id: body.id, shop, provider: "tiktok", source: "account" },
+      data: { hidden: true },
+    });
+    if (!hidden.count) {
+      await prisma.libraryVideo.deleteMany({ where: { id: body.id, shop } });
+    }
     return json({ ok: true });
   }
 

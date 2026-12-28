@@ -71,13 +71,19 @@ model Video {
 model LibraryVideo {
   id         String   @id @default(auto()) @map("_id") @db.ObjectId
   shop       String
-  provider   String // "gdrive" | "dropbox"
+  provider   String // "gdrive" | "dropbox" | "tiktok" (url = TikTok embed player)
   externalId String // the provider's own file id
   name       String
   url        String
   thumbnail  String?
   mimeType   String?
   size       Int?
+  // TikTok: "account" (synced from the connected account) or "link" (added
+  // by the merchant). Auto-sync only ever removes "account" rows.
+  source     String?
+  // A synced video the merchant removed from the library: kept (hidden) so
+  // auto-sync doesn't add it back. Re-adding it by link un-hides it.
+  hidden     Boolean?
   createdAt  DateTime @default(now())
 
   // Google Drive videos are copied into the store's Shopify Files so the
@@ -98,13 +104,16 @@ model LibraryVideo {
 model CloudConnection {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
   shop         String
-  provider     String // "gdrive" | "dropbox"
+  provider     String // "gdrive" | "dropbox" | "tiktok"
   accountName  String?
   accountEmail String?
   accessToken  String
   refreshToken String?
   expiresAt    DateTime?
   scope        String?
+  // TikTok auto-sync: on unless the merchant turns it off (null = on).
+  autoSync     Boolean?
+  syncedAt     DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -198,6 +207,16 @@ model WebVital {
 
   // Element the metric blames: LCP target, largest CLS shift, or INP target.
   target String?
+
+  // Which app sent it: "production" (the live app) or "development" (the
+  // dev app on `shopify app dev`). Both write to this same database. Rows
+  // from before this field existed have no value.
+  appEnv String?
+
+  // Shopify Partner development store (shop.plan.partnerDevelopment), looked
+  // up by the collector. The report leaves these stores out. Unset on rows
+  // saved before it was recorded, or when the lookup failed.
+  devStore Boolean?
 
   createdAt DateTime @default(now())
 

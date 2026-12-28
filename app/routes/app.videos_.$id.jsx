@@ -164,6 +164,10 @@ import {
 } from "../utils/captions";
 import { resolvePlan, isPaidCredits } from "../utils/planLimits";
 import { isInDateRange } from "../utils/dateRange";
+import { isTikTokUrl, tiktokVideoId } from "../utils/tiktok";
+import { svpTikTokPlyr } from "../utils/tiktokPlyr";
+import { detectVideoRatio } from "../utils/videoRatio";
+import { instagramEmbedUrl, instagramShortcode, isInstagramUrl } from "../utils/instagram";
 import { showToast } from "../utils/toast";
 import { isPlayerReady } from "../utils/playerReady";
 
@@ -2073,6 +2077,10 @@ const Customize = () => {
   const isEmbeddedProvider =
     videoType === "youtube" ||
     videoType === "vimeo" ||
+    videoType === "tiktok" ||
+    videoType === "instagram" ||
+    isTikTokUrl(url) ||
+    isInstagramUrl(url) ||
     /youtube\.com|youtu\.be|vimeo\.com/i.test(url || "");
 
   // Which provider a URL belongs to. The video field accepts a pasted link, so
@@ -2082,6 +2090,8 @@ const Customize = () => {
   // play a YouTube page URL).
   const detectVideoType = (value) => {
     const v = String(value || "").toLowerCase();
+    if (isTikTokUrl(v)) return "tiktok";
+    if (isInstagramUrl(value)) return "instagram";
     if (v.includes("youtu")) return "youtube";
     if (v.includes("vimeo.com")) return "vimeo";
     return "html5";
@@ -3613,6 +3623,45 @@ const Customize = () => {
     },
   );
 
+  // Video ratio → "Original": the ratio is read from the video (a grid's
+  // first video) and saved for every device like a typed one, so the
+  // storefront needs nothing new. Read again whenever the video changes.
+  const originalRatio = ratioState?.original === true;
+  const ratioSource = isMultiplePlayer
+    ? multiItems?.find((it) => it?.video)?.video || ""
+    : url || "";
+  const [ratioRead, setRatioRead] = useState("");
+  useEffect(() => {
+    if (!originalRatio) return undefined;
+    if (!ratioSource) {
+      setRatioRead("noVideo");
+      return undefined;
+    }
+    let stale = false;
+    setRatioRead("reading");
+    detectVideoRatio(ratioSource).then((ratio) => {
+      if (stale) return;
+      setRatioRead(ratio ? "done" : "failed");
+      if (!ratio) return;
+      setRatioState((prev) => {
+        const names = ["desktop", "tablet", "mobile"];
+        const same = names.every((d) => {
+          const v = prev.devices?.[d]?.values;
+          return Number(v?.[0]) === ratio[0] && Number(v?.[1]) === ratio[1];
+        });
+        if (same) return prev;
+        const devices = { ...prev.devices };
+        names.forEach((d) => {
+          devices[d] = { isLinked: false, unit: "ratio", ...devices[d], values: [...ratio] };
+        });
+        return { ...prev, devices };
+      });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [originalRatio, ratioSource]);
+
   // Generic handler for value change
   const handleValueChange = useCallback(
     (key, index, rawValue) => {
@@ -4031,6 +4080,12 @@ const Customize = () => {
     let playerInstance = null;
     loadPlyr().catch(() => {});
     const interval = setInterval(() => {
+      // Instagram plays in its own embed (rendered below), not Plyr.
+      if (videoType === "instagram" || isInstagramUrl(url)) {
+        clearInterval(interval);
+        setIsVideoReady(true);
+        return;
+      }
       const media = playerRef.current;
       // Wait for both the element and Plyr (loaded on demand, see loadPlyr).
       if (!media || typeof window.Plyr === "undefined") return;
@@ -4041,7 +4096,10 @@ const Customize = () => {
         } catch (e) {}
       }
 
-      playerInstance = new window.Plyr(media, playerOptions);
+      const tiktokId = tiktokVideoId(url);
+      playerInstance = tiktokId
+        ? svpTikTokPlyr(window.Plyr, media, playerOptions, tiktokId)
+        : new window.Plyr(media, playerOptions);
 
       // Plyr re-runs its captions setup() on every language pick from the
       // settings menu, and that re-reads config.captions — with Plyr storage
@@ -5991,6 +6049,20 @@ const Customize = () => {
                   activeDevice={activeDevice}
                   onValueChange={(i, v) => handleValueChange("ratio", i, v)}
                   onUnitChange={(u) => handleUnitChange("ratio", u)}
+                  ratioMode={originalRatio ? "original" : "custom"}
+                  onRatioModeChange={(mode) =>
+                    setRatioState((prev) => ({
+                      ...prev,
+                      original: mode === "original",
+                    }))
+                  }
+                  ratioNote={
+                    originalRatio && ratioRead
+                      ? tctl(`spacing.ratioNote.${ratioRead}`, {
+                          ratio: currentRatioData.values.join(":"),
+                        })
+                      : undefined
+                  }
                   onLinkToggle={() => {}}
                   onDeviceChange={handleDeviceChange}
                 />
@@ -6591,7 +6663,43 @@ const Customize = () => {
                           borderRadius: `${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`,
                         }}
                       >
-                        {videoType == "youtube" ||
+                        {instagramShortcode(url) ? (
+                          // Instagram: the official embed. Plyr controls and
+                          // styling don't apply to it.
+                          <iframe
+                            key={`instagram-${playerReinitKey}`}
+                            src={instagramEmbedUrl(instagramShortcode(url))}
+                            title={title || "Instagram"}
+                            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                            allowFullScreen
+                            scrolling="no"
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              border: 0,
+                              background: "#fff",
+                              borderRadius: `${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`,
+                            }}
+                          />
+                        ) : tiktokVideoId(url) ? (
+                          // TikTok: Plyr over TikTok's official player, which
+                          // svpTikTokPlyr adds in the build effect above.
+                          <CustomBox
+                            key={`tiktok-${playerRebuildKey}`}
+                            style={{
+                              overflow: "hidden",
+                              width: "100%",
+                              height: "100%",
+                              borderRadius: `${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`,
+                            }}
+                          >
+                            <video
+                              playsInline
+                              ref={playerRef}
+                              data-poster={poster || ""}
+                            />
+                          </CustomBox>
+                        ) : videoType == "youtube" ||
                         videoType == "vimeo" ||
                         url?.startsWith("https://youtu") ||
                         url?.startsWith("https://vimeo") ||

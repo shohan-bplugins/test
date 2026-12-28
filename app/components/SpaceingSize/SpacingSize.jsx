@@ -111,6 +111,11 @@ const SpacingGroup = ({
   onUnitChange,
   onLinkToggle,
   onDeviceChange,
+  // VIDEO_RATIO only: "original" takes the values from the video itself, so
+  // the fields are read-only; `ratioNote` says what was read.
+  ratioMode,
+  onRatioModeChange,
+  ratioNote,
 }) => {
   const t = useT("controls");
   const locale = useLocale();
@@ -162,6 +167,19 @@ const SpacingGroup = ({
           )}
         </InlineStack>
 
+        {onRatioModeChange ? (
+          <Select
+            label={t("spacing.ratioMode")}
+            options={[
+              { label: t("spacing.ratioOriginal"), value: "original" },
+              { label: t("spacing.ratioCustom"), value: "custom" },
+            ]}
+            value={ratioMode}
+            onChange={onRatioModeChange}
+            helpText={ratioNote}
+          />
+        ) : null}
+
         {/* One grid rather than a flex row wrapping a grid: the link button is
             just a trailing auto-width column, and alignItems="end" replaces the
             2px nudge that used to bottom-align it against the fields. */}
@@ -183,9 +201,10 @@ const SpacingGroup = ({
               min={0}
               value={String(values[index] ?? "")}
               disabled={
-                type === "DIMENSIONS" &&
-                label === "HEIGHT" &&
-                values[index] == 0
+                ratioMode === "original" ||
+                (type === "DIMENSIONS" &&
+                  label === "HEIGHT" &&
+                  values[index] == 0)
               }
               onChange={(value) => onValueChange(index, value)}
               autoComplete="off"

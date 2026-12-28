@@ -22,13 +22,17 @@ const CLOUD_URL = "/app/api/cloud";
 // Google Drive uses a connected account with the drive.file scope + Google
 // Picker (the merchant chooses videos; the app sees only those). Dropbox uses
 // only the Dropbox Chooser: no OAuth, so the Dropbox app needs no production
-// approval and has no user limit. Picked videos are saved to the library.
-export const FOLDERS = ["shopify", "youtube", "vimeo", "gdrive", "dropbox"];
+// approval and has no user limit. TikTok and Instagram use their own importer
+// (SocialImporter). Picked videos are saved to the library.
+export const FOLDERS = ["shopify", "youtube", "vimeo", "tiktok", "instagram", "gdrive", "dropbox"];
 // Folders with a connected account (OAuth + CloudBrowser).
 const CLOUD = new Set(["gdrive"]);
+// TikTok and Instagram: connected accounts too, but with SocialImporter
+// instead of the cloud Connect/Browse panels.
+const SOCIAL = new Set(["tiktok", "instagram"]);
 // Folders whose videos come from our own library (LibraryVideo rows) rather
 // than Shopify Files.
-const LIBRARY = new Set(["gdrive", "dropbox"]);
+const LIBRARY = new Set(["gdrive", "dropbox", ...SOCIAL]);
 
 // Which folder a Shopify file node belongs in. YouTube/Vimeo links added in
 // the picker are stored by Shopify as ExternalVideo files with a `host`.
@@ -55,6 +59,8 @@ export function libraryItemToEdge(row, id = `library:${row.id}`) {
       alt: row.name,
       filename: row.name,
       mimeType: row.mimeType || "video/mp4",
+      // TikTok/Instagram videos play in the platform's official embed (iframe).
+      embedUrl: SOCIAL.has(row.provider) ? row.url : undefined,
       preview: row.thumbnail ? { image: { url: row.thumbnail } } : null,
     },
   };
@@ -66,18 +72,26 @@ export function libraryItemToEdge(row, id = `library:${row.id}`) {
  * loaded the first time one of those folders is opened).
  */
 export function useVideoFolders(filteredFiles) {
-  const [folder, setFolder] = useState("shopify");
+  const [folder, setFolderState] = useState("shopify");
+  // Search within a library folder (the TikTok folder shows a search box).
+  const [search, setSearch] = useState("");
+  const setFolder = useCallback((next) => {
+    setFolderState(next);
+    setSearch("");
+  }, []);
   const list = useFetcher({ key: "video-library" });
   const cloud = useFetcher({ key: "cloud-connections" });
   const mutate = useFetcher();
   const isCloud = CLOUD.has(folder);
   const isLibrary = LIBRARY.has(folder);
+  // Every folder with a connected account needs the connection status.
+  const needsConnections = isCloud || SOCIAL.has(folder);
 
   useEffect(() => {
     if (!isLibrary) return;
     if (list.state === "idle" && !list.data) list.load(LIBRARY_URL);
-    if (isCloud && cloud.state === "idle" && !cloud.data) cloud.load(CLOUD_URL);
-  }, [isLibrary, isCloud, list, cloud]);
+    if (needsConnections && cloud.state === "idle" && !cloud.data) cloud.load(CLOUD_URL);
+  }, [isLibrary, needsConnections, list, cloud]);
 
   // Refresh the library after an add or remove completes.
   const lastMutation = useRef(null);
@@ -88,16 +102,26 @@ export function useVideoFolders(filteredFiles) {
     }
   }, [mutate.state, mutate.data, list]);
 
+  // This folder's library rows, before the search filter.
+  const libraryItems = useMemo(
+    () =>
+      isLibrary
+        ? (list.data?.items || []).filter((row) => row.provider === folder)
+        : [],
+    [isLibrary, folder, list.data],
+  );
+
   const visibleFiles = useMemo(() => {
     if (isLibrary) {
-      return (list.data?.items || [])
-        .filter((row) => row.provider === folder)
+      const q = search.trim().toLowerCase();
+      return libraryItems
+        .filter((row) => !q || String(row.name || "").toLowerCase().includes(q))
         .map((row) => libraryItemToEdge(row));
     }
     return (filteredFiles || []).filter(
       (edge) => shopifyFolderOf(edge?.node) === folder,
     );
-  }, [isLibrary, folder, filteredFiles, list.data]);
+  }, [isLibrary, folder, filteredFiles, libraryItems, search]);
 
   const addToLibrary = useCallback(
     (provider, files) =>
@@ -145,6 +169,9 @@ export function useVideoFolders(filteredFiles) {
     isCloud,
     isLibrary,
     visibleFiles,
+    libraryItems,
+    search,
+    setSearch,
     config: list.data?.config,
     connections,
     disconnectCloud,

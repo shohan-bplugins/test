@@ -1,4 +1,5 @@
 import MediaPreview from "../MediaPreview/MediaPreview";
+import { tiktokEmbedUrl, tiktokVideoId } from "../../utils/tiktok";
 
 /**
  * VideoPreview — video lightbox. Adapter over the shared MediaPreview; the
@@ -12,6 +13,27 @@ const mp4Source = (node) =>
 const renderMedia = (node, size, { t } = {}) => {
   if (!node) return null;
 
+  // TikTok / Instagram imports play in the platform's official embed (portrait).
+  if ((node?.provider === "tiktok" || node?.provider === "instagram") && node?.embedUrl) {
+    const tiktokId = tiktokVideoId(node.embedUrl);
+    return (
+      <iframe
+        key={`tiktok-${node?.id}`}
+        src={tiktokId ? tiktokEmbedUrl(tiktokId) : node.embedUrl}
+        title={t?.("preview.video") || "Video preview"}
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowFullScreen
+        style={{
+          display: "block",
+          width: "100%",
+          maxWidth: 340,
+          aspectRatio: node.provider === "instagram" ? "9 / 18" : "9 / 16",
+          margin: "0 auto",
+          border: 0,
+        }}
+      />
+    );
+  }
 
   const isVideo =
     node?.mimeType?.includes("video") === true ||

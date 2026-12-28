@@ -7,6 +7,8 @@ import { cssValue, escapeHtml, safeUrl } from "../../utils/sanitize";
 import { guardOverlay } from "../../utils/overlayGuard";
 import { attachSharePreview } from "../ShareSettings/sharePreview";
 import { fsNav } from "../../utils/fsNav";
+import { tiktokVideoId } from "../../utils/tiktok";
+import { svpTikTokPlyr } from "../../utils/tiktokPlyr";
 
 /**
  * A single Plyr.io player for use in the multiple-video grid preview.
@@ -115,6 +117,7 @@ const PlyrGridItem = ({
     const isYoutube = video.includes("youtu");
     const isVimeo = video.includes("vimeo.com");
     const isEmbed = isYoutube || isVimeo;
+    const tiktokId = tiktokVideoId(video);
 
     // Create the media element imperatively
     let mediaEl;
@@ -172,10 +175,12 @@ const PlyrGridItem = ({
         mediaEl.autoplay = true;
       }
 
-      const source = document.createElement("source");
-      source.src = video;
-      source.type = "video/mp4";
-      mediaEl.appendChild(source);
+      if (!tiktokId) {
+        const source = document.createElement("source");
+        source.src = video;
+        source.type = "video/mp4";
+        mediaEl.appendChild(source);
+      }
     }
 
     container.appendChild(mediaEl);
@@ -221,7 +226,9 @@ const PlyrGridItem = ({
       }
 
       try {
-        const player = new window.Plyr(mediaEl, plyrOptions);
+        const player = tiktokId
+          ? svpTikTokPlyr(window.Plyr, mediaEl, plyrOptions, tiktokId)
+          : new window.Plyr(mediaEl, plyrOptions);
         plyrRef.current = player;
         // The customize page's carousel playback modes (active / hover)
         // reach the player through its tile.

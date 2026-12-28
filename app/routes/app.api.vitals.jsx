@@ -9,8 +9,31 @@ import { authenticate } from "../shopify.server";
 
 const METRICS = new Set(["LCP", "CLS", "INP", "TTFB", "FCP"]);
 
+// Is the shop a Partner development store? One small GraphQL read per shop
+// per day (a page load sends up to five metrics), kept in memory.
+const DEV_STORE_TTL_MS = 24 * 60 * 60 * 1000;
+const devStoreCache = new Map(); // shop -> { dev: boolean, at: number }
+
+async function isDevStore(shop, admin) {
+  const hit = devStoreCache.get(shop);
+  if (hit && Date.now() - hit.at < DEV_STORE_TTL_MS) return hit.dev;
+  try {
+    const res = await admin.graphql(
+      `#graphql
+      query VitalsDevStore { shop { plan { partnerDevelopment } } }`,
+    );
+    const body = await res.json();
+    const dev = body?.data?.shop?.plan?.partnerDevelopment;
+    if (typeof dev !== "boolean") return null;
+    devStoreCache.set(shop, { dev, at: Date.now() });
+    return dev;
+  } catch {
+    return null; // unknown; the row is saved without it
+  }
+}
+
 export const action = async ({ request }) => {
-  const { session } = await authenticate.admin(request);
+  const { session, admin } = await authenticate.admin(request);
 
   try {
     const b = await request.json();
@@ -20,6 +43,8 @@ export const action = async ({ request }) => {
     if (!METRICS.has(b?.metric) || typeof b?.value !== "number") {
       return new Response(null, { status: 204 });
     }
+
+    const devStore = await isDevStore(session.shop, admin);
 
     await prisma.webVital.create({
       data: {
@@ -35,6 +60,12 @@ export const action = async ({ request }) => {
         resourceLoadDuration: numOrNull(b.resourceLoadDuration),
         elementRenderDelay: numOrNull(b.elementRenderDelay),
         target: typeof b.target === "string" ? b.target.slice(0, 300) : null,
+        // The live app and the dev app share this database; the weekly
+        // report (scripts/vitals-to-sheet.mjs) counts production only.
+        appEnv:
+          process.env.NODE_ENV === "production" ? "production" : "development",
+        // Development stores are left out of the report too.
+        ...(devStore == null ? {} : { devStore }),
       },
     });
   } catch {
