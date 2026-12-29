@@ -47,6 +47,7 @@ import {
 } from "./VideoFolders";
 import CloudBrowser from "./CloudBrowser";
 import SocialImporter from "./SocialImporter";
+import UseVideoFile from "./UseVideoFile";
 import UploadQueue from "./UploadQueue";
 import "./VideoModal.css";
 import useShopifyUploads, { VIDEO_TYPES } from "./useShopifyUploads";
@@ -727,6 +728,19 @@ const VideoModal = ({ video }) => {
                           }}
                         />
                       ) : null}
+                      {folders.folder === "instagram" &&
+                      selectedFiles?.provider === "instagram" &&
+                      selectedFiles.libraryId &&
+                      selectedFiles.embedUrl ? (
+                        <UseVideoFile
+                          key={selectedFiles.libraryId}
+                          libraryId={selectedFiles.libraryId}
+                          onDone={(row) => {
+                            folders.reloadLibrary();
+                            selectFile(libraryItemToEdge(row).node);
+                          }}
+                        />
+                      ) : null}
                       <Box paddingInline="300" paddingBlockEnd="300">
                         {(isLoading && paginationLoading) ||
                         folders.libraryLoading ? (
@@ -973,7 +987,11 @@ const VideoModal = ({ video }) => {
         <TitleBar title={t("videoModalTitle")}>
           <CustomButton
             variant="primary"
-            disabled={selectedFiles?.length === 0}
+            // An Instagram video without its file would play as Instagram's embed.
+            disabled={
+              selectedFiles?.length === 0 ||
+              (selectedFiles?.provider === "instagram" && !!selectedFiles.embedUrl)
+            }
             onClick={() => {
               setUploadedAndSelectedFile(selectedFiles);
               shopify.modal.hide("upload-video");

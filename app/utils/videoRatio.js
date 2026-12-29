@@ -1,6 +1,6 @@
 // The "Original" video ratio (Customize → Advanced → Video ratio): reads a
 // video's real shape from the video itself. Runs in the merchant's browser.
-import { isInstagramUrl } from "./instagram";
+import { instagramEmbedHeight, instagramEmbedUrl, instagramProbe, instagramShortcode } from "./instagram";
 import { youTubeId } from "./popupSettings";
 import { isTikTokUrl } from "./tiktok";
 
@@ -49,12 +49,44 @@ function fileRatio(url) {
   });
 }
 
+/**
+ * The shape of the video in Instagram's embed (see instagramProbe). It shows
+ * anything taller than 4:5 the same way; those are nearly always 9:16.
+ */
+function instagramRatio(code) {
+  return new Promise((resolve) => {
+    const frame = document.createElement("iframe");
+    const done = (area) => {
+      clearTimeout(timer);
+      probe.stop();
+      window.removeEventListener("message", onMessage);
+      frame.remove();
+      resolve(!area || area > 1.24 ? [9, 16] : simplifyRatio(400, area * 400));
+    };
+    const probe = instagramProbe((width, area) => {
+      frame.style.width = `${width}px`;
+      if (area !== undefined) done(area);
+    });
+    const onMessage = (e) => {
+      const h = instagramEmbedHeight(e, frame);
+      if (h) probe.heard(h);
+    };
+    const timer = setTimeout(done, 10_000);
+    window.addEventListener("message", onMessage);
+    frame.style.cssText = "position:fixed;left:-9999px;top:0;width:600px;height:900px;border:0";
+    frame.src = instagramEmbedUrl(code);
+    document.body.appendChild(frame);
+  });
+}
+
 /** The video's own ratio as [width, height], or null when it can't be read. */
 export async function detectVideoRatio(url) {
   if (!url) return null;
   try {
-    // Their official players are always a 9:16 frame.
-    if (isTikTokUrl(url) || isInstagramUrl(url)) return [9, 16];
+    // TikTok's official player is always a 9:16 frame.
+    if (isTikTokUrl(url)) return [9, 16];
+    const instagram = instagramShortcode(url);
+    if (instagram) return await instagramRatio(instagram);
     if (/youtu\.?be/i.test(url)) {
       // Asked with the /shorts/ address, YouTube answers with the real shape
       // for Shorts and ordinary videos alike.

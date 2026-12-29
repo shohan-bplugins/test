@@ -1,6 +1,8 @@
 import { getAccessToken } from "../utils/cloudAccounts.server";
 import { verifyTag } from "../utils/tokenCrypto.server";
 import { isDriveFileId } from "../utils/cloudVideo";
+import { redirectToCopy } from "../utils/driveImport.server";
+import { clientIp, hit } from "../utils/rateLimit.server";
 import {
   driveTagInput,
   fetchDriveMedia,
@@ -47,6 +49,13 @@ export const loader = async ({ params, request }) => {
     return new Response("Not found", { status: 404, headers: CORS });
   }
 
+  if (!hit(`drive-video:${clientIp(request)}`, { limit: 600, windowMs: 60_000 }).ok) {
+    return new Response("Too many requests", { status: 429, headers: CORS });
+  }
+  // Shopify has a copy: it serves the video, not this server.
+  const copy = await redirectToCopy({ shop, provider: "gdrive", externalId: fileId }, CORS);
+  if (copy) return copy;
+
   const credentials = async () => [
     { token: await getAccessToken(shop, "gdrive").catch(() => null) },
     { apiKey: process.env.GOOGLE_API_KEY },
@@ -82,7 +91,7 @@ export const loader = async ({ params, request }) => {
   return streamResponse(upstream, {
     ...headers,
     "x-svp-cache": entry ? "pass-ahead" : "pass-uncached",
-  });
+  }, request.signal);
 };
 
 // Remix sends non-GET/HEAD here; only the CORS preflight is expected.

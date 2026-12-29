@@ -1,6 +1,7 @@
 import prisma from "../db.server";
 import { sanitizeVideoRecord } from "../utils/sanitize";
 import { rewriteDriveUrls } from "../utils/driveStream.server";
+import { instagramPlayback } from "../utils/instagramPlayback.server";
 import { driveFileIds, shopifyUrlsForDrive } from "../utils/driveImport.server";
 
 
@@ -73,6 +74,9 @@ if (request.method === "OPTIONS") {
     data = data.map((item) =>
       rewriteDriveUrls(item, item.shop, shopifyUrls.get(item.shop)),
     );
+
+    // A connected Instagram account's videos play as plain files.
+    data = await Promise.all(data.map((item) => instagramPlayback(item.shop, item, { storefront: true })));
 
     // Hide video URLs if password-protected. The poster is kept on purpose:
     // it is what the storefront paints behind the password form, so a locked

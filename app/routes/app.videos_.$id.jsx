@@ -167,7 +167,9 @@ import { isInDateRange } from "../utils/dateRange";
 import { isTikTokUrl, tiktokVideoId } from "../utils/tiktok";
 import { svpTikTokPlyr } from "../utils/tiktokPlyr";
 import { detectVideoRatio } from "../utils/videoRatio";
-import { instagramEmbedUrl, instagramShortcode, isInstagramUrl } from "../utils/instagram";
+import { instagramPlayback } from "../utils/instagramPlayback.server";
+import InstagramVideo from "../components/InstagramVideo/InstagramVideo";
+import { instagramShortcode, isInstagramUrl } from "../utils/instagram";
 import { showToast } from "../utils/toast";
 import { isPlayerReady } from "../utils/playerReady";
 
@@ -198,7 +200,9 @@ export const loader = async ({ params, request }) => {
       );
     // Records saved before input sanitising existed are cleaned on the way out
     // too, so an old payload renders as text in the editor instead of running.
-    const video = sanitizeVideoRecord(stored);
+    const video = await instagramPlayback(session.shop, sanitizeVideoRecord(stored), {
+      forPlayer: true,
+    });
     const user = await prisma.Users.findFirst({
       where: { shop: session.shop },
     });
@@ -3960,10 +3964,19 @@ const Customize = () => {
     const c = controlsByDevice?.[activeDevice] || {};
     const P = ".starVideoPlayer .plyr";
     const hide = [];
-    if (!c.playLarge) hide.push(`${P} .plyr__control--overlaid`);
+    if (!c.playLarge)
+      hide.push(
+        `${P} .plyr__control--overlaid`,
+        ".starVideoPlayer .svp-ig-cover .plyr__control--overlaid",
+      );
     if (!c.restart) hide.push(`${P} .plyr__controls [data-plyr="restart"]`);
     if (!c.rewind) hide.push(`${P} .plyr__controls [data-plyr="rewind"]`);
-    if (!c.play) hide.push(`${P} .plyr__controls [data-plyr="play"]`);
+    if (!c.play)
+      hide.push(
+        `${P} .plyr__controls [data-plyr="play"]`,
+        '.starVideoPlayer .svp-ig-bar [data-ig="play"]',
+        ".starVideoPlayer .svp-ig-cover .plyr__controls > span",
+      );
     if (!c.fastForward)
       hide.push(`${P} .plyr__controls [data-plyr="fast-forward"]`);
     if (!c.progress)
@@ -6664,20 +6677,14 @@ const Customize = () => {
                         }}
                       >
                         {instagramShortcode(url) ? (
-                          // Instagram: the official embed. Plyr controls and
-                          // styling don't apply to it.
-                          <iframe
-                            key={`instagram-${playerReinitKey}`}
-                            src={instagramEmbedUrl(instagramShortcode(url))}
+                          // Instagram: the video of the official embed. Plyr
+                          // controls don't apply to it.
+                          <InstagramVideo
+                            key={`instagram-${instagramShortcode(url)}-${playerReinitKey}`}
+                            code={instagramShortcode(url)}
+                            poster={poster}
                             title={title || "Instagram"}
-                            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                            allowFullScreen
-                            scrolling="no"
                             style={{
-                              width: "100%",
-                              height: "100%",
-                              border: 0,
-                              background: "#fff",
                               borderRadius: `${currentRoundData.values[0]}${currentRoundData.unit} ${currentRoundData.values[1]}${currentRoundData.unit} ${currentRoundData.values[2]}${currentRoundData.unit} ${currentRoundData.values[3]}${currentRoundData.unit}`,
                             }}
                           />

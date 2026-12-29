@@ -2,6 +2,7 @@ import prisma from "../db.server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { sanitizeVideoRecord } from "../utils/sanitize";
 import { rewriteDriveUrls } from "../utils/driveStream.server";
+import { instagramPlayback } from "../utils/instagramPlayback.server";
 import { driveFileIds, shopifyUrlsForDrive } from "../utils/driveImport.server";
 import { clientIp, hit, isLimited } from "../utils/rateLimit.server";
 
@@ -114,7 +115,11 @@ export const loader = async ({ params, request }) => {
       const { shop, ...record } = data;
       const ids = driveFileIds(record);
       const shopifyUrls = ids.size ? await shopifyUrlsForDrive(shop, ids) : null;
-      const clean = rewriteDriveUrls(sanitizeVideoRecord(record), shop, shopifyUrls);
+      const clean = await instagramPlayback(
+        shop,
+        rewriteDriveUrls(sanitizeVideoRecord(record), shop, shopifyUrls),
+        { storefront: true },
+      );
       if (clean?.data?.passwordProtected) {
         clean.data = {
           ...clean.data,

@@ -10,6 +10,7 @@
 {%- endcomment -%}
 <script>
   window.__svpShopDomain = {{ shop.domain | json }};
+  window.__svpHlsSrc = {{ 'hls.light.min.js' | asset_url | json }};
 </script>
 
 {%- comment -%}

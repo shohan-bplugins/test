@@ -148,48 +148,29 @@ async function fetchJson(url, ms) {
   }
 }
 
-// Free geo APIs, tried in order until one answers. Each returns an alpha-2
-// code or null. Multiple providers because each is individually rate-limited.
-const GEO_PROVIDERS = [
-  async (ip) => {
-    // 45 req/min free; http-only on the free tier (fine server-side).
-    const d = await fetchJson(
-      `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode`,
-      1500,
-    );
-    return d && d.status === "success" ? d.countryCode : null;
-  },
-  async (ip) => {
-    const d = await fetchJson(
-      `https://ipwho.is/${encodeURIComponent(ip)}?fields=success,country_code`,
-      1500,
-    );
-    return d && d.success ? d.country_code : null;
-  },
-  async (ip) => {
-    const d = await fetchJson(
-      `https://api.country.is/${encodeURIComponent(ip)}`,
-      1500,
-    );
-    return d && d.country ? d.country : null;
-  },
-];
+// country.is: an alpha-2 code, or null. The only service a visitor's IP address
+// is sent to, and the one the privacy policy names: update that too before
+// adding another. It allows commercial use, has no quota (10 requests a second)
+// and keeps no logs. Don't use ip-api.com's free tier: it forbids commercial
+// use and has no HTTPS.
+async function countryOf(ip) {
+  const d = await fetchJson(`https://api.country.is/${encodeURIComponent(ip)}`, 2500);
+  return /^[A-Za-z]{2}$/.test(d?.country || "") ? d.country.toUpperCase() : null;
+}
 
 // ip -> alpha-2 code for this process. Bounded; cleared when it grows too big.
 const countryCache = new Map();
-// ip -> timestamp of the last time every provider failed. Stops repeated
-// beacons of the same play from hammering rate-limited providers.
+// ip -> timestamp of the last failed lookup. Stops repeated
+// beacons of the same play from hammering a rate-limited service.
 const countryFailedAt = new Map();
 const FAIL_RETRY_MS = 10 * 60 * 1000;
 
 // Look up an alpha-2 country code from an IP. Used as a fallback when no edge
-// header is present. Free geo APIs rate-limit hard — at production play volume
-// a lookup-per-play exhausted ipwho.is within days and every country came back
-// null — so external calls are the LAST resort:
+// header is present. The external call is the LAST resort:
 //   1. in-process cache (same IP this process lifetime),
 //   2. reuse the country a previous play from the same network already
 //      resolved (ipHash is a deterministic hash of the IP),
-//   3. provider chain, first answer wins.
+//   3. country.is.
 async function lookupCountryByIp(ip) {
   if (isPrivateIp(ip)) return null;
   if (countryCache.has(ip)) return countryCache.get(ip);
@@ -205,17 +186,10 @@ async function lookupCountryByIp(ip) {
     });
     if (prev?.country) code = prev.country;
   } catch (e) {
-    // e.g. transient DB error — fall through to the providers.
+    // e.g. transient DB error — fall through to country.is.
   }
 
-  for (let i = 0; !code && i < GEO_PROVIDERS.length; i++) {
-    try {
-      const c = await GEO_PROVIDERS[i](ip);
-      if (c) code = String(c).toUpperCase().slice(0, 2);
-    } catch (e) {
-      // Provider failed — try the next one.
-    }
-  }
+  if (!code) code = await countryOf(ip);
 
   if (code) {
     if (countryCache.size > 5000) countryCache.clear();

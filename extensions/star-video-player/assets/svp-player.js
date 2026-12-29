@@ -286,61 +286,97 @@ window.svpT = svpT;
   } catch (e) {}
 })();
 
-// ── Analytics: persistent visitor id (for unique-play counting) ──
-// Stored in BOTH a first-party cookie and localStorage so the id survives
-// page reloads, VPN/network changes, and browsers that clear or partition
-// localStorage. A VPN never changes this id, so it can't inflate unique
-// viewers. We read whichever store has it and keep the two in sync.
-window.__svpVisitorId = (function () {
+// ── Analytics: the shopper's cookie choice ──
+// Nothing is stored on the shopper's device or sent for analytics unless
+// Shopify's Customer Privacy API says analytics is allowed. It knows the
+// store's cookie banner and the rules of the shopper's region, and answers
+// yes where no consent is needed. Where there is no such API (a player
+// embedded outside a Shopify storefront), there is no answer, so no tracking.
+//
+// null = not known yet, true / false = the answer.
+window.__svpConsent = null;
+window.__svpVisitorId = null;
+
+// The visitor id, for unique-play counting. Stored in BOTH a first-party
+// cookie and localStorage so it survives page reloads and browsers that clear
+// or partition localStorage. A VPN never changes it, so it can't inflate
+// unique viewers. Call it only once analytics is allowed.
+function svpReadVisitorId() {
   var KEY = "svp_visitor_id";
-
-  function readCookie() {
-    try {
-      var m = document.cookie.match(/(?:^|;\s*)svp_visitor_id=([^;]+)/);
-      return m ? decodeURIComponent(m[1]) : null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function writeCookie(v) {
-    try {
-      // ~2 years; first-party, Lax so it rides along on the storefront.
-      document.cookie =
-        KEY +
-        "=" +
-        encodeURIComponent(v) +
-        ";path=/;max-age=63072000;SameSite=Lax";
-    } catch (e) {}
-  }
-  function readLS() {
-    try {
-      return localStorage.getItem(KEY);
-    } catch (e) {
-      return null;
-    }
-  }
-  function writeLS(v) {
-    try {
-      localStorage.setItem(KEY, v);
-    } catch (e) {}
-  }
-
+  var v = null;
   try {
-    var v = readLS() || readCookie();
+    v = localStorage.getItem(KEY);
+  } catch (e) {}
+  try {
     if (!v) {
-      v =
-        "v_" +
-        Date.now().toString(36) +
-        Math.random().toString(36).slice(2, 10);
+      var m = document.cookie.match(/(?:^|;\s*)svp_visitor_id=([^;]+)/);
+      v = m ? decodeURIComponent(m[1]) : null;
     }
-    // Re-write to both stores so a missing/expired one is healed.
-    writeLS(v);
-    writeCookie(v);
-    return v;
-  } catch (e) {
-    return null;
+  } catch (e) {}
+  if (!v) v = "v_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  // Written to both stores, so a missing or expired one is healed.
+  try {
+    localStorage.setItem(KEY, v);
+  } catch (e) {}
+  try {
+    // ~2 years; first-party, Lax so it rides along on the storefront.
+    document.cookie = KEY + "=" + encodeURIComponent(v) + ";path=/;max-age=63072000;SameSite=Lax";
+  } catch (e) {}
+  return v;
+}
+
+function svpForgetVisitorId() {
+  try {
+    localStorage.removeItem("svp_visitor_id");
+  } catch (e) {}
+  try {
+    document.cookie = "svp_visitor_id=;path=/;max-age=0;SameSite=Lax";
+  } catch (e) {}
+}
+
+function svpSetConsent(allowed) {
+  if (window.__svpConsent === allowed) return;
+  window.__svpConsent = allowed;
+  var waiting = window.__svpWaiting || [];
+  window.__svpWaiting = [];
+  if (!allowed) {
+    window.__svpVisitorId = null;
+    svpForgetVisitorId(); // also one saved before the shopper said no
+    return;
   }
-})();
+  window.__svpVisitorId = svpReadVisitorId();
+  waiting.forEach(function (payload) {
+    __svpSend(payload, false);
+  });
+  // Videos already playing are counted from now on.
+  Object.keys(window.__svpWatch || {}).forEach(function (key) {
+    svpOpenPlay(window.__svpWatch[key]);
+  });
+}
+
+function svpWatchConsent() {
+  var S = window.Shopify;
+  if (S && S.designMode) return; // the theme editor is never tracked
+  var ask = function () {
+    try {
+      svpSetConsent(window.Shopify.customerPrivacy.analyticsProcessingAllowed() === true);
+    } catch (e) {
+      svpSetConsent(false);
+    }
+  };
+  // The shopper answered, or changed, the cookie banner.
+  document.addEventListener("visitorConsentCollected", ask);
+  if (S && S.customerPrivacy && S.customerPrivacy.analyticsProcessingAllowed) return ask();
+  if (!S || typeof S.loadFeatures !== "function") return svpSetConsent(false);
+  try {
+    S.loadFeatures([{ name: "consent-tracking-api", version: "1.0" }], function (error) {
+      if (error) svpSetConsent(false);
+      else ask();
+    });
+  } catch (e) {
+    svpSetConsent(false);
+  }
+}
 
 // ── Analytics: track endpoint + per-play watch-time accounting ──
 // Primary: a FIRST-PARTY url through the Shopify app proxy (the store's own
@@ -387,7 +423,14 @@ window.__svpBrowserHint = (function () {
 
 function __svpSend(payload, beacon) {
   try {
-    if (window.__svpNoTrack) return;
+    if (window.__svpNoTrack || window.__svpConsent === false) return;
+    if (window.__svpConsent === null) {
+      // Kept in memory for the moment it takes to know the shopper's choice.
+      window.__svpWaiting = window.__svpWaiting || [];
+      if (window.__svpWaiting.length < 20) window.__svpWaiting.push(payload);
+      return;
+    }
+    if ("visitorId" in payload) payload.visitorId = window.__svpVisitorId;
     if (window.__svpBrowserHint && !payload.browser) {
       payload.browser = window.__svpBrowserHint;
     }
@@ -438,13 +481,37 @@ function __svpSend(payload, beacon) {
   } catch (e) {}
 }
 
+// Send the start of an open play, once, when analytics is allowed. A play that
+// began before the shopper agreed is counted at that point.
+function svpOpenPlay(st) {
+  if (window.__svpConsent !== true || !st || !st.playId || st.opened || st.ended) return;
+  st.opened = true;
+  st.sent = Math.round(st.watched);
+  __svpSend(
+    {
+      videoId: st.videoId,
+      visitorId: null, // filled in by __svpSend
+      referrer: document.referrer || window.location.href,
+      // The page the play happened on (used to attribute plays to the
+      // product page vs. a single video player on other pages). In the
+      // iframe embed the player runs on a helper URL, so prefer the page
+      // that framed it — otherwise every embedded play would be filed
+      // against /embed/<id> instead of the real product or landing page.
+      pageUrl: window.__svpEmbedParent || window.location.href,
+      playId: st.playId,
+      watchedSeconds: st.sent,
+    },
+    false,
+  );
+}
+
 // Push the current watch total for a play to the server (only if it grew).
 // `key` is the per-play watch-state key (the DB videoId for a single player,
 // or `videoId::itemIndex` for one item inside a multiple player). The server
 // is always told the real DB videoId so it can attribute the play.
 window.__svpFlushWatch = function (key, beacon) {
   var st = window.__svpWatch[key];
-  if (!st || !st.playId) return;
+  if (!st || !st.playId || !st.opened) return;
   var secs = Math.round(st.watched);
   if (secs <= st.sent) return;
   st.sent = secs;
@@ -514,22 +581,8 @@ window.__svpRegisterWatch = function (id, player, trackKey) {
       st.watched = 0;
       st.lastT = null;
       st.sent = 0;
-      __svpSend(
-        {
-          videoId: id,
-          visitorId: window.__svpVisitorId,
-          referrer: document.referrer || window.location.href,
-          // The page the play happened on (used to attribute plays to the
-          // product page vs. a single video player on other pages). In the
-          // iframe embed the player runs on a helper URL, so prefer the page
-          // that framed it — otherwise every embedded play would be filed
-          // against /embed/<id> instead of the real product or landing page.
-          pageUrl: window.__svpEmbedParent || window.location.href,
-          playId: st.playId,
-          watchedSeconds: 0,
-        },
-        false,
-      );
+      st.opened = false;
+      svpOpenPlay(st);
     });
 
     player.on("timeupdate", function () {
@@ -562,6 +615,8 @@ window.__svpRegisterWatch = function (id, player, trackKey) {
 // player's "play" event). Existing call sites may still call this; it's a no-op
 // so they neither throw nor double-count.
 window.__svpTrackPlay = function () {};
+
+svpWatchConsent();
 
 // Fullscreen and Picture-in-Picture are meant to be mutually exclusive, but
 // Plyr's fullscreen button doesn't check PiP before requesting fullscreen —
@@ -1471,7 +1526,91 @@ function svpTikTokPlyr(PlyrClass, video, options, id) {
 function svpNewPlyr(selector, options) {
   var el = document.querySelector(selector);
   var id = el && el.getAttribute("data-svp-tiktok");
-  return id ? svpTikTokPlyr(Plyr, el, options, id) : new Plyr(selector, options);
+  if (id) return svpTikTokPlyr(Plyr, el, options, id);
+  var player = new Plyr(selector, options);
+  svpHls(el, player);
+  return player;
+}
+
+// Stream a Shopify video in small pieces (HLS), in the quality that fits the
+// player and the connection. Only for addresses the settings API ends in
+// "#hls". An upgrade, never a requirement: the MP4 loads as usual, and stays
+// if the browser has no support (iPhone), the script doesn't load, the
+// shopper has already started it, or the stream fails.
+function svpHlsUrl(src) {
+  var m = /^(https:\/\/cdn\.shopify\.com\/videos\/c\/vp\/([0-9a-f]{32})\/)\2\.[^\/?#]+\.mp4(?:\?[^#]*)?#hls$/.exec(src || "");
+  return m ? m[1] + m[2] + ".m3u8" : null;
+}
+
+var svpHlsReady = null;
+function svpLoadHls() {
+  if (!svpHlsReady) {
+    svpHlsReady = new Promise(function (resolve) {
+      if (window.Hls) return resolve(window.Hls);
+      if (!window.__svpHlsSrc || !(window.ManagedMediaSource || window.MediaSource)) return resolve(null);
+      var s = document.createElement("script");
+      s.src = window.__svpHlsSrc;
+      s.async = true;
+      s.onload = function () {
+        resolve(window.Hls || null);
+      };
+      s.onerror = function () {
+        resolve(null);
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return svpHlsReady;
+}
+
+function svpHls(media, player) {
+  if (!media || media.tagName !== "VIDEO" || media.__svpHls) return;
+  var source = media.querySelector("source");
+  var mp4 = media.getAttribute("src") || (source && source.getAttribute("src")) || "";
+  var stream = svpHlsUrl(mp4);
+  if (!stream || !("IntersectionObserver" in window)) return;
+  media.__svpHls = true;
+
+  var start = function (Hls) {
+    if (!Hls || !Hls.isSupported() || !media.isConnected) return;
+    if (!media.paused || media.currentTime > 0 || media.autoplay) return;
+    var hls = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 6 });
+    hls.on(Hls.Events.ERROR, function (evt, info) {
+      if (!info || !info.fatal) return;
+      var at = media.currentTime;
+      var playing = !media.paused;
+      hls.destroy();
+      media.src = mp4;
+      media.load();
+      if (at) media.currentTime = at;
+      if (playing) {
+        var p = media.play();
+        if (p && p.catch) p.catch(function () {});
+      }
+    });
+    // Little is loaded ahead until someone watches.
+    media.addEventListener(
+      "play",
+      function () {
+        hls.config.maxBufferLength = 30;
+      },
+      { once: true },
+    );
+    // The download button would otherwise link to the stream's blob: address.
+    player.download = mp4.replace(/#hls$/, "");
+    hls.loadSource(stream);
+    hls.attachMedia(media);
+  };
+  var near = new IntersectionObserver(
+    function (entries) {
+      if (!entries[entries.length - 1].isIntersecting) return;
+      near.disconnect();
+      svpLoadHls().then(start);
+    },
+    { rootMargin: "300px" },
+  );
+  // The player around it: the <video> itself can be hidden at first.
+  near.observe(media.closest(".plyr") || media);
 }
 
 // Analytics for the Instagram embed: its player sends no
@@ -1513,25 +1652,659 @@ function svpInstagramCode(url) {
   return m ? m[1] : null;
 }
 
+/**
+ * Showing only the video of Instagram's embed. The embed is a whole post: a
+ * 54px bar, the video, then rows that vary (likes, "View more", …). It only
+ * reports its total height, so it is measured at two widths: the bars don't
+ * depend on the width, so the difference gives the video's exact shape.
+ *
+ * instagramProbe(update) → { heard(height), stop() }; `update(width, area)`
+ * says how wide to lay the embed out and the video area's height ÷ width:
+ * undefined = still measuring, null = not a video post.
+ * Mirrors instagramProbe / instagramCrop in app/utils/instagram.js.
+ */
+function svpInstagramProbe(update) {
+  var WIDE = 600;
+  var NARROW = 400;
+  var wide = 0; // height at WIDE, once it settled
+  var tries = 0;
+  var done = false;
+  var timer = null;
+  var finish = function (area) {
+    done = true;
+    clearTimeout(timer);
+    update(NARROW, area);
+  };
+  var valid = function (area) {
+    return area >= 0.4 && area <= 1.27;
+  };
+  var compare = function (narrow) {
+    var area = (wide - narrow) / (WIDE - NARROW);
+    var rest = narrow - 54 - NARROW * area;
+    if (valid(area) && rest > 30 && rest < 260) {
+      // Whole pixels: 1.245 is Instagram's 4:5 limit, 0.995 a square.
+      if (Math.abs(area - 1.25) < 0.015) area = 1.25;
+      if (Math.abs(area - 1) < 0.015) area = 1;
+      return finish(area);
+    }
+    // Measured while it was still loading: once more, else not a video.
+    if (++tries > 2) return finish(null);
+    wide = 0;
+    update(WIDE, undefined);
+  };
+  return {
+    heard: function (height) {
+      if (done) return;
+      clearTimeout(timer);
+      if (!wide) {
+        timer = setTimeout(function () {
+          wide = height;
+          update(NARROW, undefined);
+          // No answer at the other width: estimate from the usual rows.
+          timer = setTimeout(function () {
+            var area = (wide - 208) / WIDE;
+            finish(valid(area) ? area : null);
+          }, 3000);
+        }, 250);
+      } else {
+        timer = setTimeout(function () {
+          compare(height);
+        }, 250);
+      }
+    },
+    stop: function () {
+      done = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
+/**
+ * Where to put the embed, laid out `width` wide, in a player of boxW × boxH
+ * so only the video shows. `area` is from instagramProbe (4:5 until known);
+ * `real` is the video's own height ÷ width where its cover tells it.
+ * Null: show the embed as it is.
+ */
+function svpInstagramCrop(boxW, boxH, width, area, real) {
+  if (area === undefined) area = 1.25;
+  if (!(boxW > 0 && boxH > 0) || !area) return null;
+  // Taller videos sit in a 4:5 area with black sides: clip those too. Without
+  // the real shape, only as far as the player is narrow enough.
+  var shape = area;
+  if (area > 1.24) {
+    shape = real > 1.24 ? Math.min(real, 2.2) : Math.min(16 / 9, Math.max(area, boxH / boxW));
+  }
+  var w = Math.min(boxW, boxH / shape);
+  var h = w * shape;
+  // A hair larger, so no line of the bars shows at the edges.
+  var scale = (h + 2) / (width * area);
+  return {
+    clip: { left: (boxW - w) / 2, top: (boxH - h) / 2, width: w, height: h },
+    frame: {
+      width: width,
+      height: 54 + width * area,
+      left: (w - width * scale) / 2,
+      top: -54 * scale - 1,
+      scale: scale,
+    },
+  };
+}
+
+var svpInstagramCount = 0;
+
+/**
+ * What lies over the poster until the video plays: our large play button and
+ * control bar, with only the controls that work on an embed we can't drive.
+ * `show` says which the merchant turned on. Taps go through to the embed,
+ * except on the full-screen button. Mirrors instagramCoverHtml.
+ */
+function svpInstagramCoverHtml(show) {
+  var svg = function (body) {
+    return '<svg viewBox="0 0 18 18" focusable="false">' + body + "</svg>";
+  };
+  var play = svg(
+    '<path d="M15.562 8.1L3.87.225c-.818-.562-1.87 0-1.87.9v15.75c0 .9 1.052 1.462 1.87.9L15.563 9.9c.584-.45.584-1.35 0-1.8z"/>',
+  );
+  var bar = "";
+  if (show.play) {
+    bar += '<span class="plyr__controls__item plyr__control" aria-hidden="true">' + play + "</span>";
+  }
+  if (show.progress) {
+    bar +=
+      '<div class="plyr__controls__item plyr__progress__container" aria-hidden="true"><div class="plyr__progress">' +
+      '<input type="range" min="0" max="100" value="0" tabindex="-1" disabled style="--value:0%"></div></div>';
+  }
+  if (show.duration) {
+    bar += '<div class="plyr__controls__item plyr__time plyr__time--duration" style="display:none"></div>';
+  }
+  if (show.fullscreen) {
+    bar +=
+      '<button type="button" class="plyr__controls__item plyr__control" data-plyr="fullscreen" style="pointer-events:auto">' +
+      svg('<path d="M10 3h3.6l-4 4L11 8.4l4-4V8h2V1h-7zM7 9.6l-4 4V10H1v7h7v-2H4.4l4-4z"/>') +
+      "</button>";
+  }
+  return (
+    (show.button
+      ? '<span class="plyr__control plyr__control--overlaid" style="display:block" aria-hidden="true">' + play + "</span>"
+      : "") + (bar ? '<div class="plyr__controls">' + bar + "</div>" : "")
+  );
+}
+
+/**
+ * While the cover is up the embed lies invisible under the whole player, so
+ * a tap anywhere (also beside a narrow video) lands on Instagram's video and
+ * starts it. Mirrors instagramUnderCover.
+ */
+function svpInstagramUnderCover(boxW, boxH, width, area) {
+  if (area === undefined) area = 1.25;
+  if (!(boxW > 0 && boxH > 0) || !area) return null;
+  var scale = Math.max(boxW / width, boxH / (width * area));
+  return {
+    clip: { left: 0, top: 0, width: boxW, height: boxH },
+    frame: {
+      width: width,
+      height: 54 + width * area,
+      left: (boxW - width * scale) / 2,
+      top: (boxH - width * area * scale) / 2 - 54 * scale,
+      scale: scale,
+    },
+  };
+}
+
+/**
+ * The control bar while Instagram's video plays. The embed can't be driven,
+ * but a tap on it pauses or resumes the video, so our pause button lets taps
+ * through, and each tap is known by the embed taking the focus (the caller
+ * reports it with tap() and gives the focus back). The progress is a clock
+ * between those taps: close, not exact, when the network is slow.
+ *
+ * The bar is as wide as the player, as for the other videos. Taps only reach
+ * Instagram where its video is, so beside a narrow video there is no pause
+ * button in the bar: the large one, on the video, does it.
+ *
+ * opts: { show, replay(), labels: { replay, enter, exit } }.
+ * Returns { tap, place(clip | null, boxWidth), length(seconds), reset,
+ * fullscreen(), canFullscreen, destroy }.
+ */
+function svpInstagramPlayBar(box, opts) {
+  var show = opts.show || {};
+  var labels = opts.labels || {};
+  var doc = box.ownerDocument;
+  var win = doc.defaultView;
+  var svg = function (d) {
+    return '<svg viewBox="0 0 18 18" focusable="false"><path d="' + d + '"/></svg>';
+  };
+  var PLAY = "M15.562 8.1L3.87.225c-.818-.562-1.87 0-1.87.9v15.75c0 .9 1.052 1.462 1.87.9L15.563 9.9c.584-.45.584-1.35 0-1.8z";
+  var PAUSE = "M6 1H3c-.6 0-1 .4-1 1v14c0 .6.4 1 1 1h3c.6 0 1-.4 1-1V2c0-.6-.4-1-1-1zm6 0c-.6 0-1 .4-1 1v14c0 .6.4 1 1 1h3c.6 0 1-.4 1-1V2c0-.6-.4-1-1-1h-3z";
+  var ENTER = "M10 3h3.6l-4 4L11 8.4l4-4V8h2V1h-7zM7 9.6l-4 4V10H1v7h7v-2H4.4l4-4z";
+  var EXIT = "M1 12h3.6l-4 4L2 17.4l4-4V17h2v-7H1zM16 .6l-4 4V1h-2v7h7V6h-3.6l4-4z";
+  var clock = function (n) {
+    var s = Math.floor(n);
+    var two = function (v) {
+      return (v < 10 ? "0" : "") + v;
+    };
+    var h = Math.floor(s / 3600);
+    return (h ? h + ":" : "") + two(Math.floor((s % 3600) / 60)) + ":" + two(s % 60);
+  };
+  // Where the browser offers no full screen (iPhone, the Shopify admin), the
+  // player fills the page instead, like Plyr's fallback. A transformed parent
+  // (a carousel) would keep it inside, so not there.
+  var request = box.requestFullscreen || box.webkitRequestFullscreen;
+  var native = !!(request && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled));
+  var filled = null;
+  var fsOn = function () {
+    return doc.fullscreenElement || doc.webkitFullscreenElement || (filled !== null ? box : null);
+  };
+  var canFill = function () {
+    for (var p = box.parentElement; p; p = p.parentElement) {
+      var c = win.getComputedStyle(p);
+      if ((c.transform !== "none" && c.transform !== "matrix(1, 0, 0, 1, 0, 0)") || c.filter !== "none") return false;
+    }
+    return true;
+  };
+  var canFs = !!show.fullscreen && (native || canFill());
+
+  var el = doc.createElement("div");
+  // No box of its own over the embed: Chrome then loses taps.
+  el.className = "svp-ig-bar plyr plyr--full-ui plyr--video plyr--fullscreen-enabled";
+  el.style.cssText = "position:absolute;z-index:2;left:0;right:0;bottom:0;height:0;min-width:0;background:none;pointer-events:none;overflow:visible;display:none;";
+  el.innerHTML =
+    '<div class="plyr__controls" style="transition:opacity .3s,transform .3s">' +
+    (show.play ? '<button type="button" class="plyr__controls__item plyr__control" data-ig="play" tabindex="-1"></button>' : "") +
+    (show.progress
+      ? '<div class="plyr__controls__item plyr__progress__container" data-ig="progress" aria-hidden="true"><div class="plyr__progress">' +
+        '<input type="range" min="0" max="100" step="0.01" value="0" tabindex="-1" disabled></div></div>'
+      : "") +
+    (show.currentTime ? '<div class="plyr__controls__item plyr__time plyr__time--current" data-ig="now" aria-hidden="true"></div>' : "") +
+    (show.duration ? '<div class="plyr__controls__item plyr__time plyr__time--duration" data-ig="time" aria-hidden="true"></div>' : "") +
+    (canFs
+      ? '<button type="button" class="plyr__controls__item plyr__control" data-plyr="fullscreen" style="pointer-events:auto;margin-left:auto"></button>'
+      : "") +
+    "</div>";
+  box.appendChild(el);
+  var mid = doc.createElement("div");
+  mid.className = "svp-ig-mid plyr plyr--full-ui plyr--video";
+  mid.style.cssText = "position:absolute;z-index:2;width:0;height:0;min-width:0;background:none;pointer-events:none;overflow:visible;display:none;";
+  mid.innerHTML = '<button type="button" class="plyr__control plyr__control--overlaid" style="display:block;transition:opacity .3s"></button>';
+  box.appendChild(mid);
+  var midEl = mid.firstChild;
+  var part = function (name) {
+    return el.querySelector('[data-ig="' + name + '"]');
+  };
+  var controls = el.firstChild;
+  var playEl = part("play");
+  var progressEl = part("progress");
+  var nowEl = part("now");
+  var timeEl = part("time");
+  var fsEl = el.querySelector('[data-plyr="fullscreen"]');
+  var hovers = !!(win.matchMedia && win.matchMedia("(hover: hover)").matches);
+
+  var started = false;
+  var running = false;
+  var ended = false;
+  var total = 0;
+  var played = 0;
+  var since = 0;
+  var clip = null;
+  var wide = false;
+  var hover = false;
+  var tapped = 0;
+  var timer = null;
+  var icon = "";
+
+  var draw = function () {
+    var now = Date.now();
+    var at = played + (running ? (now - since) / 1000 : 0);
+    if (running && total && at >= total) {
+      running = false;
+      ended = true;
+      played = at = total;
+    }
+    el.style.display = mid.style.display = started && clip ? "" : "none";
+    if (!started) return;
+    var visible = !running || hover || now - tapped < 3000;
+    controls.style.opacity = visible ? "1" : "0";
+    controls.style.transform = visible ? "" : "translateY(100%)";
+    var next = ended ? "replay" : running ? "pause" : "play";
+    if (icon !== next) {
+      icon = next;
+      [playEl, midEl].forEach(function (b) {
+        if (!b) return;
+        b.innerHTML = svg(running ? PAUSE : PLAY);
+        // Once it has ended, a tap on the embed would open Instagram.
+        b.style.pointerEvents = ended ? "auto" : "none";
+        b.tabIndex = ended ? 0 : -1;
+        if (ended) b.setAttribute("aria-label", labels.replay || "Restart");
+        b[ended ? "removeAttribute" : "setAttribute"]("aria-hidden", "true");
+      });
+    }
+    if (playEl) playEl.style.display = wide || ended ? "" : "none";
+    midEl.style.opacity = (wide ? show.button && !running : (show.button || show.play) && visible) ? "1" : "0";
+    // Without the length there is nothing to measure against.
+    if (progressEl) {
+      progressEl.style.visibility = total ? "" : "hidden";
+      var input = progressEl.querySelector("input");
+      input.value = total ? (at / total) * 100 : 0;
+      input.style.setProperty("--value", (total ? (at / total) * 100 : 0) + "%");
+    }
+    if (nowEl) nowEl.textContent = clock(total ? Math.min(at, total) : at);
+    if (timeEl) {
+      timeEl.style.display = total ? "" : "none";
+      timeEl.textContent = clock(Math.round(total));
+    }
+    if (!running && timer) {
+      win.clearInterval(timer);
+      timer = null;
+    }
+  };
+  var run = function () {
+    if (!timer) timer = win.setInterval(draw, 250);
+    draw();
+  };
+  var onEnter = function () {
+    hover = hovers;
+    draw();
+  };
+  var onLeave = function () {
+    hover = false;
+    draw();
+  };
+  var onFs = function () {
+    if (!fsEl) return;
+    var on = fsOn() === box;
+    fsEl.innerHTML = svg(on ? EXIT : ENTER);
+    fsEl.setAttribute("aria-label", (on ? labels.exit : labels.enter) || "Fullscreen");
+  };
+  box.addEventListener("mouseenter", onEnter);
+  box.addEventListener("mouseleave", onLeave);
+  doc.addEventListener("fullscreenchange", onFs);
+  doc.addEventListener("webkitfullscreenchange", onFs);
+  onFs();
+  [playEl, midEl].forEach(function (b) {
+    if (!b) return;
+    b.addEventListener("click", function () {
+      if (ended) opts.replay();
+    });
+  });
+  var fill = function (on) {
+    if (on === (filled !== null)) return;
+    if (on) {
+      filled = box.style.cssText;
+      box.style.cssText += ";position:fixed;inset:0;width:100%;height:100%;max-width:none;margin:0;border-radius:0;aspect-ratio:auto;z-index:2147483000;";
+    } else {
+      box.style.cssText = filled;
+      filled = null;
+    }
+    onFs();
+  };
+  var fullscreen = function () {
+    if (!native) return fill(filled === null);
+    var p = fsOn() ? (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc) : request.call(box);
+    if (p && p.catch) p.catch(function () {});
+  };
+  var onEsc = function (e) {
+    if (e.key === "Escape") fill(false);
+  };
+  doc.addEventListener("keydown", onEsc);
+  if (fsEl) fsEl.addEventListener("click", fullscreen);
+
+  return {
+    tap: function () {
+      if (ended) return;
+      var now = Date.now();
+      if (running) played += (now - since) / 1000;
+      running = !running;
+      started = true;
+      since = tapped = now;
+      run();
+    },
+    place: function (c, boxWidth) {
+      clip = c;
+      if (c) {
+        wide = c.width >= boxWidth - 16;
+        mid.style.left = c.left + c.width / 2 + "px";
+        mid.style.top = c.top + c.height / 2 + "px";
+      }
+      draw();
+    },
+    fullscreen: fullscreen,
+    canFullscreen: canFs,
+    length: function (s) {
+      total = Number(s) || 0;
+      draw();
+    },
+    reset: function () {
+      started = running = ended = false;
+      played = 0;
+      icon = "";
+      if (timer) win.clearInterval(timer);
+      timer = null;
+      draw();
+    },
+    destroy: function () {
+      if (timer) win.clearInterval(timer);
+      box.removeEventListener("mouseenter", onEnter);
+      box.removeEventListener("mouseleave", onLeave);
+      doc.removeEventListener("fullscreenchange", onFs);
+      doc.removeEventListener("webkitfullscreenchange", onFs);
+      doc.removeEventListener("keydown", onEsc);
+      fill(false);
+      mid.remove();
+      el.remove();
+    },
+  };
+}
+
+/**
+ * Tells taps on `frame` apart: call the result whenever the embed has the
+ * focus. "tap": a new one; the focus is then given back, so that the next is
+ * seen too. "miss": Chrome gave the tap to this page instead (it can, with
+ * several embeds on it), so the video did nothing. "key": someone got there
+ * with the Tab key, and keeps the focus.
+ */
+function svpInstagramTaps(frame) {
+  var doc = frame.ownerDocument;
+  var win = doc.defaultView;
+  var tabbed = 0;
+  var missed = 0;
+  var kept = false;
+  var busy = false;
+  var onDown = function (e) {
+    if (e.target === frame) missed = Date.now();
+  };
+  var onKey = function (e) {
+    if (e.key === "Tab") tabbed = Date.now();
+  };
+  var onFocus = function () {
+    kept = false;
+  };
+  doc.addEventListener("keydown", onKey, true);
+  doc.addEventListener("pointerdown", onDown, true);
+  win.addEventListener("focus", onFocus);
+  return {
+    seen: function () {
+      if (kept || busy) return "";
+      if (Date.now() - tabbed < 1000) {
+        kept = true;
+        return "key";
+      }
+      busy = true;
+      win.setTimeout(function () {
+        busy = false;
+        if (doc.activeElement === frame) {
+          frame.blur();
+          win.focus();
+        }
+      }, 0);
+      if (Date.now() - missed > 700) return "tap";
+      missed = 0;
+      return "miss";
+    },
+    destroy: function () {
+      doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("pointerdown", onDown, true);
+      win.removeEventListener("focus", onFocus);
+    },
+  };
+}
+
+// Which controls the merchant turned on, from the saved map ({ playLarge: true,
+// … }, per device when set) of a single player.
+function svpInstagramControls(data) {
+  var w = window.innerWidth;
+  var dev = w >= 1024 ? "desktop" : w >= 768 ? "tablet" : "mobile";
+  var by = data && data.data && data.data.controlsByDevice;
+  var c = (by && by[dev]) || (data && data.controls);
+  if (!c || typeof c !== "object") c = {};
+  var on = function (key, name) {
+    var list = Array.isArray(c) ? c : Array.isArray(c.controls) ? c.controls : null;
+    return list ? list.indexOf(name) !== -1 : c[key] !== false;
+  };
+  return {
+    button: on("playLarge", "play-large"),
+    play: on("play", "play"),
+    progress: on("progress", "progress"),
+    currentTime: on("currentTime", "current-time"),
+    duration: on("duration", "duration"),
+    fullscreen: on("fullscreen", "fullscreen"),
+  };
+}
+
 function svpRenderInstagram(item, data, id) {
   var code = svpInstagramCode(data && data.url);
   if (!code) return false;
   var styles = (data && data.styles) || {};
   var radius = typeof styles.borderRadius === "string" ? styles.borderRadius : "8px";
-  var src = "https://www.instagram.com/p/" + code + "/embed/";
+  var cls = "svp-instagram-" + ++svpInstagramCount;
+  // The player's own width and ratio, per device (like every other video).
+  var size = function (device) {
+    var devices = (styles.dimension && styles.dimension.devices) || {};
+    var d = devices[device] || devices.desktop;
+    var width = d && d.values && parseFloat(d.values[1]) > 0 ? d.values[1] + (d.unit || "%") : "100%";
+    var ratio = svpRatio(data, device, "/");
+    return (
+      "width:" + svpCssValue(width) + ";aspect-ratio:" + (ratio || "9/16") +
+      ";max-width:" + (ratio ? "100%" : "min(100%,420px)")
+    );
+  };
   item.innerHTML =
-    '<div class="svp-instagram" style="width:100%;max-width:100%;margin:0 auto;">' +
-    '<iframe src="' + svpEsc(src) + '" title="' + svpEsc((data && data.title) || svpT("video")) +
-    '" style="display:block;width:100%;max-width:420px;margin:0 auto;height:720px;border:0;background:#fff;border-radius:' +
-    svpEsc(svpCssValue(radius)) + ';" loading="lazy" scrolling="no" ' +
+    "<style>." + cls + "{" + size("desktop") + "}" +
+    "@media (max-width:1023px){." + cls + "{" + size("tablet") + "}}" +
+    "@media (max-width:767px){." + cls + "{" + size("mobile") + "}}</style>" +
+    '<div class="svp-instagram ' + cls + '" style="position:relative;overflow:hidden;margin:0 auto;background:#000;border-radius:' +
+    svpEsc(svpCssValue(radius)) + ';"></div>';
+  var box = item.querySelector(".svp-instagram");
+  if (styles.brandColor) box.style.setProperty("--plyr-color-main", svpCssValue(styles.brandColor));
+  svpInstagramMount(box, code, {
+    title: data.title,
+    poster: data.poster,
+    show: svpInstagramControls(data),
+  });
+  svpTrackEmbedPlays(item, id);
+  return true;
+}
+
+// Calls `fn` when the shopper taps into an embed: the only sign of a play.
+// Focus moving from one embed to another fires no event on this page, so it
+// is looked up for as long as an embed has the focus.
+var svpEmbedFocus = [];
+function svpOnEmbedFocus(frame, fn) {
+  if (!svpEmbedFocus.length) {
+    var timer = null;
+    var check = function () {
+      var el = document.activeElement;
+      if (!el || el.tagName !== "IFRAME") {
+        clearInterval(timer);
+        timer = null;
+        return;
+      }
+      svpEmbedFocus.forEach(function (w) {
+        if (w.frame === el) w.fn();
+      });
+    };
+    window.addEventListener("blur", function () {
+      setTimeout(check, 0);
+      if (!timer) timer = setInterval(check, 300);
+    });
+  }
+  svpEmbedFocus.push({ frame: frame, fn: fn });
+}
+
+// Fill `box` (positioned, with a size of its own) with the video of an
+// Instagram post. With a poster, it looks like the other players until it
+// plays: the poster and our own large play button lie over Instagram's, and
+// taps go through them to the embed. opts: { title, poster, show }.
+// Returns { frame, cover(show) }.
+function svpInstagramMount(box, code, opts) {
+  var title = opts.title;
+  var poster = svpSafeUrl(opts.poster || "");
+  var image = poster ? "background-image:url('" + poster + "');" : "";
+  box.innerHTML =
+    // The poster, blurred, fills the space beside the video.
+    (poster
+      ? '<div class="svp-ig-blur" style="position:absolute;inset:-24px;pointer-events:none;background-color:#000;' + svpEsc(image) +
+        'background-size:cover;background-position:center;filter:blur(18px) brightness(.45);"></div>'
+      : "") +
+    '<div class="svp-ig-clip" style="position:absolute;overflow:hidden;">' +
+    '<iframe src="https://www.instagram.com/p/' + svpEsc(code) + '/embed/" title="' + svpEsc(title || svpT("video")) +
+    '" style="position:absolute;display:block;max-width:none;border:0;background:#000;transform-origin:0 0;" scrolling="no" ' +
     'allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write" ' +
-    "allowfullscreen></iframe></div>";
-  // Instagram's embed reports its content height with postMessage
-  // ({"type":"MEASURE","details":{"height":N}}); size the frame to it so
-  // there is no inner scrollbar or empty space.
-  var frame = item.querySelector("iframe");
+    "allowfullscreen></iframe></div>" +
+    (poster
+      ? '<div class="svp-ig-cover plyr plyr--full-ui plyr--video" style="position:absolute;inset:0;z-index:2;min-width:0;height:auto;background:none;pointer-events:none;">' +
+        '<div style="position:absolute;' + svpEsc(image) + 'background-size:cover;background-position:center;"></div>' +
+        svpInstagramCoverHtml(opts.show || {}) +
+        "</div>"
+      : "");
+  var clip = box.querySelector(".svp-ig-clip");
+  var frame = clip.firstElementChild;
+  var coverEl = box.querySelector(".svp-ig-cover");
+  var blur = box.querySelector(".svp-ig-blur");
+  box.style.isolation = "isolate";
+  var covered = !!coverEl;
+  var cover = function (show) {
+    covered = show && !!coverEl;
+    if (show && bar) bar.reset();
+    if (coverEl) coverEl.style.display = covered ? "" : "none";
+    layout();
+  };
+  // The bar while it plays, unless every control is off.
+  var show = opts.show || {};
+  var bar = show.play || show.progress || show.duration || show.fullscreen
+    ? svpInstagramPlayBar(box, {
+        show: show,
+        labels: {
+          replay: svpT("plyr_restart"),
+          enter: svpT("plyr_enter_fullscreen"),
+          exit: svpT("plyr_exit_fullscreen"),
+        },
+        replay: function () {
+          if (opts.onReplay) return opts.onReplay();
+          frame.src = frame.src;
+          cover(true);
+        },
+      })
+    : null;
+  var taps = svpInstagramTaps(frame);
+  if (coverEl) svpInstagramBar(box, coverEl, poster, code, bar);
+  var real = 0;
+  var width = 600;
+  var area;
+  var layout = function () {
+    var bw = box.clientWidth;
+    var bh = box.clientHeight;
+    if (!bw || !bh) return;
+    var c = svpInstagramCrop(bw, bh, width, area, real);
+    // Not a video post: the embed as it is, scrollable.
+    frame.setAttribute("scrolling", c ? "no" : "yes");
+    var a = c ? c.clip : { left: 0, top: 0, width: bw, height: bh };
+    var f = c ? c.frame : { left: 0, top: 0, width: bw, height: bh, scale: 1 };
+    // A removed post: no cover, so Instagram's message shows.
+    if (!c && coverEl) coverEl.style.display = "none";
+    var u = c && covered ? svpInstagramUnderCover(bw, bh, width, area) : null;
+    // The blur covers the embed until it plays. The embed itself must stay
+    // opaque: Chrome loses taps on a transparent iframe in a rounded box.
+    if (blur) blur.style.zIndex = u ? 1 : 0;
+    if (bar) bar.place(c && !covered ? a : null, bw);
+    ["left", "top", "width", "height"].forEach(function (k) {
+      clip.style[k] = (u ? u.clip : a)[k] + "px";
+      frame.style[k] = (u ? u.frame : f)[k] + "px";
+      if (coverEl) coverEl.firstElementChild.style[k] = a[k] + "px";
+    });
+    frame.style.transform = "scale(" + (u ? u.frame : f).scale + ")";
+  };
+  var probe = svpInstagramProbe(function (w, a) {
+    width = w;
+    area = a;
+    layout();
+  });
+  layout();
+  // After the click is through: moving the embed under a pressed button
+  // would lose it (INSTAGRAM_START_MS).
+  var starting = null;
+  svpOnEmbedFocus(frame, function () {
+    if (area === null) return cover(false); // not a video: leave it alone
+    var seen = taps.seen();
+    if (bar && seen === "tap") bar.tap();
+    if (!covered || starting || !seen || seen === "miss") return;
+    starting = setTimeout(function () {
+      starting = null;
+      cover(false);
+    }, 400);
+  });
+  // Covers from our own route are the video's, in its real shape.
+  if (/\/instagram\/thumb\/\d+$/.test(poster)) {
+    var img = new Image();
+    img.onload = function () {
+      real = img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0;
+      layout();
+    };
+    img.src = poster;
+  }
+  if (typeof ResizeObserver === "function") new ResizeObserver(layout).observe(box);
+  else window.addEventListener("resize", layout);
   window.addEventListener("message", function (e) {
-    if (!frame || e.source !== frame.contentWindow) return;
+    if (e.source !== frame.contentWindow) return;
     if (!/^https:\/\/www\.instagram\.com$/.test(e.origin)) return;
     var msg = e.data;
     if (typeof msg === "string") {
@@ -1542,10 +2315,87 @@ function svpRenderInstagram(item, data, id) {
       }
     }
     var h = msg && msg.type === "MEASURE" && msg.details && Number(msg.details.height);
-    if (h > 100 && h < 3000) frame.style.height = Math.ceil(h) + "px";
+    if (!(h > 100 && h < 3000)) return;
+    probe.heard(h);
   });
-  svpTrackEmbedPlays(item, id);
-  return true;
+  return { frame: frame, cover: cover };
+}
+
+// An Instagram video as one tile of a multiple player. The embed can't be
+// controlled, so this stands in for the tile's Plyr: a tap into the embed
+// counts as "play", and "pause" (another tile started, the carousel moved on)
+// reloads the embed, which is the only way to stop it.
+// The two live parts of the cover's bar: full screen and the video's length.
+function svpInstagramBar(box, coverEl, poster, code, playBar) {
+  var fs = coverEl.querySelector('[data-plyr="fullscreen"]');
+  if (fs && playBar && playBar.canFullscreen) {
+    coverEl.classList.add("plyr--fullscreen-enabled");
+    fs.setAttribute("aria-label", svpT("plyr_enter_fullscreen"));
+    fs.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      playBar.fullscreen();
+    });
+  }
+  var time = coverEl.querySelector(".plyr__time--duration");
+  if (!(time || playBar) || !/\/instagram\/thumb\/\d+$/.test(poster)) return;
+  fetch(poster.replace(/\/thumb\/\d+$/, "/length/" + code))
+    .then(function (res) {
+      return res.ok ? res.json() : null;
+    })
+    .then(function (body) {
+      var s = Math.round(Number(body && body.seconds) || 0);
+      if (!s) return;
+      if (playBar) playBar.length(Number(body.seconds));
+      if (!time) return;
+      var two = function (n) {
+        return (n < 10 ? "0" : "") + n;
+      };
+      var h = Math.floor(s / 3600);
+      time.textContent = (h ? h + ":" : "") + two(Math.floor((s % 3600) / 60)) + ":" + two(s % 60);
+      time.style.display = "";
+    })
+    .catch(function () {});
+}
+
+function svpInstagramTile(wrap, code, opts) {
+  var box = document.createElement("div");
+  box.className = "svp-instagram";
+  box.style.cssText = "position:relative;overflow:hidden;width:100%;height:100%;background:#000;";
+  wrap.appendChild(box);
+  opts.onReplay = function () {
+    tile.pause();
+  };
+  var embed = svpInstagramMount(box, code, opts);
+  var frame = embed.frame;
+  var handlers = {};
+  var tile = {
+    playing: false,
+    currentTime: 0,
+    muted: true,
+    elements: { container: box },
+    on: function (evt, fn) {
+      (handlers[evt] = handlers[evt] || []).push(fn);
+    },
+    play: function () {},
+    pause: function () {
+      if (!tile.playing) return;
+      tile.playing = false;
+      if (document.activeElement === frame) frame.blur();
+      frame.src = frame.src;
+      embed.cover(true);
+    },
+  };
+  svpOnEmbedFocus(frame, function () {
+    if (tile.playing) return;
+    tile.playing = true;
+    (handlers.play || []).forEach(function (fn) {
+      try {
+        fn();
+      } catch (e) {}
+    });
+  });
+  return tile;
 }
 
 // ── Input sanitising ─────────────────────────────────────────────────────
@@ -3932,14 +4782,21 @@ function svpFsNavButtons(player, go, has) {
 }
 
 function svpFsNav(player, list, idx) {
+  // Skips tiles without a player of ours (Instagram's embed).
+  var at = function (dir) {
+    for (var i = idx + dir; i >= 0 && i < list.length; i += dir) {
+      if (list[i]) return list[i];
+    }
+    return null;
+  };
   svpFsNavButtons(
     player,
     function (dir) {
-      var next = list[idx + dir];
+      var next = at(dir);
       if (next && next !== player) svpFsMove(player, next);
     },
     function (dir) {
-      return !!list[idx + dir];
+      return !!at(dir);
     },
   );
 }
@@ -11862,7 +12719,10 @@ window.svpRefresh = function () {
             // Plyr setup below applies. (A password-protected player arrives
             // without a url, so it still shows the password screen first.) A
             // popup's inline player falls through to here after being reshaped.
-            if (data && !data?.data?.items?.length && svpRenderInstagram(item, data, id)) {
+            // One item of a multiple player opened in the popup is a single video.
+            const oneVideo =
+              !data?.data?.items?.length || item.hasAttribute("data-svp-item");
+            if (data && oneVideo && svpRenderInstagram(item, data, id)) {
               return;
             }
 
@@ -12318,14 +13178,14 @@ window.svpRefresh = function () {
                shows, as in the customizer preview: a narrow tile tightens
                the bar instead of dropping controls. */
             @container (max-width: 480px) {
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr { --plyr-control-spacing: 5px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) :is(.plyr, .svp-ig-cover) { --plyr-control-spacing: 5px; }
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control { padding: 5px; }
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control svg { width: 16px; height: 16px; }
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__volume input[type="range"] { min-width: 40px; max-width: 60px; }
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__progress__container { min-width: 40px; }
             }
             @container (max-width: 340px) {
-              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr { --plyr-control-spacing: 3px; }
+              .multi-item-plyr-wrap-${id}:not(.svp-is-fs) :is(.plyr, .svp-ig-cover) { --plyr-control-spacing: 3px; }
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control { padding: 4px; }
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__controls .plyr__control svg { width: 14px; height: 14px; }
               .multi-item-plyr-wrap-${id}:not(.svp-is-fs) .plyr__time { font-size: 11px; }
@@ -12355,7 +13215,9 @@ window.svpRefresh = function () {
                   itemsHtml += `<div class="multi-player-item-${id}">
                   <div class="multi-item-plyr-wrap-${id}" id="multi-wrap-${id}-${index}-${mIdx}">`;
 
-                  if (pType === "html5") {
+                  if (svpInstagramCode(vSource)) {
+                    // Instagram's embed is added below (svpInstagramTile).
+                  } else if (pType === "html5") {
                     let isFirstAutoPlay =
                       mIdx === 0 && data?.autoPlay ? "autoplay muted" : "";
                     // An item with no url would render src="" — which the browser
@@ -12794,6 +13656,47 @@ window.svpRefresh = function () {
                   // next arrows in full screen (svpFsNav).
                   const fsNavList = [];
                   multiItems.forEach((mItem, mIdx) => {
+                    const igCode = svpInstagramCode(mItem?.video);
+                    const igWrap =
+                      igCode &&
+                      document.getElementById(`multi-wrap-${id}-${index}-${mIdx}`);
+                    if (igWrap) {
+                      const tile = svpInstagramTile(igWrap, igCode, {
+                        title: mItem?.label,
+                        poster: mItem?.poster,
+                        show: (() => {
+                          const on = (c) => (optionsBase.controls || []).includes(c);
+                          // A tile that opens the popup shows no bar.
+                          const bar = !item.__svpPopupGrid;
+                          return {
+                            button: on("play-large"),
+                            play: bar && on("play"),
+                            progress: bar && on("progress"),
+                            currentTime: bar && on("current-time"),
+                            duration: bar && on("duration"),
+                            fullscreen: bar && on("fullscreen"),
+                          };
+                        })(),
+                      });
+                      allPlyrInstances.push(tile); // same index as the item
+                      const itemKey = id + "::" + mIdx;
+                      tile.on("play", () => {
+                        pauseAllPlayers(tile);
+                        if (window.__svpTrackPlay) window.__svpTrackPlay(id, itemKey);
+                      });
+                      if (window.__svpRegisterWatch)
+                        window.__svpRegisterWatch(id, tile, itemKey);
+                      if (item.__svpPopupGrid) {
+                        svpPopupGridOpener(
+                          item.__svpPopupGrid,
+                          tile,
+                          igWrap,
+                          mIdx,
+                          pauseAllPlayers,
+                        );
+                      }
+                      return;
+                    }
                     let options = {
                       ...optionsBase,
                       poster: mItem?.poster,

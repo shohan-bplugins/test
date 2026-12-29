@@ -1,16 +1,16 @@
 import prisma from "../db.server";
-import { getAccessToken } from "../utils/cloudAccounts.server";
 import { clientIp, hit } from "../utils/rateLimit.server";
-import { freshThumbnail, thumbnailRoute } from "../utils/instagram.server";
+import { freshThumbnail, mediaOf, readerToken, readPost, thumbnailRoute } from "../utils/instagram.server";
 
 // Stable cover image for a synced Instagram video: /instagram/thumb/<media id>.
-// Instagram's thumbnail_url is signed and expires, and only the owner's token
-// can read it, so this route finds the library row that uses this address,
-// asks Instagram with that shop's token, and redirects to the fresh image.
+// Instagram's cover links are signed and expire, so this route finds the
+// library row that uses this address and redirects to a fresh one: read with
+// the shop's token when an account is connected, else from the public post
+// embed (videos imported from a profile without a login).
 // Public, because the storefront uses it as the poster; it only exposes a
 // cover the merchant already chose to show.
 
-const cache = new Map(); // media id → { at, url }
+const cache = new Map(); // media id/username → { at, url }
 const TTL = 30 * 60_000;
 
 const notFound = () =>
@@ -23,20 +23,24 @@ export const loader = async ({ request, params }) => {
     return new Response("Too many requests", { status: 429 });
   }
 
-  let url = cache.get(mediaId);
+  // ?u=<username>: the video belongs to another account (see thumbnailRoute).
+  const { user } = mediaOf(`/instagram/thumb/${mediaId}${new URL(request.url).search}`) || {};
+  const key = `${mediaId}/${user || ""}`;
+  let url = cache.get(key);
   if (!url || Date.now() - url.at > TTL) {
     const row = await prisma.libraryVideo.findFirst({
-      where: { provider: "instagram", thumbnail: thumbnailRoute(mediaId) },
-      select: { shop: true },
+      where: { provider: "instagram", thumbnail: thumbnailRoute(mediaId, user) },
+      select: { shop: true, externalId: true },
     });
     if (!row) return notFound();
-    const token = await getAccessToken(row.shop, "instagram").catch(() => null);
-    if (!token) return notFound();
-    const fresh = await freshThumbnail(token, mediaId).catch(() => null);
+    const token = await readerToken(row.shop);
+    const fresh =
+      (token && (await freshThumbnail(token, mediaId, user).catch(() => null))) ||
+      (await readPost(row.externalId).catch(() => null))?.thumbnail;
     if (!fresh) return notFound();
     if (cache.size > 5000) cache.clear();
     url = { at: Date.now(), url: fresh };
-    cache.set(mediaId, url);
+    cache.set(key, url);
   }
 
   return new Response(null, {

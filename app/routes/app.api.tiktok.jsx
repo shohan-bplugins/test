@@ -1,6 +1,6 @@
 import { json } from "@remix-run/node";
 import { authenticate } from "../shopify.server";
-import { getAccessToken, tiktokProfileImport } from "../utils/cloudAccounts.server";
+import { getAccessToken, profileImport } from "../utils/cloudAccounts.server";
 import { hit } from "../utils/rateLimit.server";
 import { isTikTokVideoId, normalizeTikTokUsername } from "../utils/tiktok";
 import {
@@ -20,7 +20,7 @@ import {
 //
 //   GET ?source=account&cursor=               → the connected account's videos
 //   GET ?source=user&username=                → a public profile's latest videos
-//                                               (only when tiktokProfileImport())
+//                                               (only when profileImport("tiktok"))
 //   POST { intent:"link", url }               → import one video by link
 //   POST { intent:"import", source:"account", ids }
 //   POST { intent:"import", source:"user", username, ids }
@@ -66,7 +66,7 @@ export const loader = async ({ request }) => {
       if (!token) return json({ error: "reconnect" }, { status: 401 });
       return json(await listAccountVideos(token, cursor));
     }
-    if (source === "user" && tiktokProfileImport()) {
+    if (source === "user" && profileImport("tiktok")) {
       const username = normalizeTikTokUsername(params.get("username"));
       if (!username) return json({ error: "badUsername" }, { status: 400 });
       return json(await readProfile(username));
@@ -123,7 +123,7 @@ export const action = async ({ request }) => {
       }
 
       // Read again on the server, so only that profile's videos are added.
-      if (body.source === "user" && tiktokProfileImport()) {
+      if (body.source === "user" && profileImport("tiktok")) {
         const username = normalizeTikTokUsername(body.username);
         if (!username) return json({ error: "badUsername" }, { status: 400 });
         const { videos } = await readProfile(username);

@@ -21,6 +21,10 @@ import { fetchDriveMedia } from "./driveStream.server";
 // (resolveDriveUrls). Until then — and if the import fails — the stream URL
 // keeps working, so nothing is ever left without a source.
 //
+// Videos of a connected Instagram account are copied the same way, but only
+// once they are in a player (see instagramPlayback.server.js), and so is a
+// file the merchant uploads for an Instagram link (attachShopifyVideo).
+//
 // Imports start when a merchant adds a Drive video, and lazily for videos
 // added before this existed, the first time a storefront asks for them.
 
@@ -32,6 +36,9 @@ const RETRY_FAILED_MS = 60 * 60 * 1000;
 // Background polling right after an import starts.
 const POLL_EVERY_MS = 10 * 1000;
 const POLL_FOR_MS = 15 * 60 * 1000;
+// A finished Instagram copy is looked up again this often: if the merchant
+// deleted it from Files, the player goes back to Instagram.
+const VERIFY_MS = 24 * 60 * 60 * 1000;
 
 // Imports in flight in this process, by "shop:fileId": a page view firing
 // many storefront requests must not start (or check) the same import twice.
@@ -124,21 +131,37 @@ async function markFailed(row, why) {
   return null;
 }
 
-/** Copy the Drive file into Shopify Files. Returns the new file id, or null. */
-async function startImport(row) {
-  const { shop, externalId: fileId } = row;
-
-  // 1. The bytes, from Drive, through the shared disk cache.
-  const entry = await getCachedFile(`${shop}:${fileId}`, async () => {
+/** The video's bytes, through the shared disk cache; null if unavailable. */
+async function sourceFile({ shop, provider, externalId, thumbnail }) {
+  if (provider === "instagram") {
+    // Same key as routes/instagram.video.$file.jsx, which streams it meanwhile.
+    return getCachedFile(`instagram:${externalId}`, async () => {
+      const { freshVideoUrl, mediaOf, readerToken } = await import("./instagram.server");
+      const media = mediaOf(thumbnail);
+      const token = media && (await readerToken(shop));
+      if (!token) return null;
+      const url = await freshVideoUrl(token, media.mediaId, media.user);
+      return url ? fetch(url) : null;
+    });
+  }
+  return getCachedFile(`${shop}:${externalId}`, async () => {
     const token = await getAccessToken(shop, "gdrive").catch(() => null);
     return fetchDriveMedia(
-      fileId,
+      externalId,
       [{ token }, { apiKey: process.env.GOOGLE_API_KEY }],
       { headers: new Headers() },
     );
   });
-  if (!entry) return markFailed(row, "could not download from Drive (or file too large)");
-  if (!(await whenCached(entry))) return markFailed(row, "Drive download stopped");
+}
+
+/** Copy the source file into Shopify Files. Returns the new file id, or null. */
+async function startImport(row) {
+  const { shop } = row;
+
+  // 1. The bytes, from the provider.
+  const entry = await sourceFile(row);
+  if (!entry) return markFailed(row, "could not download the source (or file too large)");
+  if (!(await whenCached(entry))) return markFailed(row, "source download stopped");
   entry.readers += 1; // keep it from being evicted while it uploads
   try {
     const filename = importFileName(row.name, entry.contentType);
@@ -265,12 +288,17 @@ function pollUntilDone(rowId, key) {
 
 /** Whether `row` needs work now, and which: "start", "check" or null. */
 export function importAction(row, now = Date.now()) {
-  if (!row || row.provider !== "gdrive") return null;
+  const instagram = row?.provider === "instagram";
+  if (!row || (row.provider !== "gdrive" && !instagram)) return null;
   const checked = row.importCheckedAt ? new Date(row.importCheckedAt).getTime() : 0;
-  if (row.importStatus === "ready" && row.shopifyUrl) return null;
+  if (row.importStatus === "ready" && row.shopifyUrl) {
+    return instagram && row.shopifyFileId && now - checked >= VERIFY_MS ? "check" : null;
+  }
   if (row.importStatus === "processing" && row.shopifyFileId) {
     return now - checked >= RECHECK_MS ? "check" : null;
   }
+  // An Instagram video we only have the embed of has no file to copy.
+  if (instagram && !/\/instagram\/video\/[\w-]+\.mp4$/.test(row.url || "")) return null;
   if ((row.importAttempts || 0) >= MAX_ATTEMPTS) return null;
   if (row.importStatus === "failed" && now - checked < RETRY_FAILED_MS) return null;
   return "start";
@@ -298,6 +326,58 @@ export function ensureDriveImport(row) {
       if (poll) pollUntilDone(row.id, key);
     }
   })();
+}
+
+const copies = new Map(); // "shop:provider:id" → { until, url }
+const COPY_TTL = 60_000;
+
+/**
+ * A redirect to the video's copy on Shopify's CDN, or null while there is
+ * none. The stream routes answer with it, so that an address of ours, also
+ * one someone copied to another site, stops using this server's bandwidth
+ * as soon as Shopify has the video. `shop` may be omitted (any shop's copy).
+ */
+export async function redirectToCopy({ shop, provider, externalId }, headers = {}) {
+  const key = `${shop || ""}:${provider}:${externalId}`;
+  let known = copies.get(key);
+  if (!known || known.until <= Date.now()) {
+    const row = await prisma.libraryVideo
+      .findFirst({
+        where: { ...(shop ? { shop } : {}), provider, externalId, importStatus: "ready" },
+        select: { shopifyUrl: true },
+      })
+      .catch(() => null);
+    const url = /^https:\/\/cdn\.shopify\.com\//.test(row?.shopifyUrl || "") ? row.shopifyUrl : null;
+    if (!url) return null;
+    known = { until: Date.now() + COPY_TTL, url };
+    if (copies.size > 5000) copies.clear();
+    copies.set(key, known);
+  }
+  return new Response(null, {
+    status: 302,
+    headers: { ...headers, Location: known.url, "Cache-Control": "public, max-age=300" },
+  });
+}
+
+/**
+ * Play `row` from a video the merchant already has in Shopify Files.
+ * Returns the updated row, or null if that file isn't a ready video.
+ */
+export async function attachShopifyVideo(admin, row, fileId) {
+  if (!/^gid:\/\/shopify\/Video\/\d+$/.test(String(fileId))) return null;
+  const body = await gql(admin, FILE_STATUS, { id: fileId });
+  const url = pickVideoSource(body?.data?.node?.sources);
+  if (!url) return null;
+  return prisma.libraryVideo.update({
+    where: { id: row.id },
+    data: {
+      shopifyFileId: fileId,
+      shopifyUrl: url,
+      importStatus: "ready",
+      importAttempts: 0,
+      importCheckedAt: new Date(),
+    },
+  });
 }
 
 const DRIVE_API_URL =

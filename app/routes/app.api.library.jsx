@@ -1,6 +1,7 @@
 import { json } from "@remix-run/node";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
+import { instagramPlayback } from "../utils/instagramPlayback.server";
 import { saveLibraryFiles } from "../utils/libraryVideos.server";
 
 // The media picker's "Google Drive" and "Dropbox" folders: videos the merchant
@@ -35,7 +36,8 @@ export const loader = async ({ request }) => {
     orderBy: { createdAt: "desc" },
     take: 1000,
   });
-  return json({ items, config: publicConfig() });
+  // After a disconnect, Instagram rows fall back to the official embed.
+  return json({ items: await instagramPlayback(session.shop, items), config: publicConfig() });
 };
 
 export const action = async ({ request }) => {

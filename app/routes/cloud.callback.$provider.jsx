@@ -68,6 +68,13 @@ export const loader = async ({ request, params }) => {
     );
   } catch (err) {
     console.error(`[cloud callback] ${provider} for ${state.shop}:`, err.message);
+    if (err.code === "noInstagramAccount") {
+      return page(
+        "No Instagram account shared",
+        "Close this window, click Connect again and select your Instagram Business or Creator account when Meta asks which accounts to share.",
+        false,
+      );
+    }
     return page(
       "Connection failed",
       "Something went wrong while connecting. Close this window and try again.",

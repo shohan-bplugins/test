@@ -5,6 +5,11 @@ import {
   signState,
   verifyState,
 } from "./tokenCrypto.server";
+import {
+  META_VERSION,
+  instagramAccountId,
+  instagramGraphUrl,
+} from "./instagramGraph.server";
 
 // Connected accounts: the OAuth authorization-code flow for Google Drive,
 // Dropbox, TikTok and Instagram, token storage (encrypted) and refresh.
@@ -65,35 +70,48 @@ const PROVIDERS = {
     clientSecret: () => process.env.TIKTOK_CLIENT_SECRET,
     extraParams: {},
   },
-  // Instagram API with Instagram Login (Business and Creator accounts; Meta
-  // retired API access for personal accounts in Dec 2024). Lists the
-  // merchant's own media; videos play in Instagram's official embed. The
-  // code exchange returns a 1-hour token, swapped right away for a 60-day
-  // one that is refreshed before it expires (Instagram has no refresh token).
+  // Instagram API with Unified Login (Business and Creator accounts; see
+  // instagramGraph.server.js). Lists the merchant's own media; videos play in
+  // Instagram's official embed. The permissions live in a configuration made
+  // in the Meta App Dashboard, sent as `config_id` instead of a scope.
+  // Whether the token expires is also set there; it cannot be refreshed.
   instagram: {
-    authorizeUrl: "https://www.instagram.com/oauth/authorize",
-    tokenUrl: "https://api.instagram.com/oauth/access_token",
-    scope: "instagram_business_basic",
+    authorizeUrl: `https://www.facebook.com/${META_VERSION}/dialog/oauth`,
+    tokenUrl: `https://graph.facebook.com/${META_VERSION}/oauth/access_token`,
+    scope: null,
     clientId: () => process.env.INSTAGRAM_APP_ID,
     clientSecret: () => process.env.INSTAGRAM_APP_SECRET,
-    extraParams: { enable_fb_login: "0" },
+    configId: () => process.env.INSTAGRAM_CONFIG_ID,
+    extraParams: {
+      override_default_response_type: "true",
+      display: "popup",
+      prompt: "login", // always offer both the Instagram and Facebook logins
+    },
   },
 };
 
 export const CLOUD_PROVIDERS = Object.keys(PROVIDERS);
 
 /**
- * TikTok "From a profile" reads TikTok's public profile widget, which is not
- * a documented API. Off in production unless TIKTOK_PROFILE_IMPORT=on.
+ * "From a profile" (TikTok, Instagram) reads the platform's public profile
+ * embed, which is not a documented API. Off in production unless
+ * TIKTOK_PROFILE_IMPORT / INSTAGRAM_PROFILE_IMPORT is "on".
  */
-export function tiktokProfileImport() {
-  const flag = process.env.TIKTOK_PROFILE_IMPORT;
+export function profileImport(provider) {
+  if (provider !== "tiktok" && provider !== "instagram") return false;
+  const flag = process.env[`${provider.toUpperCase()}_PROFILE_IMPORT`];
   return flag ? flag === "on" : process.env.NODE_ENV !== "production";
 }
 
 export function isConfigured(provider) {
   const p = PROVIDERS[provider];
-  return !!(p && p.clientId() && p.clientSecret() && process.env.SHOPIFY_APP_URL);
+  return !!(
+    p &&
+    p.clientId() &&
+    p.clientSecret() &&
+    (!p.configId || p.configId()) &&
+    process.env.SHOPIFY_APP_URL
+  );
 }
 
 export function redirectUri(provider) {
@@ -109,6 +127,7 @@ export function authorizeUrl(shop, provider) {
   url.searchParams.set("response_type", "code");
   url.searchParams.set("state", signState({ shop, provider }));
   if (p.scope) url.searchParams.set("scope", p.scope);
+  if (p.configId) url.searchParams.set("config_id", p.configId());
   for (const [k, v] of Object.entries(p.extraParams)) url.searchParams.set(k, v);
   return url.toString();
 }
@@ -126,47 +145,28 @@ async function tokenRequest(provider, params) {
       ...params,
     }),
   });
-  const raw = await res.json().catch(() => ({}));
-  // Instagram wraps the result in `data: [ … ]`.
-  const body = Array.isArray(raw?.data) ? raw.data[0] || {} : raw;
+  const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.access_token) {
     const err = new Error(
-      raw.error_description || raw.error_message || raw.error?.message || raw.error || `token ${res.status}`,
+      body.error_description || body.error?.message || body.error || `token ${res.status}`,
     );
-    err.code = typeof raw.error === "string" ? raw.error : raw.error_type;
+    err.code = typeof body.error === "string" ? body.error : body.error?.type;
     throw err;
   }
   return body;
 }
 
-const IG_GRAPH = "https://graph.instagram.com";
-
-/** Instagram: a 1-hour token → a 60-day token. */
-async function instagramLongLived(shortToken) {
-  const url = new URL(`${IG_GRAPH}/access_token`);
-  url.searchParams.set("grant_type", "ig_exchange_token");
-  url.searchParams.set("client_secret", process.env.INSTAGRAM_APP_SECRET || "");
-  url.searchParams.set("access_token", shortToken);
-  const res = await fetch(url);
+async function instagramRead(path, token, params) {
+  const res = await fetch(instagramGraphUrl(path, token, params));
   const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.access_token) {
-    throw new Error(body.error?.message || `instagram exchange ${res.status}`);
-  }
-  return body; // { access_token, token_type, expires_in }
-}
-
-/** Instagram: extend a 60-day token (allowed once it is 24h old). */
-async function instagramRefresh(token) {
-  const url = new URL(`${IG_GRAPH}/refresh_access_token`);
-  url.searchParams.set("grant_type", "ig_refresh_token");
-  url.searchParams.set("access_token", token);
-  const res = await fetch(url);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.access_token) {
-    throw new Error(body.error?.message || `instagram refresh ${res.status}`);
+  if (!res.ok || body.error) {
+    throw new Error(body.error?.message || `instagram ${path} ${res.status}`);
   }
   return body;
 }
+
+const instagramAccountOf = (token) =>
+  instagramAccountId(token, (path, params) => instagramRead(path, token, params));
 
 async function fetchAccount(provider, accessToken) {
   try {
@@ -179,10 +179,11 @@ async function fetchAccount(provider, accessToken) {
       return { name: body?.user?.displayName, email: body?.user?.emailAddress };
     }
     if (provider === "instagram") {
-      const res = await fetch(
-        `${IG_GRAPH}/me?fields=user_id,username,name,profile_picture_url&access_token=${encodeURIComponent(accessToken)}`,
-      );
-      const body = await res.json();
+      const id = await instagramAccountOf(accessToken);
+      if (!id) return {};
+      const body = await instagramRead(id, accessToken, {
+        fields: "username,name,profile_picture_url",
+      });
       return {
         name: body?.username ? `@${body.username}` : body?.name,
         avatar: body?.profile_picture_url,
@@ -216,12 +217,18 @@ const expiry = (seconds) =>
 
 /** Finish the OAuth flow: exchange the code and store the connection. */
 export async function completeConnection(shop, provider, code) {
-  let tokens = await tokenRequest(provider, {
+  const tokens = await tokenRequest(provider, {
     grant_type: "authorization_code",
     code,
     redirect_uri: redirectUri(provider),
   });
-  if (provider === "instagram") tokens = await instagramLongLived(tokens.access_token);
+  // Logging in without sharing an Instagram account gives a token that can
+  // read nothing: say so instead of storing it.
+  if (provider === "instagram" && !(await instagramAccountOf(tokens.access_token))) {
+    const err = new Error("no Instagram account was shared");
+    err.code = "noInstagramAccount";
+    throw err;
+  }
   const account = await fetchAccount(provider, tokens.access_token);
   const data = {
     accountName: account.name?.slice(0, 200) || null,
@@ -256,33 +263,6 @@ export async function getAccessToken(shop, provider) {
   }
 
   const access = decryptToken(conn.accessToken);
-
-  // Instagram: no refresh token — the long-lived token extends itself.
-  // Refresh when under a week is left (and it is a day old, as required).
-  if (provider === "instagram") {
-    const left = conn.expiresAt ? conn.expiresAt.getTime() - Date.now() : Infinity;
-    if (!access || left <= 0) {
-      await prisma.cloudConnection.deleteMany({ where: { id: conn.id } });
-      return null;
-    }
-    const dayOld = Date.now() - conn.updatedAt.getTime() > 24 * 3600_000;
-    if (left < 7 * 24 * 3600_000 && dayOld) {
-      try {
-        const fresh = await instagramRefresh(access);
-        await prisma.cloudConnection.update({
-          where: { id: conn.id },
-          data: {
-            accessToken: encryptToken(fresh.access_token),
-            expiresAt: expiry(fresh.expires_in),
-          },
-        });
-        return fresh.access_token;
-      } catch (err) {
-        console.error("[cloud] instagram token refresh failed:", err.message);
-      }
-    }
-    return access;
-  }
 
   if (access && (!conn.expiresAt || conn.expiresAt.getTime() > Date.now() + 60_000)) {
     return access;
@@ -370,7 +350,7 @@ export async function connectionStatus(shop) {
       // TikTok auto-sync (null = on).
       autoSync: row ? row.autoSync !== false : null,
       syncedAt: row?.syncedAt || null,
-      ...(provider === "tiktok" ? { profileImport: tiktokProfileImport() } : {}),
+      profileImport: profileImport(provider),
     };
   }
   return out;

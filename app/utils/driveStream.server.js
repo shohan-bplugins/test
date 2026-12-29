@@ -99,7 +99,7 @@ export async function fetchDriveMedia(fileId, credentials, request) {
 }
 
 /** Turn an upstream Drive media response into the response we send back. */
-export function streamResponse(upstream, extraHeaders = {}) {
+export function streamResponse(upstream, extraHeaders = {}, signal = null) {
   const out = new Headers();
   for (const h of PASS_HEADERS) {
     const v = upstream.headers.get(h);
@@ -107,5 +107,27 @@ export function streamResponse(upstream, extraHeaders = {}) {
   }
   if (!out.has("accept-ranges")) out.set("accept-ranges", "bytes");
   for (const [k, v] of Object.entries(extraHeaders)) out.set(k, v);
-  return new Response(upstream.body, { status: upstream.status, headers: out });
+  return new Response(quietBody(upstream.body, signal), { status: upstream.status, headers: out });
+}
+
+/**
+ * `body`, but ending normally when the visitor's own request was aborted:
+ * browsers drop a video's connection all the time, which isn't an error.
+ */
+function quietBody(body, signal) {
+  if (!body || !signal) return body;
+  const reader = body.getReader();
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      } catch (err) {
+        if (signal.aborted) controller.close();
+        else controller.error(err);
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
 }

@@ -11,6 +11,8 @@
  * a countdown for "after a delay", the mock page scrolls for "after
  * scrolling", and moving the cursor out of the top triggers "exit intent".
  */
+import InstagramVideo from "../InstagramVideo/InstagramVideo";
+import { instagramShortcode } from "../../utils/instagram";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
@@ -1532,6 +1534,14 @@ export default function PopupPreview({
             shareLabel={shareLabel}
             fsNav={galleryFsNav}
             controls={playerControls}
+          />
+        ) : src === "instagram" && iframe ? (
+          <InstagramVideo
+            key={iframe}
+            code={instagramShortcode(iframe)}
+            poster={item.poster}
+            title={item.title || t("popup.preview.title")}
+            onLoad={() => setLoading(false)}
           />
         ) : iframe ? (
           <iframe

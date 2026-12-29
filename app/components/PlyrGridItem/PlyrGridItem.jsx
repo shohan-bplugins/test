@@ -7,6 +7,8 @@ import { cssValue, escapeHtml, safeUrl } from "../../utils/sanitize";
 import { guardOverlay } from "../../utils/overlayGuard";
 import { attachSharePreview } from "../ShareSettings/sharePreview";
 import { fsNav } from "../../utils/fsNav";
+import InstagramVideo from "../InstagramVideo/InstagramVideo";
+import { instagramShortcode } from "../../utils/instagram";
 import { tiktokVideoId } from "../../utils/tiktok";
 import { svpTikTokPlyr } from "../../utils/tiktokPlyr";
 
@@ -18,7 +20,7 @@ import { svpTikTokPlyr } from "../../utils/tiktokPlyr";
  * occurs when Plyr modifies the DOM (wrapping <video> inside .plyr) and
  * then React tries to reconcile after a state change (e.g. drag-and-drop reorder).
  */
-const PlyrGridItem = ({
+const PlyrTile = ({
   video,
   poster,
   borderRadius,
@@ -501,4 +503,53 @@ const PlyrGridItem = ({
   );
 };
 
-export default PlyrGridItem;
+/**
+ * An Instagram video as a tile: Instagram's own embed, which Plyr can't
+ * drive (svpInstagramTile on the store).
+ */
+const InstagramTile = ({ code, poster, borderRadius, aspectRatio, fill, ratio, options, onOpen, openLabel }) => {
+  const controls = options?.controls;
+  const own = Number(ratio?.[0]) > 0 && Number(ratio?.[1]) > 0 ? `${ratio[0]}/${ratio[1]}` : "16/9";
+  return (
+    <div
+      style={{
+        borderRadius,
+        overflow: "hidden",
+        ...(fill
+          ? { position: "absolute", inset: 0 }
+          : { position: "relative", width: "100%", aspectRatio: aspectRatio || own }),
+      }}
+    >
+      <InstagramVideo
+        key={String(controls)}
+        code={code}
+        poster={poster}
+        controls={controls}
+        bare={typeof onOpen === "function"}
+      />
+      {typeof onOpen === "function" ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={openLabel || "Instagram"}
+          onClick={(e) => onOpen(e.currentTarget)}
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 3,
+            width: "100%",
+            border: 0,
+            padding: 0,
+            background: "transparent",
+            cursor: "pointer",
+          }}
+        />
+      ) : null}
+    </div>
+  );
+};
+
+export default function PlyrGridItem(props) {
+  const code = instagramShortcode(props.video);
+  return code ? <InstagramTile key={code} code={code} {...props} /> : <PlyrTile {...props} />;
+}

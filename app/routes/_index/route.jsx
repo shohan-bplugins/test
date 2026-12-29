@@ -83,8 +83,9 @@ ${verification}
     <p>Merchants can optionally connect an account so they can pick videos from it inside the app. The app only uses each connection for that purpose:</p>
     <ul>
       <li><strong>Google Drive</strong>: you choose videos in the Google Picker, and the app can access only those videos. It makes each chosen video viewable by link so it can play on your store. The app cannot see any other file in your Drive.</li>
-      <li><strong>Dropbox</strong>: lists the video files in your Dropbox and creates a shared link for a video you select.</li>
-      <li><strong>TikTok</strong> and <strong>Instagram</strong>: show your public videos so you can display them on your store with the platforms' official embed players.</li>
+      <li><strong>Dropbox</strong>: you choose videos in Dropbox's own window, and the app receives a shared link for each one. The app never connects to your Dropbox account and cannot see any other file in it.</li>
+      <li><strong>TikTok</strong>: shows your public videos so you can display them on your store in TikTok's official embed player.</li>
+      <li><strong>Instagram</strong>: shows the videos and reels of your Business or Creator account so you can display them on your store. When Instagram provides the video file, the app copies it to your Shopify Files and plays it in the app's own player; other videos play in Instagram's official embed.</li>
     </ul>
     <p>We never sell your data, use it for advertising or post to your accounts. ${escapeHtml(appName)}'s use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Read the full <a href="/privacy">Privacy Policy</a>.</p>
   </section>

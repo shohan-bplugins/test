@@ -446,6 +446,20 @@
   line-height: 16px;
 }
 
+/* Not connected: a way in for each kind of account (AccountChoice). */
+.sa-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--p-space-300, 12px);
+}
+
+.sa-choice {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--p-space-200, 8px);
+  padding: var(--p-space-300, 12px);
+}
+
 /* The title's "?": its text opens towards the panel, not off its edge. */
 .sa-title {
   display: flex;

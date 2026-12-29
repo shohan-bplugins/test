@@ -11,7 +11,7 @@ export const LEGAL = {
   updated: "December 28, 2026",
 };
 
-export function legalPage({ title, bodyHtml, request }) {
+export function legalPage({ title, bodyHtml, request, updated = LEGAL.updated }) {
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -49,7 +49,7 @@ export function legalPage({ title, bodyHtml, request }) {
   <nav><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></nav>
   <div class="card">
     <h1>${escapeHtml(title)}</h1>
-    <p class="meta">${escapeHtml(LEGAL.appName)} · Last updated ${escapeHtml(LEGAL.updated)}</p>
+    <p class="meta">${escapeHtml(LEGAL.appName)} · Last updated ${escapeHtml(updated)}</p>
     ${bodyHtml}
   </div>
   <footer>© ${new Date().getFullYear()} ${escapeHtml(LEGAL.company)} · <a href="mailto:${LEGAL.email}">${LEGAL.email}</a></footer>

@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
-import { mkdir, open, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
+import { mkdir, open, readdir, rm, stat } from "node:fs/promises";
+import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 
 // Disk cache for storefront Google Drive streams.
@@ -17,7 +18,7 @@ import path from "node:path";
 // need have arrived. A range far ahead of the download (a seek near the end)
 // is not made to wait: the caller streams it straight from Drive instead.
 
-const DIR =
+const ROOT =
   process.env.DRIVE_CACHE_DIR || path.join(tmpdir(), "svp-drive-cache");
 const MAX_BYTES =
   Math.max(64, Number(process.env.DRIVE_CACHE_MAX_MB) || 2048) * 1024 * 1024;
@@ -30,18 +31,60 @@ export const AHEAD_LIMIT = 4 * 1024 * 1024;
 // A download that makes no progress for this long is abandoned.
 const STALL_MS = 30 * 1000;
 
-const entries = new Map();
-let dirReady = null;
+// Each process keeps its files in a folder of its own: another one starting
+// (a second server, a deploy, a test run) must not delete files in use here.
+// On global, so that a dev reload of this module keeps the same index.
+const HOST = hostname().replace(/[^\w-]/g, "_");
+const state = (global.__svpDriveCache ??= {
+  entries: new Map(),
+  dir: path.join(ROOT, `${HOST}~${process.pid}~${randomUUID().slice(0, 8)}`),
+  cleaned: false,
+});
+const { entries, dir: DIR } = state;
 
-function ensureDir() {
-  if (!dirReady) {
-    // Anything left from a previous process is not in the index: start clean.
-    dirReady = rm(DIR, { recursive: true, force: true })
-      .then(() => mkdir(DIR, { recursive: true }))
-      .catch(() => mkdir(DIR, { recursive: true }));
+async function ensureDir() {
+  if (!state.cleaned) {
+    state.cleaned = true;
+    removeLeftovers().catch(() => {});
   }
-  return dirReady;
+  // Every time: the system may empty its temporary folder while we run.
+  await mkdir(DIR, { recursive: true });
 }
+
+const isRunning = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+};
+
+/** Delete what processes that are gone left behind. */
+async function removeLeftovers() {
+  for (const name of await readdir(ROOT)) {
+    const full = path.join(ROOT, name);
+    if (full === DIR) continue;
+    const [, host, pid] = /^([\w-]+)~(\d+)~[\w-]+$/.exec(name) || [];
+    // Only our own kinds of files: the folder may be shared (DRIVE_CACHE_DIR).
+    if (!pid && !name.endsWith(".bin")) continue;
+    // Our own pid in another folder: a previous process that had this number.
+    const gone =
+      host === HOST
+        ? Number(pid) === process.pid || !isRunning(Number(pid))
+        : // Another machine's, or from before each process had a folder.
+          Date.now() - (await stat(full)).mtimeMs > 24 * 60 * 60 * 1000;
+    if (gone) await rm(full, { recursive: true, force: true });
+  }
+}
+
+/** Whether the file of a started download is still there. */
+const onDisk = (entry) =>
+  entry.written === 0 ||
+  stat(entry.file).then(
+    () => true,
+    () => false,
+  );
 
 function totalBytes() {
   let n = 0;
@@ -75,7 +118,10 @@ export async function getCachedFile(key, fetchFull) {
   let entry = entries.get(key);
   if (entry && !entry.dead && now - entry.created < TTL_MS) {
     entry.lastUsed = now;
-    return entry.ready;
+    if (await onDisk(entry)) return entry.ready;
+    // Deleted from outside: download it again, unless another request that
+    // noticed too has already started to.
+    if (entries.get(key) !== entry) return getCachedFile(key, fetchFull);
   }
   if (entry) drop(entry);
 
@@ -110,15 +156,14 @@ async function startDownload(entry, fetchFull) {
     }
     evict(size);
     entry.size = size;
+    const out = await open(entry.file, "w");
     entry.contentType = res.headers.get("content-type") || entry.contentType;
 
     // Fill the file in the background; readers follow `written`, which only
     // counts bytes already written to disk (a buffered write stream would
     // let a reader see bytes it cannot read yet).
     (async () => {
-      let out = null;
       try {
-        out = await open(entry.file, "w");
         for await (const chunk of res.body) {
           if (entry.dead) break;
           await out.write(chunk);
@@ -126,13 +171,12 @@ async function startDownload(entry, fetchFull) {
           entry.events.emit("progress");
         }
         await out.close();
-        out = null;
         if (entry.dead) return;
         if (entry.written !== entry.size) throw new Error("short download");
         entry.done = true;
         entry.events.emit("progress");
       } catch (err) {
-        out?.close().catch(() => {});
+        out.close().catch(() => {});
         console.error("[drive cache] download failed", entry.key, err?.message);
         drop(entry);
       }
@@ -235,7 +279,13 @@ export function cachedResponse(entry, rangeHeader, signal, extraHeaders = {}) {
           return;
         }
         await waitFor();
-        if (signal?.aborted) throw new Error("aborted");
+        if (signal?.aborted) {
+          // The browser closed the connection, as it does whenever it has
+          // read enough of a video. Not an error.
+          release();
+          controller.close();
+          return;
+        }
         if (entry.dead || entry.written <= pos)
           throw new Error("drive cache: download stopped");
         if (!fh) fh = await open(entry.file, "r");

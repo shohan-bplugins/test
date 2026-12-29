@@ -8,7 +8,9 @@ import {
   disconnect,
   getAccessToken,
   isConfigured,
+  profileImport,
 } from "../utils/cloudAccounts.server";
+import { readProfile } from "../utils/instagram.server";
 
 // Connected Google Drive / Dropbox accounts for the media modal.
 //   GET                                   → status per provider (no tokens)
@@ -22,7 +24,14 @@ export const loader = async ({ request }) => {
   const avatarOf = new URL(request.url).searchParams.get("avatar");
   if (avatarOf) {
     // Decoration only: on any failure the panel shows the account's initial.
-    const url = await accountAvatar(session.shop, avatarOf).catch(() => null);
+    let url = await accountAvatar(session.shop, avatarOf).catch(() => null);
+    // Meta's API sometimes leaves the photo out though the public page has it.
+    if (!url && avatarOf === "instagram" && profileImport("instagram")) {
+      const { name } = (await connectionStatus(session.shop)).instagram;
+      if (name?.startsWith("@")) {
+        url = (await readProfile(name.slice(1)).catch(() => null))?.profile.avatar || null;
+      }
+    }
     return json({ url });
   }
   return json({ connections: await connectionStatus(session.shop) });

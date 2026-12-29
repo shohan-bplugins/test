@@ -59,8 +59,10 @@ export function libraryItemToEdge(row, id = `library:${row.id}`) {
       alt: row.name,
       filename: row.name,
       mimeType: row.mimeType || "video/mp4",
-      // TikTok/Instagram videos play in the platform's official embed (iframe).
-      embedUrl: SOCIAL.has(row.provider) ? row.url : undefined,
+      // TikTok/Instagram videos play in the platform's official embed (iframe),
+      // except Instagram videos the app has a plain file for.
+      embedUrl:
+        SOCIAL.has(row.provider) && /^https:\/\/www\.(instagram|tiktok)\.com\//.test(row.url) ? row.url : undefined,
       preview: row.thumbnail ? { image: { url: row.thumbnail } } : null,
     },
   };
@@ -68,8 +70,8 @@ export function libraryItemToEdge(row, id = `library:${row.id}`) {
 
 /**
  * Folder state for the video modal: the active folder, the files to show in
- * it, the Google Drive / Dropbox library, and the connected accounts (both
- * loaded the first time one of those folders is opened).
+ * it, the library (Drive, Dropbox, TikTok, Instagram), and the connected
+ * accounts (loaded the first time one of those folders is opened).
  */
 export function useVideoFolders(filteredFiles) {
   const [folder, setFolderState] = useState("shopify");
@@ -88,8 +90,9 @@ export function useVideoFolders(filteredFiles) {
   const needsConnections = isCloud || SOCIAL.has(folder);
 
   useEffect(() => {
-    if (!isLibrary) return;
+    // Also for "Shopify uploads", which leaves out the library's copies.
     if (list.state === "idle" && !list.data) list.load(LIBRARY_URL);
+    if (!isLibrary) return;
     if (needsConnections && cloud.state === "idle" && !cloud.data) cloud.load(CLOUD_URL);
   }, [isLibrary, needsConnections, list, cloud]);
 
@@ -111,6 +114,13 @@ export function useVideoFolders(filteredFiles) {
     [isLibrary, folder, list.data],
   );
 
+  // Instagram and Drive videos are copied into Shopify Files to play from
+  // there. They already have their own folder, so the copy isn't listed again.
+  const copies = useMemo(
+    () => new Set((list.data?.items || []).map((row) => row.shopifyFileId).filter(Boolean)),
+    [list.data],
+  );
+
   const visibleFiles = useMemo(() => {
     if (isLibrary) {
       const q = search.trim().toLowerCase();
@@ -119,9 +129,9 @@ export function useVideoFolders(filteredFiles) {
         .map((row) => libraryItemToEdge(row));
     }
     return (filteredFiles || []).filter(
-      (edge) => shopifyFolderOf(edge?.node) === folder,
+      (edge) => shopifyFolderOf(edge?.node) === folder && !copies.has(edge?.node?.id),
     );
-  }, [isLibrary, folder, filteredFiles, libraryItems, search]);
+  }, [isLibrary, folder, filteredFiles, libraryItems, search, copies]);
 
   const addToLibrary = useCallback(
     (provider, files) =>

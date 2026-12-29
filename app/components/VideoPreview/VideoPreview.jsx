@@ -1,4 +1,6 @@
 import MediaPreview from "../MediaPreview/MediaPreview";
+import InstagramVideo from "../InstagramVideo/InstagramVideo";
+import { instagramShortcode } from "../../utils/instagram";
 import { tiktokEmbedUrl, tiktokVideoId } from "../../utils/tiktok";
 
 /**
@@ -16,6 +18,18 @@ const renderMedia = (node, size, { t } = {}) => {
   // TikTok / Instagram imports play in the platform's official embed (portrait).
   if ((node?.provider === "tiktok" || node?.provider === "instagram") && node?.embedUrl) {
     const tiktokId = tiktokVideoId(node.embedUrl);
+    const instagramCode = instagramShortcode(node.embedUrl);
+    if (instagramCode) {
+      return (
+        <InstagramVideo
+          key={`instagram-${node.id}`}
+          code={instagramCode}
+          poster={node.preview?.image?.url}
+          title={t?.("preview.video") || "Video preview"}
+          style={{ maxWidth: 340, height: "auto", aspectRatio: "9 / 16", margin: "0 auto" }}
+        />
+      );
+    }
     return (
       <iframe
         key={`tiktok-${node?.id}`}
@@ -27,7 +41,7 @@ const renderMedia = (node, size, { t } = {}) => {
           display: "block",
           width: "100%",
           maxWidth: 340,
-          aspectRatio: node.provider === "instagram" ? "9 / 18" : "9 / 16",
+          aspectRatio: "9 / 16",
           margin: "0 auto",
           border: 0,
         }}

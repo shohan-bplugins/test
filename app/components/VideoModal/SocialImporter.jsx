@@ -29,13 +29,14 @@ import "./SocialImporter.css";
  *                     open, every minute while open, on focus and "Sync now".
  *                     With auto-sync off, the merchant picks videos instead.
  *   • Add by link   — paste links to public videos / reels.
- *   • From a profile — TikTok: tick videos among the profile's latest ones,
- *                     in a dialog (ProfileDialog).
- *                     Instagram (and TikTok, if its list can't be read) shows
- *                     the platform's own profile embed: a video opens on the
- *                     platform and its link is pasted right below.
+ *   • From a profile — tick videos among the public profile's latest ones,
+ *                     in a dialog (ProfileDialog). If the list can't be
+ *                     read, the platform's own profile embed is shown: a
+ *                     video opens on the platform and its link is pasted
+ *                     right below.
  *
- * Videos are never downloaded: they play in the platform's official embed.
+ * TikTok videos play in TikTok's official embed. Instagram videos whose file
+ * Meta shares play as a plain file (utils/instagramPlayback.server.js).
  */
 
 const MODES = ["account", "link", "user"];
@@ -58,6 +59,14 @@ const PLATFORMS = {
     normalizeUsername: normalizeInstagramUsername,
     profileUrl: (u) => `https://www.instagram.com/${u}/`,
     profileEmbed: (u) => `https://www.instagram.com/${u}/embed/`,
+    profilePicker: true,
+    // Only videos Meta gives a file for can be imported from a profile.
+    needsFile: true,
+    // Its embed lists only the latest few posts, so "none" is common.
+    noVideosKey: "user.noVideos",
+    // Only Business/Creator accounts can connect, so "My videos" offers
+    // personal accounts another way (AccountChoice).
+    accountChoice: true,
   },
 };
 
@@ -179,6 +188,7 @@ function VideoTiles({ cfg, videos, picked, imported, onToggle, t, tp }) {
     <div className="tt-grid" role="list">
       {videos.map((v) => {
         const done = imported.has(v.id);
+        const noFile = cfg.needsFile && v.file === false;
         const on = picked.has(v.id);
         const live = playing === v.id;
         const name = v.title || tp("untitled");
@@ -186,9 +196,9 @@ function VideoTiles({ cfg, videos, picked, imported, onToggle, t, tp }) {
           <div role="listitem" key={v.id} className="tt-item">
             <button
               type="button"
-              className={`tt-tile${on ? " is-on" : ""}${done ? " is-done" : ""}`}
+              className={`tt-tile${on ? " is-on" : ""}${done || noFile ? " is-done" : ""}`}
               aria-pressed={on}
-              disabled={done}
+              disabled={done || noFile}
               onClick={() => onToggle(v.id)}
               title={v.title || ""}
             >
@@ -205,6 +215,8 @@ function VideoTiles({ cfg, videos, picked, imported, onToggle, t, tp }) {
                 ) : null}
                 {done ? (
                   <span className="tt-badge">{tp("imported")}</span>
+                ) : noFile ? (
+                  <span className="tt-badge">{tp("user.noFile")}</span>
                 ) : (
                   <span className="tt-check" aria-hidden="true" />
                 )}
@@ -239,12 +251,13 @@ function VideoTiles({ cfg, videos, picked, imported, onToggle, t, tp }) {
 // videos, already loaded, and is laid out for ProfileDialog.
 function VideoPicker({ cfg, profile, imported, onImported, onReconnect, onCancel, t, tp }) {
   const [videos, setVideos] = useState(profile?.videos || []);
-  const [cursor, setCursor] = useState(null);
+  const [cursor, setCursor] = useState(profile?.cursor || null);
   const [loading, setLoading] = useState(!profile);
   const [importing, setImporting] = useState(false);
   const [picked, setPicked] = useState(() => new Set());
   const [error, setError] = useState(null);
 
+  const username = profile?.username;
   const load = useCallback(
     async (next) => {
       setLoading(true);
@@ -252,7 +265,7 @@ function VideoPicker({ cfg, profile, imported, onImported, onReconnect, onCancel
       try {
         const res = await appFetch(
           `${cfg.api}?${new URLSearchParams({
-            source: "account",
+            ...(username ? { source: "user", username } : { source: "account" }),
             ...(next ? { cursor: next } : {}),
           })}`,
         );
@@ -269,7 +282,7 @@ function VideoPicker({ cfg, profile, imported, onImported, onReconnect, onCancel
         setLoading(false);
       }
     },
-    [onReconnect, cfg.api],
+    [onReconnect, cfg.api, username],
   );
 
   useEffect(() => {
@@ -284,7 +297,9 @@ function VideoPicker({ cfg, profile, imported, onImported, onReconnect, onCancel
       return out;
     });
 
-  const selectableIds = videos.filter((v) => !imported.has(v.id)).map((v) => v.id);
+  const selectableIds = videos
+    .filter((v) => !imported.has(v.id) && !(cfg.needsFile && v.file === false))
+    .map((v) => v.id);
 
   const run = async () => {
     setImporting(true);
@@ -381,6 +396,9 @@ function VideoPicker({ cfg, profile, imported, onImported, onReconnect, onCancel
           <Text as="p" tone="subdued">
             {tp("user.latest", { username: profile.username })}
           </Text>
+          {cfg.needsFile && videos.some((v) => v.file === false) ? (
+            <Banner tone="info">{tp("user.noFileHelp")}</Banner>
+          ) : null}
           {list}
         </BlockStack>
       </div>
@@ -529,7 +547,55 @@ function AccountAvatar({ provider, name }) {
   );
 }
 
-function AccountPanel({ provider, cfg, connection, reloadConnections, onDisconnect, imported, onImported, onSynced, libraryCount, t, tp, locale }) {
+/**
+ * Instagram, not connected: one way in for each kind of account. A personal
+ * account can't be connected (Meta allows no app to), so it uses its username,
+ * or links where profiles can't be read.
+ */
+function AccountChoice({ connection, onConnect, busy, error, setError, onMode, tp }) {
+  const byName = !!connection.profileImport;
+  return (
+    <BlockStack gap="200">
+      <div className="sa-choices">
+        <div className="sa-card sa-choice">
+          <Text as="h4" variant="headingSm">
+            {tp("choice.personal")}
+          </Text>
+          <Text as="p" variant="bodySm" tone="subdued">
+            {tp(byName ? "choice.personalHelp" : "choice.personalLinkHelp")}
+          </Text>
+          <div>
+            <Button variant="primary" onClick={() => onMode(byName ? "user" : "link")}>
+              {tp(byName ? "choice.personalAction" : "mode.link")}
+            </Button>
+          </div>
+        </div>
+        {connection.configured ? (
+          <div className="sa-card sa-choice">
+            <Text as="h4" variant="headingSm">
+              {tp("choice.business")}
+            </Text>
+            <Text as="p" variant="bodySm" tone="subdued">
+              {tp("choice.businessHelp")}
+            </Text>
+            <div>
+              <Button onClick={onConnect} loading={busy}>
+                {tp("account.connect")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {error ? (
+        <Banner tone="critical" onDismiss={() => setError(null)}>
+          {error}
+        </Banner>
+      ) : null}
+    </BlockStack>
+  );
+}
+
+function AccountPanel({ provider, cfg, connection, reloadConnections, onDisconnect, imported, onImported, onSynced, onMode, libraryCount, t, tp, locale }) {
   const anchor = useRef(null);
   const [win, setWin] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -597,14 +663,16 @@ function AccountPanel({ provider, cfg, connection, reloadConnections, onDisconne
   }
 
   if (!connected) {
+    const Connect = cfg.accountChoice ? AccountChoice : ConnectCard;
     return (
       <div ref={anchor}>
-        <ConnectCard
+        <Connect
           connection={connection}
           onConnect={connect}
           busy={busy}
           error={connectError}
           setError={setConnectError}
+          onMode={onMode}
           tp={tp}
         />
       </div>
@@ -868,7 +936,7 @@ function UserImport({ cfg, imported, onImported, t, tp }) {
       const res = await appFetch(
         `${cfg.api}?${new URLSearchParams({ source: "user", username })}`,
       );
-      if (res.videos?.length) setProfile({ ...res.profile, username, videos: res.videos });
+      if (res.videos?.length) setProfile({ ...res.profile, username, videos: res.videos, cursor: res.cursor });
       else setError({ code: "noVideos" });
     } catch (err) {
       setError(err);
@@ -898,7 +966,7 @@ function UserImport({ cfg, imported, onImported, t, tp }) {
               placeholder={tp("user.label")}
               error={
                 error
-                  ? tp(error.code === "noVideos" ? "noVideos" : errorKey(error))
+                  ? tp(error.code === "noVideos" ? cfg.noVideosKey || "noVideos" : errorKey(error))
                   : undefined
               }
             />
@@ -964,15 +1032,22 @@ export default function SocialImporter({
   // Connected merchants land on their own videos; others on "Add by link",
   // which works without any setup.
   const [mode, setMode] = useState(null);
-  // The server decides whether TikTok profiles can be read (tiktokProfileImport).
+  // The server decides whether public profiles can be read (profileImport).
   const modes = MODES.filter(
     (m) => m !== "user" || !cfg.profilePicker || connection?.profileImport,
   );
-  const activeMode = mode || (connection?.connected ? "account" : "link");
+  const activeMode =
+    mode || (connection?.connected || cfg.accountChoice ? "account" : "link");
 
   const imported = useMemo(
-    () => new Set((libraryItems || []).map((r) => r.externalId).filter(Boolean)),
-    [libraryItems],
+    () => new Set(
+        (libraryItems || [])
+          // One added before without its file can be imported again with it.
+          .filter((r) => !(cfg.needsFile && r.url?.startsWith("https://www.instagram.com/")))
+          .map((r) => r.externalId)
+          .filter(Boolean),
+      ),
+    [libraryItems, cfg.needsFile],
   );
   const libraryCount = libraryItems?.length || 0;
 
@@ -1019,6 +1094,7 @@ export default function SocialImporter({
                 imported={imported}
                 onImported={onImported}
                 onSynced={onSynced}
+                onMode={setMode}
                 libraryCount={libraryCount}
                 t={t}
                 tp={tp}
