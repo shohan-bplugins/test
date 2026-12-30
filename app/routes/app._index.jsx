@@ -65,13 +65,16 @@ export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   marks["authenticate.admin"] = Date.now() - authStart;
   const t = getServerT(request, "home");
-  // Confirm the stored plan against Shopify billing before anything reads it.
-  await verifyShopPlan(admin, session.shop);
+  // Confirm the stored plan against Shopify billing before the user row (plan,
+  // credits) is read. Nothing else below depends on it, so nothing else waits.
+  const planVerified = verifyShopPlan(admin, session.shop);
 
   const shop = session.shop;
 
   // Run independent tasks perfectly in parallel
-  const userPromise = prisma.users.findUnique({ where: { shop } });
+  const userPromise = planVerified.then(() =>
+    prisma.users.findUnique({ where: { shop } }),
+  );
   // url/poster/data are read only to work out `ready` (can this player's ID
   // or embed code be copied yet?) and are not sent to the client.
   const videosPromise = prisma.video

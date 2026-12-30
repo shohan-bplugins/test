@@ -1,11 +1,6 @@
 import {
-  DropZone,
-  Frame,
-  Icon,
   Page,
-  Thumbnail,
   Box,
-  Button,
   Text,
   BlockStack,
   InlineStack,
@@ -13,15 +8,9 @@ import {
   Badge,
   Banner,
 } from "@shopify/polaris";
-import {
-  NoteIcon,
-  DragHandleIcon,
-  ListBulletedIcon,
-} from "@shopify/polaris-icons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
-  Link,
   isRouteErrorResponse,
   useActionData,
   useLoaderData,
@@ -32,30 +21,24 @@ import {
 } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { ClientOnly } from "remix-utils/client-only";
-import FileUploadModal from "../components/Mediaaa";
-import { Modal, TitleBar, useAppBridge } from "@shopify/app-bridge-react";
+import { Modal, TitleBar } from "@shopify/app-bridge-react";
 import "../styles/plyr.css";
 import "../styles/styles.css";
 import "../styles/MultipleVideoItems.css";
-import ImgUploadModal from "../components/MediaImg";
 import { loader as handleIndexLoader } from "./pages/index/loader";
 import { action as handleIndexAction } from "./pages/index/action";
 import { VideoList } from "./pages/index/components/VideoList";
 import {
   CustomButton,
-  CustomSpan,
   CustomBox,
   flag,
   useGo,
 } from "../utils/polarisWebComponents";
 import { resolvePlan, planUsage } from "../utils/planLimits";
 import { appBridge } from "../utils/appBridge";
-import { useT, useLocale } from "../i18n";
+import { useT } from "../i18n";
 import AppTitleBar from "../components/AppTitleBar/AppTitleBar";
-import { isInDateRange } from "../utils/dateRange";
 import { showToast } from "../utils/toast";
-import { isTikTokUrl } from "../utils/tiktok";
-import { isInstagramUrl } from "../utils/instagram";
 
 export const loader = handleIndexLoader;
 
@@ -63,61 +46,20 @@ export const action = handleIndexAction;
 
 export default function Index() {
   const t = useT("videos");
-  const tm = useT("media");
   const tc = useT("common");
   const tn = useT("nav");
   // New players get the same default titles as the product page's creator.
   const tCreator = useT("playerCreator");
-  const locale = useLocale();
   const nav = useNavigation();
   const submit = useSubmit();
   const actionData = useActionData();
   const loaderData = useLoaderData();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { allFiles: initialFiles } = useLoaderData();
-  const [files, setFiles] = useState(initialFiles);
-  const apiKey = loaderData?.apiKey;
-
   const isLoading =
     (["loading", "submitting"].includes(nav.state) &&
       nav.formMethod === "POST") ||
     nav.formMethod === "PUT" ||
     nav.formMethod === "DELETE";
-
-  const [warningBannerIsActive, setWarningBannerIsActive] = useState(true);
-  const [player, setPlayer] = useState(null);
-
-  const [videoFiles, setVideoFiles] = useState(
-    loaderData?.videoFiles || actionData?.videoFiles,
-  );
-  const [imageFiles, setImageFiles] = useState(
-    loaderData?.imageFiles || actionData?.imageFiles,
-  );
-  const [videoPageInfo, setVideoPageInfo] = useState(
-    loaderData?.pageInfoVideo || actionData?.pageInfoVideo,
-  );
-  const [imagePageInfo, setImagePageInfo] = useState(
-    loaderData?.pageInfoImage || actionData?.pageInfoImage,
-  );
-
-  useEffect(() => {
-    if (loaderData?.videoFiles?.length < actionData?.videoFiles?.length) {
-      setVideoFiles(actionData?.videoFiles);
-      setVideoPageInfo(actionData?.pageInfoVideo);
-    }
-    if (loaderData?.imageFiles?.length < actionData?.imageFiles?.length) {
-      setImageFiles(actionData?.imageFiles);
-      setImagePageInfo(actionData?.pageInfoImage);
-    }
-    if (actionData?.videoFiles?.length > 0) {
-      setVideoFiles(actionData?.videoFiles);
-      setVideoPageInfo(actionData?.pageInfoVideo);
-    }
-    if (actionData?.imageFiles?.length > 0) {
-      setImageFiles(actionData?.imageFiles);
-      setImagePageInfo(actionData?.pageInfoImage);
-    }
-  }, [loaderData, actionData]);
 
   const go = useGo();
   const [active, setActive] = useState(false);
@@ -152,11 +94,6 @@ export default function Index() {
   }, [searchParams, setSearchParams]);
 
   const [loading, setLoading] = useState(false);
-  const [file, setFile] = useState([]);
-  const [uploadedAndSelectedFile, setUploadedAndSelectedFile] = useState([]);
-  const [uploadedAndSelectedImg, setUploadedAndSelectedImg] = useState([]);
-  const [title, setTitle] = useState("");
-  const [video, setVideo] = useState(loaderData?.videos?.url);
   const [selectedPlayerType, setSelectedPlayerType] = useState("single");
 
   // Shared resolver — same plan, credits and limit the dashboard shows. The
@@ -171,37 +108,11 @@ export default function Index() {
 
   const isPremium = currentPlan.isPaid;
   const isAtPlayerLimit = usage.atLimit;
-  const handleTitleChange = useCallback((newValue) => setTitle(newValue), []);
 
   const toggleModal = useCallback(() => {
     setActive((active) => !active);
     setSelectedPlayerType("single");
-    ready.current = true;
   }, []);
-
-  const handleSubmitVideo = useCallback(() => {
-    let videoType = "html5";
-    if (isTikTokUrl(url)) {
-      videoType = "tiktok";
-    } else if (isInstagramUrl(url)) {
-      videoType = "instagram";
-    } else if (url?.includes("youtu")) {
-      videoType = "youtube";
-    } else if (url?.includes("player.vimeo")) {
-      videoType = "vimeo";
-    }
-    submit(
-      {
-        id: uploadedAndSelectedFile?.id || "052020",
-        title,
-        url: url,
-        videoType: videoType,
-        poster: poster,
-      },
-      { replace: true, method: "POST" },
-    );
-    setLoading(true);
-  });
 
   const handleCreatePlayer = useCallback(() => {
     const isSingle = selectedPlayerType === "single";
@@ -223,21 +134,7 @@ export default function Index() {
     setActive(false);
   }, [selectedPlayerType, submit, tCreator]);
 
-  const copyId = (id) => {
-    navigator.clipboard.writeText(id);
-    showToast(t("toast.idCopied"));
-  };
-  const copyEmbed = (id, title) => {
-    const embedCode = `<s-box class="video-plyr-by-bplugins" data-id="${id}"></s-box>`;
-
-    navigator.clipboard.writeText(embedCode);
-    showToast(t("toast.embedCopied"));
-  };
-
   useEffect(() => {
-    if (actionData?.createVideo?.id) {
-      setTitle("");
-    }
     // A failed create (limit reached, server error) returns here instead of
     // redirecting. Without this the "Creating…" state stuck forever and the
     // merchant saw nothing.
@@ -247,471 +144,7 @@ export default function Index() {
     }
   }, [actionData]);
 
-  const handleClose = () => {
-    setTitle("");
-    setUrl("");
-    setPoster("");
-    setUploadedAndSelectedFile([]);
-    setUploadedAndSelectedImg([]);
-    setFile([]);
-    toggleModal();
-  };
-
-  //=====================================================================================================================================//
-  //-------------------------File Upload Modal---------------------------//
-  //=====================================================================================================================================//
-
-  const [inputValues, setInputValues] = useState({});
-
-  const playerRef = useRef(null);
-  const [poster, setPoster] = useState(
-    uploadedAndSelectedFile?.preview?.image?.url ||
-      uploadedAndSelectedFile?.preview?.image?.src ||
-      uploadedAndSelectedImg?.preview?.image?.url ||
-      uploadedAndSelectedImg?.preview?.image?.src ||
-      "",
-  );
-
-  useEffect(() => {
-    if (uploadedAndSelectedFile?.filename) {
-      setTitle(uploadedAndSelectedFile?.filename);
-    }
-    const fileImage =
-      uploadedAndSelectedFile?.preview?.image?.url ||
-      uploadedAndSelectedFile?.preview?.image?.src;
-    if (fileImage) {
-      setPoster(fileImage);
-    }
-  }, [uploadedAndSelectedFile]);
-
-  useEffect(() => {
-    const selectedImage =
-      uploadedAndSelectedImg?.preview?.image?.url ||
-      uploadedAndSelectedImg?.preview?.image?.src;
-    if (selectedImage) {
-      setPoster(selectedImage);
-    }
-  }, [uploadedAndSelectedImg]);
-  const [url, setUrl] = useState(
-    (uploadedAndSelectedFile?.mediaContentType === "VIDEO"
-      ? uploadedAndSelectedFile?.sources?.find((a) => a.format == "mp4")?.url
-      : uploadedAndSelectedFile?.url) || uploadedAndSelectedFile?.embedUrl,
-  );
-
-  useEffect(() => {
-    setUrl(
-      (uploadedAndSelectedFile?.mediaContentType === "VIDEO"
-        ? uploadedAndSelectedFile?.sources?.find((a) => a.format == "mp4")?.url
-        : uploadedAndSelectedFile?.url) || uploadedAndSelectedFile?.embedUrl,
-    );
-  }, [uploadedAndSelectedFile]);
-
-  const [filteredFiles, setFilteredFiles] = useState(files);
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [selectedImgs, setSelectedImgs] = useState([]);
-  const [youtubeVimeo, setYoutubeVimeo] = useState(false);
-  const [addUrlModalActive, setAddUrlModalActive] = useState(false);
-  const [addPosterModalActive, setAddPosterModalActive] = useState(false);
-  const [fileToRename, setFileToRename] = useState(null);
-  const [newUrl, setNewUrl] = useState("");
-  const [preview, setPreview] = useState(0);
-  const [previewImg, setPreviewImg] = useState(0);
-  const [toastActive, setToastActive] = useState(false);
-  const [isGridView, setIsGridView] = useState("grid_view");
-
-  const [toastContent, setToastContent] = useState({
-    content: "",
-    error: false,
-  });
-  const [isHiddenUploadOption, setIsHiddenUploadOption] = useState(false);
-
-  const shopify = useAppBridge();
-
-  const handleScroll = (e) => {
-    const scrollTop = e.target.scrollTop;
-    if (scrollTop >= 50) {
-      setIsHiddenUploadOption(true); // Hide the div
-    } else {
-      setIsHiddenUploadOption(false); // Show the div
-    }
-  };
-
-  useEffect(() => {
-    // `?? []` and the optional chain are load-bearing: `files?.filter(...)`
-    // returns undefined when there are no files, and the `.sort()` on the next
-    // line then throws — which, with no boundary on this route, took the whole
-    // admin app down rather than just this list.
-    // Local calendar day, not the UTC date — see utils/dateRange.js.
-    const filteredFiles = (files ?? []).filter(
-      (item) =>
-        item?.node?.createdAt && isInDateRange(item.node.createdAt, inputValues),
-    );
-    filteredFiles.sort((a, b) => {
-      const dateA = new Date(a?.node?.date);
-      const dateB = new Date(b?.node?.date);
-
-      // Handle invalid or missing dates
-      if (isNaN(dateA) || isNaN(dateB)) return 0; // Treat as equal
-      return dateA - dateB;
-    });
-    if (inputValues?.since && inputValues?.until) {
-      setFilteredFiles(filteredFiles);
-    }
-  }, [inputValues, initialFiles, actionData, files]);
-
-  const [isUploading, setIsUploading] = useState(false);
-  // Was never declared, yet setUploadProgress() was called below — every
-  // completed staged upload threw a ReferenceError. Both media modals already
-  // render a progress bar from this value (VideoModal.jsx:214, ImgModal.jsx:204),
-  // so the state simply had to exist and be passed down.
-  const [uploadProgress, setUploadProgress] = useState(0);
-
-  useEffect(() => {
-    let interval = null;
-
-    if (actionData?.createFileResult?.id || actionData?.status?.[0]?.id) {
-      if (actionData?.status?.[0].fileStatus == "FAILED") {
-        toggleFileSelection(null);
-        toggleImgSelection(null);
-        clearInterval(interval);
-        setIsUploading(false);
-
-        const allVideoFiles = actionData?.videoFiles.filter(
-          (item) => item?.none?.id != actionData?.status?.[0]?.id,
-        );
-        const allImageFiles = actionData?.imageFiles.filter(
-          (item) => item?.node?.id != actionData?.status?.[0]?.id,
-        );
-
-        setVideoFiles(allVideoFiles);
-        setImageFiles(allImageFiles);
-
-        setToastContent({
-          content: t("toast.uploadFailed"),
-          error: true,
-        });
-        setToastActive(true);
-
-        console.error("File upload failed:", actionData?.videoFiles);
-      } else if (actionData?.status?.[0].fileStatus !== "READY") {
-        // setFiles(actionData?.allFiles);
-        setVideoFiles(actionData?.videoFiles);
-        setImageFiles(actionData?.imageFiles);
-        interval = setInterval(() => {
-          submit(
-            {
-              ids: [
-                actionData?.createFileResult?.id || actionData?.status?.[0]?.id,
-              ],
-            },
-            { method: "PUT" },
-          );
-        }, 2000);
-      } else if (actionData?.status?.[0]?.fileStatus == "READY") {
-        setVideoFiles(actionData?.videoFiles);
-        setImageFiles(actionData?.imageFiles);
-        setFiles(actionData?.allFiles);
-        toggleFileSelection(videoFiles[0]?.node);
-        toggleImgSelection(imageFiles[0]?.node);
-        setUploadProgress(100);
-        setIsUploading(false);
-        setTimeout(() => setUploadProgress(0), 1000);
-        clearInterval(interval);
-      }
-    }
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [
-    actionData,
-    actionData?.createFileResult?.id,
-    actionData?.status?.[0]?.fileStatus,
-    submit,
-    loaderData,
-  ]);
-
-  const toggleFileSelection = useCallback((file) => {
-    setSelectedFiles(file);
-  }, []);
-  const toggleImgSelection = useCallback((img) => {
-    setSelectedImgs(img);
-  }, []);
-
-  useEffect(() => {
-    const youtube = newUrl.startsWith("https://www.youtube.com");
-    const vimeo = newUrl.startsWith("https://vimeo.com");
-    if (youtube || vimeo) {
-      setYoutubeVimeo(true);
-    } else {
-      setYoutubeVimeo(false);
-    }
-  }, [newUrl]);
-
-  const confirmNewURL = useCallback(() => {
-    if (newUrl) {
-      submit(
-        {
-          contentType: "EXTERNAL_VIDEO",
-          originalSource: newUrl,
-        },
-        { method: "PUT" },
-      );
-      setFileToRename(null);
-      setToastContent({ content: t("toast.urlAdded"), error: false });
-      setToastActive(true);
-    }
-  }, [newUrl]);
-
-  // Existing setToastContent/setToastActive calls now go to the app-wide top
-  // toast (utils/toast). toastMarkup stays as a prop for the media modals but
-  // renders nothing.
-  useEffect(() => {
-    if (!toastActive) return;
-    showToast(toastContent.content, { isError: Boolean(toastContent.error) });
-    setToastActive(false);
-  }, [toastActive, toastContent]);
-  const toastMarkup = null;
-
-  const handleDropZoneDrop = useCallback(
-    (_dropFiles, acceptedFiles, _rejectedFiles) => {
-      setFile(acceptedFiles[0]);
-      setIsUploading(true);
-      submit(
-        {
-          name: acceptedFiles[0]?.name,
-          type: acceptedFiles[0]?.type,
-          size: acceptedFiles[0]?.size,
-          file,
-        },
-        { method: "POST" },
-      );
-    },
-    [],
-  );
-
-  useEffect(() => {
-    const uploadFile = async () => {
-      if (actionData?.stagedUpload?.url && file) {
-        const formDataFile = new FormData();
-        actionData?.stagedUpload.parameters.forEach(({ name, value }) => {
-          formDataFile.append(name, value);
-        });
-        formDataFile.append("file", file);
-
-        try {
-          await fetch(actionData?.stagedUpload?.url, {
-            method: "POST",
-            mode: "no-cors",
-            body: formDataFile,
-          });
-
-          submit(
-            {
-              name: file.name,
-              type: file.type,
-              resourceUrl: actionData?.stagedUpload?.resourceUrl,
-            },
-            { method: "PUT" },
-          );
-          setFile();
-          setIsUploading(false);
-        } catch (error) {
-          setIsUploading(false);
-          console.error("Upload error:", error);
-        }
-      }
-    };
-
-    uploadFile();
-  }, [actionData, file]);
-  const validImageTypes = ["image/gif", "image/jpeg", "image/png"];
-
-  const fileUpload = (
-    <InlineStack gap="300" blockAlign="center" align="center">
-      <DropZone.FileUpload>
-        {/* Deliberately a <CustomSpan>, not a button. DropZone.FileUpload renders its
-            own label + input, so a real button here was a focusable control with
-            no onClick sitting inside that label — a keyboard dead end. This is
-            purely the visual affordance; DropZone handles activation. */}
-        <CustomBox className="vp-dz-cta">
-          <CustomSpan className="modern-btn modern-btn-primary">
-            {tm("clickToUpload")}
-          </CustomSpan>
-        </CustomBox>
-      </DropZone.FileUpload>
-      <Button
-        onClick={(e) => {
-          e.stopPropagation();
-          setAddUrlModalActive(true);
-        }}
-        disabled={flag(isLoading)}
-      >
-        {tm("uploadFromYoutubeVimeo")}
-      </Button>
-    </InlineStack>
-  );
-  const imgUpload = (
-    <InlineStack gap="300" blockAlign="center" align="center">
-      <DropZone.FileUpload />
-      <Button
-        onClick={(e) => {
-          e.stopPropagation();
-          setAddPosterModalActive(!addPosterModalActive);
-        }}
-        disabled={flag(isLoading)}
-      >
-        {tm("uploadFromUrl")}
-      </Button>
-    </InlineStack>
-  );
-  const uploadedFile = file && (
-    <InlineStack gap="300" blockAlign="center">
-      {/* Thumbnail stays Polaris React: s-thumbnail exists but its attribute
-          names are unverified, and a wrong one renders nothing at all. */}
-      <Thumbnail
-        size="small"
-        alt={file.name}
-        source={
-          validImageTypes.includes(file.type)
-            ? typeof window !== "undefined"
-              ? window.URL.createObjectURL(file)
-              : NoteIcon
-            : NoteIcon
-        }
-      />
-      <BlockStack gap="0">
-        <Text as="span">{file.name}</Text>
-        <Text as="span" tone="subdued">
-          {tm("fileSize", {
-            size: new Intl.NumberFormat(locale).format(file.size),
-          })}
-        </Text>
-      </BlockStack>
-    </InlineStack>
-  );
-
-  const options = [
-    {
-      label: tm("view.grid"),
-      value: "grid_view",
-      prefix: <Icon source={DragHandleIcon} />,
-    },
-    {
-      label: tm("view.list"),
-      value: "list_view",
-      prefix: <Icon source={ListBulletedIcon} />,
-    },
-  ];
-
-  const handleSelectChange = useCallback((value) => setIsGridView(value), []);
-
-  const ready = useRef(false);
-
-  useEffect(() => {
-    if (ready.current) {
-      if (!addPosterModalActive) {
-        setActive(true);
-      } else {
-        // shopify.modal.hide("upload-img");
-        setActive(false);
-      }
-    }
-  }, [addPosterModalActive]);
-
-  const handleUploadPoster = (e) => {
-    e.preventDefault();
-    const selectedFile = e.target.files[0];
-    setFile(selectedFile);
-    setIsUploading(true);
-    submit(
-      {
-        name: selectedFile?.name,
-        type: selectedFile?.type,
-        size: selectedFile?.size,
-        file,
-      },
-      { method: "POST" },
-    );
-  };
-
-  const uploadImage = (f) => {
-    submit(
-      {
-        name: f.name,
-        type: f.type,
-        resourceUrl: f?.resourceUrl,
-      },
-      { method: "PUT" },
-    );
-  };
-
-  const handleEnableAppEmbed = (app) => {
-    const themeEditorUrl = `https://${loaderData?.shop}/admin/themes/${loaderData?.themeId}/editor?context=apps&activateAppId=${apiKey}/video_player_by_bplugins_script`;
-
-    window.open(themeEditorUrl, "_blank");
-  };
-
-  const loadNextPage = (fileType) => {
-    submit(
-      {
-        endCursor:
-          fileType == "video"
-            ? videoPageInfo?.endCursor
-            : imagePageInfo?.endCursor,
-      },
-      { method: "PUT" },
-    );
-  };
-  const loadPrevPage = (fileType) => {
-    submit(
-      {
-        startCursor:
-          fileType == "video"
-            ? videoPageInfo?.startCursor
-            : imagePageInfo?.startCursor,
-      },
-      { method: "PUT" },
-    );
-  };
-
-  useEffect(() => {
-    let playerInt = null;
-    // Bounded poll. `playerRef` is only attached once a preview is rendered, so
-    // on a normal page load this used to spin at 10Hz forever with nothing to
-    // find. 50 tries = 5s, which is well past when the element can appear.
-    let attempts = 0;
-    const interval = setInterval(() => {
-      const media = playerRef.current;
-      if (media && !playerInt && typeof Plyr !== "undefined") {
-        playerInt = new Plyr(media, { playsInline: true });
-        setPlayer(playerInt);
-        clearInterval(interval);
-      } else if (++attempts > 50) {
-        clearInterval(interval);
-      }
-    }, 100);
-    return () => {
-      clearInterval(interval);
-      if (playerInt) {
-        try {
-          playerInt.destroy();
-        } catch (e) {}
-      }
-    };
-  }, [uploadedAndSelectedFile, playerRef]);
-
-  useEffect(() => {
-    if (!player || !poster) return;
-
-    const posterEl = player.elements?.poster;
-    if (posterEl) {
-      posterEl.style.backgroundImage = `url(${poster})`;
-      posterEl.style.backgroundSize = "cover";
-      posterEl.style.display = "block";
-      posterEl.style.opacity = 1;
-    }
-  }, [player, poster]);
+  const handleClose = () => setActive(false);
 
   // The two player-type cards differ only in copy, icon and the Pro badge.
   const PLAYER_TYPES = [
@@ -798,9 +231,7 @@ export default function Index() {
       </ClientOnly>
       {/* Create-New-Player dialog on App Bridge's <ui-modal> (the primitive
           SupportTicketModal and the Dashboard video modals already use), rather
-          than Polaris React's Modal wrapped in a <Frame>. The <Frame> below is
-          kept only because the two media-picker modals render {toastMarkup}
-          inside it, and Polaris Toast needs a Frame ancestor. */}
+          than Polaris React's Modal wrapped in a <Frame>. */}
       <Modal id="create-player-modal" variant="base">
         <TitleBar title={t("create.title")}>
           <CustomButton
@@ -907,83 +338,6 @@ export default function Index() {
         </Box>
       </Modal>
 
-      {/* This box and the <Frame> exist only so the two shared media-picker
-          modals can render {toastMarkup} — Polaris Toast needs a Frame
-          ancestor. Both go when those shared modals are migrated. */}
-      <CustomBox className="vp-media-frame">
-        <Frame>
-          <FileUploadModal
-            inputValues={inputValues}
-            setInputValues={setInputValues}
-            isHiddenUploadOption={isHiddenUploadOption}
-            setAddUrlModalActive={setAddUrlModalActive}
-            options={options}
-            handleSelectChange={handleSelectChange}
-            isGridView={isGridView}
-            preview={preview}
-            handleScroll={handleScroll}
-            handleDropZoneDrop={handleDropZoneDrop}
-            isUploading={isUploading}
-            uploadProgress={uploadProgress}
-            uploadedFile={uploadedFile}
-            fileUpload={fileUpload}
-            filteredFiles={videoFiles}
-            selectedFiles={selectedFiles}
-            toggleFileSelection={toggleFileSelection}
-            addUrlModalActive={addUrlModalActive}
-            confirmNewURL={confirmNewURL}
-            newUrl={newUrl}
-            setNewUrl={setNewUrl}
-            toastMarkup={toastMarkup}
-            isLoading={isLoading}
-            setPreview={setPreview}
-            actionData={actionData}
-            files={videoFiles}
-            uploadedAndSelectedFile={uploadedAndSelectedFile}
-            setUploadedAndSelectedFile={setUploadedAndSelectedFile}
-            toggleModal={toggleModal}
-            loadNextPage={loadNextPage}
-            loadPrevPage={loadPrevPage}
-            pageInfo={videoPageInfo}
-          />
-
-          <ImgUploadModal
-            loaderData={loaderData}
-            inputValues={inputValues}
-            setInputValues={setInputValues}
-            isHiddenUploadOption={isHiddenUploadOption}
-            setAddPosterModalActive={setAddPosterModalActive}
-            options={options}
-            handleSelectChange={handleSelectChange}
-            isGridView={isGridView}
-            previewImg={previewImg}
-            handleScroll={handleScroll}
-            handleDropZoneDrop={handleDropZoneDrop}
-            isUploading={isUploading}
-            uploadProgress={uploadProgress}
-            uploadedFile={uploadedFile}
-            fileUpload={imgUpload}
-            filteredFiles={imageFiles}
-            selectedImgs={selectedImgs}
-            toggleImgSelection={toggleImgSelection}
-            addPosterModalActive={addPosterModalActive}
-            confirmNewURL={confirmNewURL}
-            newUrl={newUrl}
-            setNewUrl={setNewUrl}
-            toastMarkup={toastMarkup}
-            isLoading={isLoading}
-            setPreviewImg={setPreviewImg}
-            actionData={actionData}
-            files={imageFiles}
-            uploadedAndSelectedImg={uploadedAndSelectedImg}
-            setUploadedAndSelectedImg={setUploadedAndSelectedImg}
-            uploadImage={uploadImage}
-            loadNextPage={loadNextPage}
-            loadPrevPage={loadPrevPage}
-            pageInfo={imagePageInfo}
-          />
-        </Frame>
-      </CustomBox>
     </Page>
   );
 }

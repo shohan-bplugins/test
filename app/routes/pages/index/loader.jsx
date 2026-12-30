@@ -31,133 +31,59 @@ function toListRow({ poster, data, createdAt, ...rest }) {
   };
 }
 
+const METAFIELD_DEFINITIONS = [
+  {
+    name: "Select Video",
+    namespace: "Video_player",
+    key: "custom",
+    description: "Add a Video For Product Page.",
+    type: "file_reference",
+    pin: true,
+    ownerType: "PRODUCT",
+  },
+  {
+    name: "Select Video Poster",
+    namespace: "video_poster",
+    key: "custom",
+    description: "Input a Video Poster.",
+    type: "file_reference",
+    pin: true,
+    ownerType: "PRODUCT",
+  },
+];
+const definitionsEnsured = new Set(); // shops done since this process started
+
+/**
+ * Create the app's product metafield definitions, once per shop and server
+ * start. Not awaited: the page doesn't need them to render, and a failure is
+ * only logged (the next visit tries again).
+ */
+function ensureMetafieldDefinitions(admin, shop) {
+  if (definitionsEnsured.has(shop)) return;
+  definitionsEnsured.add(shop);
+  Promise.all(
+    METAFIELD_DEFINITIONS.map((definition) =>
+      admin.graphql(
+        `#graphql
+        mutation CreateMetafieldDefinition($definition: MetafieldDefinitionInput!) {
+          metafieldDefinitionCreate(definition: $definition) {
+            createdDefinition { id name }
+            userErrors { field message code }
+          }
+        }`,
+        { variables: { definition } },
+      ),
+    ),
+  ).catch((error) => {
+    definitionsEnsured.delete(shop);
+    console.error("Non-critical error ensuring metafield definitions:", error);
+  });
+}
+
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
-  // Confirm the stored plan against Shopify billing before anything reads it.
-  await verifyShopPlan(admin, session.shop);
   try {
-    const [user, allPlans] = await Promise.all([
-      prisma.Users.findMany({ where: { shop: session.shop } }),
-      // The plan catalogue: this page enforces the player limit, so it needs
-      // the same numbers the dashboard displays.
-      prisma.plans.findMany({ orderBy: { price: "asc" } }),
-    ]);
-    // Step 1: Get the theme ID and settings_data.json using GraphQL
-    let themeId;
-    let appBlock = null;
-
-    try {
-      const response = await admin.graphql(
-        `#graphql
-        query getThemeFiles {
-          themes(roles: [MAIN], first: 1) {
-            nodes {
-              id
-              files(filenames: ["config/settings_data.json"]) {
-                nodes {
-                  body {
-                    ... on OnlineStoreThemeFileBodyText {
-                      content
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }`,
-      );
-
-      const responseData = await response.json();
-      const mainTheme = responseData?.data?.themes?.nodes?.[0];
-      themeId = mainTheme?.id;
-
-      const content = mainTheme?.files?.nodes?.[0]?.body?.content;
-
-      if (content) {
-        const appBlockVale = JSON.parse(content);
-        if (appBlockVale?.current?.blocks) {
-          appBlock = Object.values(appBlockVale.current.blocks).find((block) =>
-            block?.type?.includes(
-              "apps/video-player-by-bplugins/blocks/video_player_by_bplugins_script",
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      console.error("Non-critical GraphQL error fetching theme files:", e);
-    }
-
-    try {
-      await Promise.all([
-        admin.graphql(
-          `#graphql
-        mutation CreateMetafieldDefinition($definition: MetafieldDefinitionInput!) {
-          metafieldDefinitionCreate(definition: $definition) {
-            createdDefinition {
-              id
-              name
-            }
-            userErrors {
-              field
-              message
-              code
-            }
-          }
-        }`,
-          {
-            variables: {
-              definition: {
-                name: "Select Video",
-                namespace: "Video_player",
-                key: "custom",
-                description: "Add a Video For Product Page.",
-                type: "file_reference",
-                pin: true,
-                ownerType: "PRODUCT",
-              },
-            },
-          },
-        ),
-        admin.graphql(
-          `#graphql
-        mutation CreateMetafieldDefinition($definition: MetafieldDefinitionInput!) {
-          metafieldDefinitionCreate(definition: $definition) {
-            createdDefinition {
-              id
-              name
-            }
-            userErrors {
-              field
-              message
-              code
-            }
-          }
-        }`,
-          {
-            variables: {
-              definition: {
-                name: "Select Video Poster",
-                namespace: "video_poster",
-                key: "custom",
-                description: "Input a Video Poster.",
-                type: "file_reference",
-                pin: true,
-                ownerType: "PRODUCT",
-              },
-            },
-          },
-        ),
-      ]);
-    } catch (error) {
-      // Creating these is a first-visit side effect, not something this page
-      // needs in order to render. It used to rethrow, so one throttled or
-      // failed mutation took the whole app down on every subsequent load.
-      console.error("Non-critical error ensuring metafield definitions:", error);
-    }
-
-    const charge = await prisma.Charges.findMany({
-      where: { shop: session.shop },
-    });
+    ensureMetafieldDefinitions(admin, session.shop);
 
     const url = new URL(request.url);
     // Bounded: 0, negative or non-numeric pages used to produce a negative/NaN
@@ -249,7 +175,14 @@ export const loader = async ({ request }) => {
         skip: skip,
       }).then((rows) => rows.map(toListRow));
 
-    const [video, totalVideos, totalAllVideos] = await Promise.all([
+    const [user, allPlans, video, totalVideos, totalAllVideos] = await Promise.all([
+      // Confirm the stored plan against Shopify billing before reading it.
+      verifyShopPlan(admin, session.shop).then(() =>
+        prisma.Users.findMany({ where: { shop: session.shop } }),
+      ),
+      // The plan catalogue: this page enforces the player limit, so it needs
+      // the same numbers the dashboard displays.
+      prisma.plans.findMany({ orderBy: { price: "asc" } }),
       sort === "title-asc"
         ? findVideosSortedByTitle(1)
         : sort === "title-desc"
@@ -278,116 +211,14 @@ export const loader = async ({ request }) => {
       totalVideos,
     };
 
-    // Helper function to fetch files
-    async function fetchFilesByMediaType(mediaType) {
-      const query = `
-    #graphql
-    query FetchFiles {
-      files(reverse: true, first: 50, query:"${mediaType}") {
-        edges {
-          node {
-            id
-            alt
-            createdAt
-            preview {
-              image {
-                url(transform: {})
-                src
-              }
-            }
-            ... on GenericFile {
-              id
-              url
-              mimeType
-              alt
-              originalFileSize
-            }
-            ... on MediaImage {
-              id
-              preview {
-                image {
-                  src
-                }
-              }
-              mediaContentType
-            }
-            ... on ExternalVideo {
-              id
-              alt
-              createdAt
-              embedUrl
-              embeddedUrl
-              host
-              mediaContentType
-              originUrl
-            }
-            ... on Video {
-              id
-              mediaContentType
-              sources {
-                fileSize
-                url
-              }
-              preview {
-                image {
-                  src
-                }
-              }
-              sources {
-                fileSize
-                format
-                mimeType
-                url
-              }
-              filename
-              originalSource {
-                fileSize
-                mimeType
-              }
-            }
-          }
-        }
-        pageInfo {
-          hasPreviousPage
-          hasNextPage
-          endCursor
-          startCursor
-        }
-      }
-    }
-  `;
-
-      const response = await admin.graphql(query);
-      const result = await response.json();
-      return {
-        files: result?.data?.files?.edges || [],
-        pageInfo: result?.data?.files?.pageInfo,
-      };
-    }
-
-    // Fetch videos and images in parallel
-    const [videoFiles, imageFiles] = await Promise.all([
-      fetchFilesByMediaType("media_type:Video OR media_type:ExternalVideo"),
-      fetchFilesByMediaType("media_type:Image"),
-    ]);
-
     return json({
-      appEmbed: appBlock ? (appBlock?.disabled ? true : false) : true,
       videos: video,
       totalAllVideos,
       paginationInfo,
       user: user[0],
       allPlans: allPlans || [],
       shop: session.shop,
-      allFiles: [...videoFiles?.files, ...imageFiles?.files],
-      themeId,
-      // result: result?.data,
       apiKey: process.env.SHOPIFY_API_KEY,
-      result: "",
-      videoFiles: videoFiles?.files,
-      imageFiles: imageFiles?.files,
-      pageInfoVideo: videoFiles?.pageInfo,
-      pageInfoImage: imageFiles?.pageInfo,
     });
   } catch (error) {
     console.error("Error fetching Audios Loading:", error);

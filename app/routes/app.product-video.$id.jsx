@@ -112,12 +112,10 @@ const PLAYER_TYPES = [
 
 export const loader = async ({ request, params }) => {
   const { admin, session } = await authenticate.admin(request);
-  // Confirm the stored plan against Shopify billing before anything reads it.
-  await verifyShopPlan(admin, session.shop);
   const shop = session.shop;
   const productId = `gid://shopify/Product/${params.id}`;
 
-  const response = await admin.graphql(
+  const productPromise = admin.graphql(
     `#graphql
     query ProductForVideo($id: ID!) {
       product(id: $id) {
@@ -131,15 +129,9 @@ export const loader = async ({ request, params }) => {
     }`,
     { variables: { id: productId } },
   );
-  const result = await response.json();
-  const product = result?.data?.product;
 
-  if (!product) {
-    const t = getServerT(request, "productVideo");
-    throw new Response(t("assign.errorProductNotFound"), { status: 404 });
-  }
-
-  const [videos, user, allPlans] = await Promise.all([
+  const [response, videos, user, allPlans] = await Promise.all([
+    productPromise,
     prisma.Video.findMany({
       where: { shop },
       select: {
@@ -153,10 +145,20 @@ export const loader = async ({ request, params }) => {
     }),
     // This page tells the merchant how many players they have left, so it needs
     // the real plan. It used to print "Unlimited" for every shop, including
-    // Free ones capped at 5.
-    prisma.users.findFirst({ where: { shop } }),
+    // Free ones capped at 5. The stored plan is confirmed against Shopify
+    // billing before it is read.
+    verifyShopPlan(admin, shop).then(() =>
+      prisma.users.findFirst({ where: { shop } }),
+    ),
     prisma.plans.findMany({ orderBy: { price: "asc" } }),
   ]);
+  const result = await response.json();
+  const product = result?.data?.product;
+
+  if (!product) {
+    const t = getServerT(request, "productVideo");
+    throw new Response(t("assign.errorProductNotFound"), { status: 404 });
+  }
 
   return json({
     product: {

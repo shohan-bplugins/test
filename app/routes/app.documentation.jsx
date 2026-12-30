@@ -21,7 +21,7 @@ export default function Documentation() {
       <s-box class="doc-page" padding="large-300">
         <s-stack direction="block" gap="base" alignItems="center">
           <s-box class="doc-logo">
-            <CustomImg src="/loader.png" alt="" />
+            <CustomImg src="/docs-logo.webp" alt="" />
           </s-box>
           <s-heading>{t("title")}</s-heading>
           <s-text color="subdued">{t("description")}</s-text>

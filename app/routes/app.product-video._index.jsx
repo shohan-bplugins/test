@@ -31,7 +31,6 @@ import prisma from "../db.server";
 import "../styles/styles.css";
 import "../styles/product-video.css";
 import "../styles/plyr.css";
-import { verifyShopPlan } from "../utils/planSync.server";
 import { useT } from "../i18n";
 import AppTitleBar from "../components/AppTitleBar/AppTitleBar";
 
@@ -63,8 +62,6 @@ const STATUS_KEYS = {
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
-  // Confirm the stored plan against Shopify billing before anything reads it.
-  await verifyShopPlan(admin, session.shop);
   const shop = session.shop;
 
   // URL-driven cursor pagination: ?after=<cursor> pages forward,
@@ -85,7 +82,12 @@ export const loader = async ({ request }) => {
         query: queryStr,
       };
 
-  const response = await admin.graphql(
+  // Titles label what's already assigned. Loaded alongside the products.
+  const videosPromise = prisma.Video.findMany({
+    where: { shop },
+    select: { id: true, title: true },
+  });
+  const productsPromise = admin.graphql(
     `#graphql
     query ProductsWithVideo($first: Int, $last: Int, $after: String, $before: String, $query: String) {
       products(first: $first, last: $last, after: $after, before: $before, query: $query, sortKey: TITLE) {
@@ -104,6 +106,10 @@ export const loader = async ({ request }) => {
     }`,
     { variables: paginate },
   );
+  const [response, videos] = await Promise.all([
+    productsPromise,
+    videosPromise,
+  ]);
   const result = await response.json();
   const products = (result?.data?.products?.edges || []).map((e) => e.node);
   const pageInfo = result?.data?.products?.pageInfo || {
@@ -114,10 +120,6 @@ export const loader = async ({ request }) => {
   };
 
   // Map video ids -> titles so we can label what's already assigned.
-  const videos = await prisma.Video.findMany({
-    where: { shop },
-    select: { id: true, title: true },
-  });
   const videoTitle = Object.fromEntries(videos.map((v) => [v.id, v.title]));
 
   // A product can have one or many videos (stored as a list metafield).

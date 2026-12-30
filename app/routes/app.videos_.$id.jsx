@@ -183,32 +183,35 @@ export const links = () => [
 
 export const loader = async ({ params, request }) => {
   const { admin, session } = await authenticate.admin(request);
-  // Confirm the stored plan against Shopify billing before anything reads it.
-  await verifyShopPlan(admin, session.shop);
   try {
-    // Scoped to the session's shop: player ids are public (they sit in every
-    // storefront's HTML), so an id alone must never open another shop's player.
-    const stored = await prisma.Video.findFirst({
-      where: { id: params.id, shop: session.shop },
-    });
-    if (!stored)
-      throw new Response(
-        getServerT(request, "customize")("errors.playerNotFound"),
-        {
-          status: 404,
-        },
+    // The player, then what depends on it. Everything else this page needs is
+    // fetched at the same time (see the Promise.all below).
+    const loadPlayer = async () => {
+      // Scoped to the session's shop: player ids are public (they sit in every
+      // storefront's HTML), so an id alone must never open another shop's player.
+      const stored = await prisma.Video.findFirst({
+        where: { id: params.id, shop: session.shop },
+      });
+      if (!stored)
+        throw new Response(
+          getServerT(request, "customize")("errors.playerNotFound"),
+          {
+            status: 404,
+          },
+        );
+      // Records saved before input sanitising existed are cleaned on the way out
+      // too, so an old payload renders as text in the editor instead of running.
+      const video = await instagramPlayback(session.shop, sanitizeVideoRecord(stored), {
+        forPlayer: true,
+      });
+      // Shoppable video: whether each tagged product still exists and is on
+      // the Online Store, so the panel can warn before shoppers miss it.
+      const shopProducts = await fetchShopProducts(
+        admin,
+        (video?.data?.shoppable?.tags || []).map((tag) => tag?.productId),
       );
-    // Records saved before input sanitising existed are cleaned on the way out
-    // too, so an old payload renders as text in the editor instead of running.
-    const video = await instagramPlayback(session.shop, sanitizeVideoRecord(stored), {
-      forPlayer: true,
-    });
-    const user = await prisma.Users.findFirst({
-      where: { shop: session.shop },
-    });
-    // Needed so this page gates Pro features on the same resolved plan the
-    // dashboard and the players list use, rather than an inlined `> 5`.
-    const allPlans = await prisma.plans.findMany({ orderBy: { price: "asc" } });
+      return { video, shopProducts };
+    };
 
     async function fetchFilesByMediaType(mediaType) {
       const query = `
@@ -322,26 +325,33 @@ export const loader = async ({ params, request }) => {
       return {
         files: readyFiles,
         pageInfo: result?.data?.files?.pageInfo,
-        user,
       };
     }
 
-    // Fetch videos
-    const videoFiles = await fetchFilesByMediaType(
-      "media_type:Video OR media_type:ExternalVideo OR media_type:GenericFile",
-    );
-
-    // Fetch images
-    const imageFiles = await fetchFilesByMediaType("media_type:Image");
-    // The shop's published languages, for the player text translations. Empty
-    // (never an error) without the read_locales scope.
-    const shopLocales = await fetchShopLocales(admin);
-    // Shoppable video: whether each tagged product still exists and is on
-    // the Online Store, so the panel can warn before shoppers miss it.
-    const shopProducts = await fetchShopProducts(
-      admin,
-      (video?.data?.shoppable?.tags || []).map((tag) => tag?.productId),
-    );
+    const [
+      { video, shopProducts },
+      user,
+      allPlans,
+      videoFiles,
+      imageFiles,
+      shopLocales,
+    ] = await Promise.all([
+      loadPlayer(),
+      // Confirm the stored plan against Shopify billing before reading it.
+      verifyShopPlan(admin, session.shop).then(() =>
+        prisma.Users.findFirst({ where: { shop: session.shop } }),
+      ),
+      // Needed so this page gates Pro features on the same resolved plan the
+      // dashboard and the players list use, rather than an inlined `> 5`.
+      prisma.plans.findMany({ orderBy: { price: "asc" } }),
+      fetchFilesByMediaType(
+        "media_type:Video OR media_type:ExternalVideo OR media_type:GenericFile",
+      ),
+      fetchFilesByMediaType("media_type:Image"),
+      // The shop's published languages, for the player text translations. Empty
+      // (never an error) without the read_locales scope.
+      fetchShopLocales(admin),
+    ]);
     return json({
       video,
       shopLocales,

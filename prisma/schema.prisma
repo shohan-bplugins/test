@@ -62,6 +62,9 @@ model Video {
   playerVersion Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  // Every list and count is per shop, newest first.
+  @@index([shop, createdAt])
 }
 
 

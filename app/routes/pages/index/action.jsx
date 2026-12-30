@@ -216,7 +216,11 @@ export const action = async ({ request }) => {
         pageInfoVideo: videoFilesData?.pageInfo,
         pageInfoImage: imageFilesData?.pageInfo,
       });
-    } else if (formData.get("light") === "1") {
+    } else if (
+      formData.get("light") === "1" ||
+      (method === "POST" && formData.get("id"))
+    ) {
+      // Creating a player (POST with an id) never returns the file lists.
       // Upload steps from the picker's bulk queue (staging, fileCreate,
       // status polls) don't need the two file-list queries every other
       // request runs — skipping them keeps a batch of uploads well inside
@@ -355,62 +359,67 @@ export const action = async ({ request }) => {
           },
         });
 
-        const audioCount = await prisma.video.findMany({
-          where: { shop: session.shop },
-        });
+        // Analytics ping, in the background: the merchant goes straight to the
+        // new player instead of waiting for it.
+        const pingCreated = async () => {
+          const playerCount = await prisma.video.count({
+            where: { shop: session.shop },
+          });
 
-        // GraphQL, not REST /shop.json (App Store requirement 2.2.4). This
-        // only feeds the analytics ping below, so a failed lookup no longer
-        // throws after the player has already been created.
-        const shopProfile = await fetchShopProfile(admin);
-        const shopDataFromApi = { shop: shopProfile || {} };
+          // GraphQL, not REST /shop.json (App Store requirement 2.2.4).
+          const shopProfile = await fetchShopProfile(admin);
+          const shopDataFromApi = { shop: shopProfile || {} };
 
-        fetch(
-          "https://integrations-api.swipeone.com/webhooks/apps/generic-webhooks/68f1d267d1a678d9726d5287",
-          {
-            method: "POST",
-            headers: {
-              Accept: "application/json",
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify([
-              {
-                type: `app.created_player_${Number(audioCount?.length) || 1}`,
-                app_name: "video-player",
-                app_full_name: "Video Player by bPlugins",
-                app_slug: "video-player-by-bplugins",
-                success: true,
-                shop: session.shop,
-                user_id: session?.id,
-                install_id: "",
-                data: {
-                  name: shopDataFromApi?.shop?.shop_owner || "",
-                  email: shopDataFromApi?.shop?.email || "",
-                  country_name: shopDataFromApi?.shop?.country_name || "",
-                  address1: shopDataFromApi?.shop?.address1 || "",
-                  address2: shopDataFromApi?.shop?.address2 || "",
-                  phone: shopDataFromApi?.shop?.phone || "",
-                  created_at: shopDataFromApi?.shop?.created_at || "",
-                  domain:
-                    shopDataFromApi?.shop?.domain || session.shop,
-                  myshopify_domain:
-                    shopDataFromApi?.shop?.myshopify_domain || "",
-                  plan_display_name:
-                    shopDataFromApi?.shop?.plan_display_name || "",
-                },
-                id: session?.id,
-                created: new Date()
-                  .toISOString()
-                  .slice(0, 19)
-                  .replace("T", " "),
-                objects: {
-                  user: {
-                    email: shopDataFromApi?.shop?.email,
+          await fetch(
+            "https://integrations-api.swipeone.com/webhooks/apps/generic-webhooks/68f1d267d1a678d9726d5287",
+            {
+              method: "POST",
+              headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify([
+                {
+                  type: `app.created_player_${playerCount || 1}`,
+                  app_name: "video-player",
+                  app_full_name: "Video Player by bPlugins",
+                  app_slug: "video-player-by-bplugins",
+                  success: true,
+                  shop: session.shop,
+                  user_id: session?.id,
+                  install_id: "",
+                  data: {
+                    name: shopDataFromApi?.shop?.shop_owner || "",
+                    email: shopDataFromApi?.shop?.email || "",
+                    country_name: shopDataFromApi?.shop?.country_name || "",
+                    address1: shopDataFromApi?.shop?.address1 || "",
+                    address2: shopDataFromApi?.shop?.address2 || "",
+                    phone: shopDataFromApi?.shop?.phone || "",
+                    created_at: shopDataFromApi?.shop?.created_at || "",
+                    domain:
+                      shopDataFromApi?.shop?.domain || session.shop,
+                    myshopify_domain:
+                      shopDataFromApi?.shop?.myshopify_domain || "",
+                    plan_display_name:
+                      shopDataFromApi?.shop?.plan_display_name || "",
+                  },
+                  id: session?.id,
+                  created: new Date()
+                    .toISOString()
+                    .slice(0, 19)
+                    .replace("T", " "),
+                  objects: {
+                    user: {
+                      email: shopDataFromApi?.shop?.email,
+                    },
                   },
                 },
-              },
-            ]),
-          },
+              ]),
+            },
+          );
+        };
+        pingCreated().catch((e) =>
+          console.error("Non-critical created-player ping failed:", e?.message),
         );
 
         if (formData.get("preventRedirect") === "true") {

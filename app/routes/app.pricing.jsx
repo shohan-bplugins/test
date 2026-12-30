@@ -62,28 +62,21 @@ export const loader = async ({ request }) => {
   // Confirm the stored plan against Shopify billing before anything reads it.
   await verifyShopPlan(admin, session.shop);
   try {
-    const user = await prisma.Users.findMany({
-      where: { shop: session.shop },
-    });
-    const charge = await prisma.Charges.findMany({
-      where: { shop: session.shop },
-    });
-    const allPlans = await prisma.plans.findMany({
-      orderBy: {
-        price: "asc",
-      },
-    });
-
-    // GraphQL, not REST /shop.json (App Store requirement 2.2.4). Non-critical:
-    // this only feeds the SwipeOne analytics ping below, so null is fine.
-    const shopProfile = await fetchShopProfile(admin);
-    const shopData = shopProfile ? { shop: shopProfile } : null;
-
-    const webhookCall = await prisma.webhookCall.findUnique({
-      where: { shop: session.shop },
-    });
+    const [user, charge, allPlans, webhookCall, videoCount] = await Promise.all([
+      prisma.Users.findMany({ where: { shop: session.shop } }),
+      prisma.Charges.findMany({ where: { shop: session.shop } }),
+      prisma.plans.findMany({ orderBy: { price: "asc" } }),
+      prisma.webhookCall.findUnique({ where: { shop: session.shop } }),
+      // Players in use, for the current-plan summary.
+      prisma.video.count({ where: { shop: session.shop } }),
+    ]);
 
     if (!webhookCall?.called) {
+      // GraphQL, not REST /shop.json (App Store requirement 2.2.4). Non-critical:
+      // this only feeds the SwipeOne analytics ping below, so null is fine.
+      const shopProfile = await fetchShopProfile(admin);
+      const shopData = shopProfile ? { shop: shopProfile } : null;
+
       fetch(
         "https://integrations-api.swipeone.com/webhooks/apps/generic-webhooks/68f1d267d1a678d9726d5287",
         {
@@ -144,11 +137,6 @@ export const loader = async ({ request }) => {
       if (liveCharge)
         subscription = { recurring_application_charge: liveCharge };
     }
-
-    // Players in use, for the current-plan summary.
-    const videoCount = await prisma.video.count({
-      where: { shop: session.shop },
-    });
 
     return { allPlans, user, plan: subscription, charge, videoCount };
   } catch (error) {

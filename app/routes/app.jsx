@@ -45,7 +45,9 @@ export const links = () => [
 ];
 
 export const loader = async ({ request }) => {
+  const startedAt = Date.now();
   const { admin, session, redirect } = await authenticate.admin(request);
+  const authMs = Date.now() - startedAt;
 
   const shop = session.shop;
 
@@ -53,10 +55,13 @@ export const loader = async ({ request }) => {
   // of them. `shop` is @unique, so findUnique is an indexed point read where
   // findMany was a scan-shaped query; and the free-plan row only needs creating
   // on a shop's first visit, so the Plans read stays behind that branch.
-  const existing = await prisma.users.findUnique({
-    where: { shop },
-    select: { id: true },
-  });
+  //
+  // Alongside it, on every app open: is the shop's charge approved and still
+  // ACTIVE? If not, the stored plan is corrected (see verifyShopPlan).
+  const [existing] = await Promise.all([
+    prisma.users.findUnique({ where: { shop }, select: { id: true } }),
+    verifyShopPlan(admin, shop),
+  ]);
 
   if (!existing) {
     const freePlan = await prisma.plans.findFirst({
@@ -67,11 +72,9 @@ export const loader = async ({ request }) => {
       // allowance, which every limit check would then read as 0 players.
       data: { shop, cardits: freePlan?.cradit ?? FREE_PLAN_CREDITS },
     });
+    // The check above had no row to correct; run it again now there is one.
+    await verifyShopPlan(admin, shop, { force: true });
   }
-
-  // Runs on every app open: is the shop's charge approved and still ACTIVE?
-  // If not, the stored plan is corrected (see verifyShopPlan).
-  await verifyShopPlan(admin, shop);
 
   // First-run gate: until the shop has chosen a plan (Free, or a paid plan
   // whose charge Shopify reports as approved and active), every page except
@@ -81,6 +84,15 @@ export const loader = async ({ request }) => {
   const path = new URL(request.url).pathname.replace(/\/+$/, "").toLowerCase();
   if (!planChosen && !PLAN_GATE_ALLOWED_PATHS.has(path)) {
     throw redirect("/app/pricing");
+  }
+
+  // LOADER_TIMINGS=1: how much of a slow first open is this server. When these
+  // are small but the reported TTFB is not, the time went to redirects and the
+  // network before the request got here.
+  if (process.env.LOADER_TIMINGS === "1") {
+    console.log(
+      `[timing] ${path} auth=${authMs}ms layout=${Date.now() - startedAt}ms`,
+    );
   }
 
   /*

@@ -42,6 +42,9 @@ const ASSETS = {
   "svp-player.js": "text/javascript; charset=utf-8",
 };
 
+// Served under its public name, from the smaller generated copy.
+const MINIFIED = { "svp-player.js": "svp-player.min.js" };
+
 const ASSET_DIR = path.join(
   process.cwd(),
   "extensions",
@@ -211,7 +214,10 @@ export const loader = async ({ params, request }) => {
   }
 
   try {
-    const body = await readFile(path.join(ASSET_DIR, file));
+    const original = () => readFile(path.join(ASSET_DIR, file));
+    const body = MINIFIED[file]
+      ? await readFile(path.join(ASSET_DIR, MINIFIED[file])).catch(original)
+      : await original();
     return serve(body, contentType, request);
   } catch (e) {
     // The extension assets folder isn't present on this server.
