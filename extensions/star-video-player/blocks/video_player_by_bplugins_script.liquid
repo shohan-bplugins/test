@@ -1,12 +1,8 @@
-<script id="html5-video-player-plyr-js" src="{{ 'plyr.js' | asset_url }}" defer></script>
-<link id="html5-video-player-plyr-css" rel="stylesheet" type="text/css" href="{{ 'plyr.css' | asset_url }}">
-<link id="html5-video-player-custom-js" rel="stylesheet" type="text/css" href="{{ 'styles.css' | asset_url }}">
-
 {%- comment -%}
   The player engine (analytics + Plyr setup) lives in assets/svp-player.js so it
   doesn't count toward the theme app extension's 100 KB Liquid limit. The only
   value it needs from Liquid is the shop domain (used for the domain watermark),
-  which we expose on window before the deferred script runs.
+  which we expose on window before that script runs.
 {%- endcomment -%}
 <script>
   window.__svpShopDomain = {{ shop.domain | json }};
@@ -43,7 +39,73 @@
   {%- endif -%}
 {%- endif -%}
 
-<script id="html5-video-player-svp-js" src="{{ 'svp-player.min.js' | asset_url }}" defer></script>
+{%- comment -%}
+  This embed is on every page of the store, but most pages have no video. So
+  the player's files (about 140 KB) are only downloaded once there is a player
+  on the page: straight away if it is in the HTML, or when a section, tab or
+  quick view adds one later. svp-player.js then takes over the watching itself.
+{%- endcomment -%}
+<script>
+  (function () {
+    if (window.__svpBoot) return;
+    window.__svpBoot = true;
+    var files = {
+      plyrCss: {{ 'plyr.css' | asset_url | json }},
+      stylesCss: {{ 'styles.css' | asset_url | json }},
+      plyrJs: {{ 'plyr.js' | asset_url | json }},
+      playerJs: {{ 'svp-player.min.js' | asset_url | json }}
+    };
+    var started = false;
+    var observer = null;
+    var pending = null;
+
+    function add(tag, attrs, done) {
+      var el = document.createElement(tag);
+      if (tag === 'script') el.async = false;
+      if (done) el.onload = el.onerror = done;
+      for (var name in attrs) el.setAttribute(name, attrs[name]);
+      document.head.appendChild(el);
+    }
+
+    function start() {
+      if (started) return;
+      started = true;
+      if (observer) observer.disconnect();
+      // All four download together. The player runs last, after its styles, so
+      // nothing is ever drawn unstyled.
+      var waiting = 3;
+      var next = function () {
+        if (--waiting) return;
+        add('script', { id: 'html5-video-player-svp-js', src: files.playerJs });
+      };
+      add('link', { rel: 'preload', as: 'script', href: files.playerJs });
+      add('link', { id: 'html5-video-player-plyr-css', rel: 'stylesheet', href: files.plyrCss }, next);
+      add('link', { id: 'html5-video-player-custom-js', rel: 'stylesheet', href: files.stylesCss }, next);
+      add('script', { id: 'html5-video-player-plyr-js', src: files.plyrJs }, next);
+    }
+
+    function check() {
+      pending = null;
+      var ids = window.__svpProductVideoIds;
+      if ((ids && ids.length) || document.querySelector('.video-plyr-by-bplugins')) start();
+    }
+
+    // Theme code may call this after adding a player; svp-player.js replaces it.
+    if (!window.svpRefresh) window.svpRefresh = check;
+
+    check();
+    if (!started) {
+      if (typeof MutationObserver === 'undefined') {
+        start();
+      } else {
+        observer = new MutationObserver(function () {
+          if (!pending) pending = setTimeout(check, 150);
+        });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+      }
+    }
+  })();
+</script>
 
 {% schema %}
 {

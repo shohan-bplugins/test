@@ -52,16 +52,17 @@ export const loader = async ({ request }) => {
   const shop = session.shop;
 
   // This loader runs on EVERY admin page, so its cost lands in the TTFB of all
-  // of them. `shop` is @unique, so findUnique is an indexed point read where
-  // findMany was a scan-shaped query; and the free-plan row only needs creating
-  // on a shop's first visit, so the Plans read stays behind that branch.
+  // of them.
   //
-  // Alongside it, on every app open: is the shop's charge approved and still
-  // ACTIVE? If not, the stored plan is corrected (see verifyShopPlan).
-  const [existing] = await Promise.all([
-    prisma.users.findUnique({ where: { shop }, select: { id: true } }),
-    verifyShopPlan(admin, shop),
-  ]);
+  // On every app open: is the shop's charge approved and still ACTIVE? If not,
+  // the stored plan is corrected (see verifyShopPlan). The check reads the
+  // shop's row, so when it reports a chosen plan there is nothing left to look
+  // up. Anything else (new shop, no plan yet, plan just corrected, Shopify not
+  // answering) is settled from the database below.
+  const check = await verifyShopPlan(admin, shop);
+  const existing =
+    Boolean(check.planId) ||
+    (await prisma.users.findUnique({ where: { shop }, select: { id: true } }));
 
   if (!existing) {
     const freePlan = await prisma.plans.findFirst({
@@ -80,7 +81,7 @@ export const loader = async ({ request }) => {
   // whose charge Shopify reports as approved and active), every page except
   // pricing — and the billing return page that completes a purchase —
   // redirects to pricing.
-  const planChosen = await hasChosenPlan(shop);
+  const planChosen = Boolean(check.planId) || (await hasChosenPlan(shop));
   const path = new URL(request.url).pathname.replace(/\/+$/, "").toLowerCase();
   if (!planChosen && !PLAN_GATE_ALLOWED_PATHS.has(path)) {
     throw redirect("/app/pricing");

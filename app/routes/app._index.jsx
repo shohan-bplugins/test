@@ -7,8 +7,7 @@ import prisma from "../db.server";
 import { countShopEvents, shopCurrency } from "../utils/shopEvents.server";
 import { authenticate } from "../shopify.server";
 import { rankVideosByScore } from "../utils/topPlayerScore";
-import { verifyShopPlan } from "../utils/planSync.server";
-import { fetchAppSubscription } from "../utils/shopInfo.server";
+import { withVerifiedPlan } from "../utils/planSync.server";
 import LanguagePicker from "../components/LanguagePicker/LanguagePicker";
 import AppTitleBar from "../components/AppTitleBar/AppTitleBar";
 import { useT } from "../i18n";
@@ -65,14 +64,12 @@ export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   marks["authenticate.admin"] = Date.now() - authStart;
   const t = getServerT(request, "home");
-  // Confirm the stored plan against Shopify billing before the user row (plan,
-  // credits) is read. Nothing else below depends on it, so nothing else waits.
-  const planVerified = verifyShopPlan(admin, session.shop);
-
   const shop = session.shop;
 
   // Run independent tasks perfectly in parallel
-  const userPromise = planVerified.then(() =>
+  //
+  // The user row (plan, credits), confirmed against Shopify billing.
+  const accountPromise = withVerifiedPlan(admin, shop, () =>
     prisma.users.findUnique({ where: { shop } }),
   );
   // url/poster/data are read only to work out `ready` (can this player's ID
@@ -98,15 +95,6 @@ export const loader = async ({ request }) => {
       })),
     );
   const plansPromise = prisma.plans.findMany({ orderBy: { price: "asc" } });
-
-  // Chained off userPromise (a single indexed lookup) rather than awaited after
-  // the Promise.all below — so this round trip to Shopify overlaps the rest of
-  // the loader instead of adding its latency on top of the slowest branch.
-  const subscriptionPromise = userPromise.then((u) =>
-    // GraphQL (App Store requirement 2.2.4); same REST-shaped object as before,
-    // and null on any failure, exactly like the old fetch.
-    u?.chargeId ? fetchAppSubscription(admin, u.chargeId) : null,
-  );
 
   // Total play counts for the dashboard overview: all time, today, last 7 and
   // last 30 days (each window starts at midnight local time).
@@ -576,9 +564,9 @@ export const loader = async ({ request }) => {
     return cfg;
   })();
 
-  const [user, videos, allPlans, files, subscription] =
+  const [{ user, check }, videos, allPlans, files] =
     await Promise.all([
-      timed(marks, "user (mongo)", userPromise),
+      timed(marks, "user + plan check", accountPromise),
       timed(marks, "videos (mongo)", videosPromise),
       timed(marks, "plans (mongo)", plansPromise),
       timed(
@@ -586,8 +574,15 @@ export const loader = async ({ request }) => {
         "5. shopify files (skipped if store has players)",
         filesPromise,
       ),
-      timed(marks, "6. subscription (GraphQL)", subscriptionPromise),
     ]);
+
+  // The plan check already asked Shopify for the live subscription. Used only
+  // while it is the charge on the shop's row: the check can be a few seconds
+  // old, and a merchant who has just switched plans must see the new one.
+  const subscription =
+    check.subscription && check.subscription.id === user?.chargeId
+      ? check.subscription
+      : null;
 
   const [videoFilesData, imageFilesData] = files;
 

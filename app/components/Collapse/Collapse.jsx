@@ -199,6 +199,9 @@ export const Accordion = ({
   // icon, and tapping one opens it and calls onCompactPick so the page can
   // expand the sidebar again.
   compact = false,
+  // Whether to carry the rail's styling class. It only has an effect on small
+  // screens, so the page can set it before the screen width is known.
+  compactLook = compact,
   onCompactPick,
 }) => {
   const t = useT("controls");
@@ -308,7 +311,7 @@ export const Accordion = ({
         onCompactPick,
       }}
     >
-      <div className={`svp-accordion${compact ? " is-compact" : ""}`}>
+      <div className={`svp-accordion${compactLook ? " is-compact" : ""}`}>
         {searchable && (
           <div className="svp-accordion__search" role="search">
             <div

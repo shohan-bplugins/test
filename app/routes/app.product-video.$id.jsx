@@ -44,10 +44,16 @@ import {
 import { Modal, TitleBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
-import InlinePlayerCreatorModal from "../components/InlinePlayerCreatorModal";
+import { lazyPanel } from "../utils/lazyPanel";
+// The styles of the "create player" dialog below, loaded with the page.
+import "../styles/inlinePlayerCreator.css";
+import "../styles/mediaUpload.css";
+import "../components/VideoModal/VideoModal.css";
+import "../components/VideoModal/imageModal.css";
+import "../components/VideoModal/SocialImporter.css";
 import "../styles/product-video.css";
 import "../styles/styles.css";
-import { verifyShopPlan } from "../utils/planSync.server";
+import { withVerifiedPlan } from "../utils/planSync.server";
 import { requestReviewAfterTask } from "../utils/reviewPrompt.client";
 import { useT } from "../i18n";
 import { useGoBack } from "../utils/useGoBack";
@@ -110,6 +116,12 @@ const PLAYER_TYPES = [
   },
 ];
 
+// Dialog with the file pickers in it: a large part of this page's code that is
+// only needed after a click, so it loads once the page is up.
+const InlinePlayerCreatorModal = lazyPanel(() =>
+  import("../components/InlinePlayerCreatorModal").then((m) => m.default),
+);
+
 export const loader = async ({ request, params }) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
@@ -147,9 +159,9 @@ export const loader = async ({ request, params }) => {
     // the real plan. It used to print "Unlimited" for every shop, including
     // Free ones capped at 5. The stored plan is confirmed against Shopify
     // billing before it is read.
-    verifyShopPlan(admin, shop).then(() =>
+    withVerifiedPlan(admin, shop, () =>
       prisma.users.findFirst({ where: { shop } }),
-    ),
+    ).then((r) => r.user),
     prisma.plans.findMany({ orderBy: { price: "asc" } }),
   ]);
   const result = await response.json();

@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { SVP_ASSETS, contentHash, readSvpAsset } from "../utils/svpAssets.server";
 import { publicOrigin } from "../utils/publicOrigin";
 import {
   getStorefrontStrings,
@@ -33,24 +31,6 @@ import {
  * source of truth — the storefront and headless integrations always run
  * byte-identical code.
  */
-
-// Explicit allow-list: never build a filesystem path out of user input.
-const ASSETS = {
-  "plyr.js": "text/javascript; charset=utf-8",
-  "plyr.css": "text/css; charset=utf-8",
-  "styles.css": "text/css; charset=utf-8",
-  "svp-player.js": "text/javascript; charset=utf-8",
-};
-
-// Served under its public name, from the smaller generated copy.
-const MINIFIED = { "svp-player.js": "svp-player.min.js" };
-
-const ASSET_DIR = path.join(
-  process.cwd(),
-  "extensions",
-  "star-video-player",
-  "assets",
-);
 
 // Scripts and stylesheets loaded via <script>/<link> don't need CORS, but
 // allowing it means a storefront can also fetch/bundle them if it prefers.
@@ -208,17 +188,25 @@ export const loader = async ({ params, request }) => {
     );
   }
 
-  const contentType = ASSETS[file];
+  const contentType = Object.hasOwn(SVP_ASSETS, file) ? SVP_ASSETS[file] : null;
   if (!contentType) {
     return new Response("Not found", { status: 404, headers: baseHeaders });
   }
 
   try {
-    const original = () => readFile(path.join(ASSET_DIR, file));
-    const body = MINIFIED[file]
-      ? await readFile(path.join(ASSET_DIR, MINIFIED[file])).catch(original)
-      : await original();
-    return serve(body, contentType, request);
+    const body = await readSvpAsset(file);
+    // Asked for by content version (svpAssetUrl) and that is what this is: it
+    // can never change, so the browser may keep it. Any other ?v= gets the
+    // normal short cache, e.g. an older page asking just after a deploy.
+    const version = new URL(request.url).searchParams.get("v");
+    return serve(
+      body,
+      contentType,
+      request,
+      version && version === contentHash(body)
+        ? { "Cache-Control": "public, max-age=31536000, immutable" }
+        : {},
+    );
   } catch (e) {
     // The extension assets folder isn't present on this server.
     return new Response("Asset unavailable", {
@@ -230,7 +218,7 @@ export const loader = async ({ params, request }) => {
 
 /** Send with an ETag so repeat requests get a cheap 304. */
 function serve(body, contentType, request, overrides = {}) {
-  const etag = `"${createHash("sha1").update(body).digest("hex").slice(0, 16)}"`;
+  const etag = `"${contentHash(body)}"`;
   const headers = { ...baseHeaders, ...overrides, ETag: etag };
   if (request.headers.get("if-none-match") === etag) {
     return new Response(null, { status: 304, headers });

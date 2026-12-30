@@ -1,7 +1,7 @@
 import prisma from "../../../db.server";
 import { authenticate } from "../../../shopify.server";
 import { json, redirect } from "@remix-run/node";
-import { verifyShopPlan } from "../../../utils/planSync.server";
+import { withVerifiedPlan } from "../../../utils/planSync.server";
 import { isPlayerReady } from "../../../utils/playerReady";
 
 function toIso(value) {
@@ -177,9 +177,9 @@ export const loader = async ({ request }) => {
 
     const [user, allPlans, video, totalVideos, totalAllVideos] = await Promise.all([
       // Confirm the stored plan against Shopify billing before reading it.
-      verifyShopPlan(admin, session.shop).then(() =>
+      withVerifiedPlan(admin, session.shop, () =>
         prisma.Users.findMany({ where: { shop: session.shop } }),
-      ),
+      ).then((r) => r.user),
       // The plan catalogue: this page enforces the player limit, so it needs
       // the same numbers the dashboard displays.
       prisma.plans.findMany({ orderBy: { price: "asc" } }),

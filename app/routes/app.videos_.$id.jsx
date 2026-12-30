@@ -33,7 +33,7 @@ import {
   PlayerLanguageSwitcher,
   TranslatableTextInput,
 } from "../components/PlayerTextLanguage/PlayerTextLanguage";
-import { verifyShopPlan } from "../utils/planSync.server";
+import { verifyShopPlan, withVerifiedPlan } from "../utils/planSync.server";
 import {
   DEFAULT_GRID_SETTINGS,
   DEFAULT_POPUP,
@@ -48,15 +48,19 @@ import {
   isGridOpener,
   isCornerVideo,
 } from "../utils/popupSettings";
-import { PopupLightboxTabs } from "../components/PopupSettings/PopupSettings";
-import PopupPreview from "../components/PopupSettings/PopupPreview";
-import ShoppableSettings from "../components/ShoppableSettings/ShoppableSettings";
+import { defer } from "@remix-run/node";
+import { lazyPanel } from "../utils/lazyPanel";
+// The lazy panels' styles, loaded with the page: the previews use them too.
+import "../components/PopupSettings/PopupSettings.css";
+import "../styles/mediaUpload.css";
+import "../components/VideoModal/VideoModal.css";
+import "../components/VideoModal/imageModal.css";
+import "../components/VideoModal/SocialImporter.css";
+import "../components/ShoppableSettings/ShoppableSettings.css";
 import ShoppablePreview from "../components/ShoppableSettings/ShoppablePreview";
 import { guardOverlay } from "../utils/overlayGuard";
 import { DEFAULT_SHOPPABLE, SHOP_CARD_STYLES, normalizeShoppable } from "../utils/shoppable";
 import { DEFAULT_BANNER, normalizeBanner } from "../utils/bannerSettings";
-import BannerSettings from "../components/BannerSettings/BannerSettings";
-import BannerPreview from "../components/BannerSettings/BannerPreview";
 import ShareSettings, {
   useShareLabel,
 } from "../components/ShareSettings/ShareSettings";
@@ -128,8 +132,7 @@ import PasswordButtonSettings, {
   PASSWORD_BUTTON_DEFAULTS,
 } from "../components/PasswordButtonSettings/PasswordButtonSettings";
 import prisma from "../db.server";
-import FileUploadModal from "../components/Mediaaa";
-import ImgUploadModal from "../components/MediaImg";
+import { openModal } from "../utils/openModal";
 import SubtitleModal, {
   SUBTITLE_MODAL_ID,
 } from "../components/SubtitleModal/SubtitleModal";
@@ -163,7 +166,6 @@ import {
   captionLanguageOptions as buildCaptionLanguageOptions,
 } from "../utils/captions";
 import { resolvePlan, isPaidCredits } from "../utils/planLimits";
-import { isInDateRange } from "../utils/dateRange";
 import { isTikTokUrl, tiktokVideoId } from "../utils/tiktok";
 import { svpTikTokPlyr } from "../utils/tiktokPlyr";
 import { detectVideoRatio } from "../utils/videoRatio";
@@ -328,40 +330,51 @@ export const loader = async ({ params, request }) => {
       };
     }
 
-    const [
-      { video, shopProducts },
-      user,
-      allPlans,
-      videoFiles,
-      imageFiles,
-      shopLocales,
-    ] = await Promise.all([
-      loadPlayer(),
-      // Confirm the stored plan against Shopify billing before reading it.
-      verifyShopPlan(admin, session.shop).then(() =>
-        prisma.Users.findFirst({ where: { shop: session.shop } }),
-      ),
-      // Needed so this page gates Pro features on the same resolved plan the
-      // dashboard and the players list use, rather than an inlined `> 5`.
-      prisma.plans.findMany({ orderBy: { price: "asc" } }),
+    // The file pickers' lists. Streamed in after the page instead of awaited:
+    // nothing on screen needs them until a picker is opened. A failure leaves
+    // the pickers empty (uploads still work) rather than failing the page.
+    const media = Promise.all([
       fetchFilesByMediaType(
         "media_type:Video OR media_type:ExternalVideo OR media_type:GenericFile",
       ),
       fetchFilesByMediaType("media_type:Image"),
+    ]).then(
+      ([videoFiles, imageFiles]) => ({
+        videoFiles: videoFiles.files,
+        imageFiles: imageFiles.files,
+        pageInfoVideo: videoFiles.pageInfo,
+        pageInfoImage: imageFiles.pageInfo,
+      }),
+      (error) => {
+        console.error("Error loading the editor's media lists:", error);
+        return null;
+      },
+    );
+
+    const [
+      { video, shopProducts },
+      user,
+      allPlans,
+      shopLocales,
+    ] = await Promise.all([
+      loadPlayer(),
+      // Confirm the stored plan against Shopify billing before reading it.
+      withVerifiedPlan(admin, session.shop, () =>
+        prisma.Users.findFirst({ where: { shop: session.shop } }),
+      ).then((r) => r.user),
+      // Needed so this page gates Pro features on the same resolved plan the
+      // dashboard and the players list use, rather than an inlined `> 5`.
+      prisma.plans.findMany({ orderBy: { price: "asc" } }),
       // The shop's published languages, for the player text translations. Empty
       // (never an error) without the read_locales scope.
       fetchShopLocales(admin),
     ]);
-    return json({
+    return defer({
       video,
       shopLocales,
       shopProducts,
       id: params.id,
-      allFiles: [...videoFiles?.files, ...imageFiles?.files],
-      videoFiles: videoFiles?.files,
-      imageFiles: imageFiles?.files,
-      pageInfoVideo: videoFiles?.pageInfo,
-      pageInfoImage: imageFiles?.pageInfo,
+      media,
       user,
       allPlans: allPlans || [],
     });
@@ -379,6 +392,44 @@ export const loader = async ({ params, request }) => {
 // window.__svpPopupOpenCtx on the storefront.
 const popupPreviewOpen = () =>
   typeof document !== "undefined" && !!document.querySelector(".svp-pp-root");
+
+// Settings sections that are closed when the editor opens, previews only some
+// players use, and the file pickers. Their code is left out of the page's own
+// bundle and fetched just after it appears (see the preload effect in
+// Customize). Their styles are NOT split: see the .css imports above.
+const PopupLightboxTabs = lazyPanel(() =>
+  import("../components/PopupSettings/PopupSettings").then(
+    (m) => m.PopupLightboxTabs,
+  ),
+);
+const ShoppableSettings = lazyPanel(() =>
+  import("../components/ShoppableSettings/ShoppableSettings").then(
+    (m) => m.default,
+  ),
+);
+const BannerSettings = lazyPanel(() =>
+  import("../components/BannerSettings/BannerSettings").then((m) => m.default),
+);
+const PopupPreview = lazyPanel(() =>
+  import("../components/PopupSettings/PopupPreview").then((m) => m.default),
+);
+const BannerPreview = lazyPanel(() =>
+  import("../components/BannerSettings/BannerPreview").then((m) => m.default),
+);
+// The file pickers. Open them with openModal(), which waits for their code.
+const FileUploadModal = lazyPanel(() =>
+  import("../components/Mediaaa").then((m) => m.default),
+);
+const ImgUploadModal = lazyPanel(() =>
+  import("../components/MediaImg").then((m) => m.default),
+);
+const LAZY_PANELS = [
+  PopupLightboxTabs,
+  ShoppableSettings,
+  BannerSettings,
+  PopupPreview,
+  BannerPreview,
+];
 
 const UPLOAD_ERROR_KEYS = {
   "This file type is not allowed.": "errors.fileTypeNotAllowed",
@@ -1514,19 +1565,11 @@ const Customize = () => {
   }, []);
   const sidebarCompact = isNarrow && sidebarMini;
 
-  const { allFiles: initialFiles } = useLoaderData();
-  const [files, setFiles] = useState(initialFiles);
-
   const isPremium = resolvePlan({
     plans: loaderData?.allPlans || [],
     user: loaderData?.user || actionData?.user,
   }).isPaid;
 
-  // useEffect(() => {
-  //   if (initialFiles?.length > files?.length) {
-  //     setFiles(initialFiles);
-  //   }
-  // }, [initialFiles, files, actionData]);
 
   // useEffect(() => {
   //   if (actionData?.allFiles?.length > 0) {
@@ -1944,19 +1987,53 @@ const Customize = () => {
   const [activeItemIndex, setActiveItemIndex] = useState(null);
 
   const [videoFiles, setVideoFiles] = useState(
-    loaderData?.videoFiles || actionData?.videoFiles,
+    actionData?.videoFiles || [],
   );
   const [imageFiles, setImageFiles] = useState(
-    loaderData?.imageFiles || actionData?.imageFiles,
+    actionData?.imageFiles || [],
   );
   const [videoPageInfo, setVideoPageInfo] = useState(
-    loaderData?.pageInfoVideo || actionData?.pageInfoVideo,
+    actionData?.pageInfoVideo,
   );
   const [imagePageInfo, setImagePageInfo] = useState(
-    loaderData?.pageInfoImage || actionData?.pageInfoImage,
+    actionData?.pageInfoImage,
   );
 
+  // The first page of each list, once it has streamed in. Only the first
+  // delivery counts, and never over a list an action has already returned
+  // (an upload or a page turn made while this was still loading).
+  const mediaAppliedRef = useRef(false);
+  const actionListsRef = useRef({ video: false, image: false });
   useEffect(() => {
+    let stale = false;
+    Promise.resolve(loaderData?.media).then((media) => {
+      if (stale || !media || mediaAppliedRef.current) return;
+      mediaAppliedRef.current = true;
+      if (!actionListsRef.current.video) {
+        setVideoFiles(media.videoFiles || []);
+        setVideoPageInfo(media.pageInfoVideo);
+      }
+      if (!actionListsRef.current.image) {
+        setImageFiles(media.imageFiles || []);
+        setImagePageInfo(media.pageInfoImage);
+      }
+    }, () => {});
+    return () => {
+      stale = true;
+    };
+  }, [loaderData?.media]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => LAZY_PANELS.forEach((panel) => panel.preload()),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (actionData?.videoFiles?.length > 0) actionListsRef.current.video = true;
+    if (actionData?.imageFiles?.length > 0) actionListsRef.current.image = true;
     if (actionData?.refreshed) {
       // Fresh file list after a completed upload — update state and select the newest file
       setVideoFiles(actionData?.videoFiles);
@@ -1971,15 +2048,6 @@ const Customize = () => {
       );
       return;
     }
-    if (loaderData?.videoFiles?.length < actionData?.videoFiles?.length) {
-      setVideoFiles(actionData?.videoFiles);
-      setVideoPageInfo(actionData?.pageInfoVideo);
-    }
-    if (loaderData?.imageFiles?.length < actionData?.imageFiles?.length) {
-      setImageFiles(actionData?.imageFiles);
-      setImagePageInfo(actionData?.pageInfoImage);
-    }
-
     if (actionData?.videoFiles?.length > 0) {
       setVideoFiles(actionData?.videoFiles);
       setVideoPageInfo(actionData?.pageInfoVideo);
@@ -3022,7 +3090,6 @@ const Customize = () => {
 
   const [inputValues, setInputValues] = useState({});
 
-  const [filteredFiles, setFilteredFiles] = useState(files);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [selectedImgs, setSelectedImgs] = useState([]);
   const [youtubeVimeo, setYoutubeVimeo] = useState(false);
@@ -3053,24 +3120,6 @@ const Customize = () => {
       setIsHiddenUploadOption(false); // Show the div
     }
   };
-
-  useEffect(() => {
-    // Local calendar day, not the UTC date — see utils/dateRange.js.
-    const filteredFiles = (initialFiles ?? []).filter((item) =>
-      isInDateRange(item?.node?.createdAt, inputValues),
-    );
-    filteredFiles.sort((a, b) => {
-      const dateA = new Date(a?.node?.date);
-      const dateB = new Date(b?.node?.date);
-
-      // Handle invalid or missing dates
-      if (isNaN(dateA) || isNaN(dateB)) return 0; // Treat as equal
-      return dateA - dateB;
-    });
-    if (inputValues?.since && inputValues?.until) {
-      setFilteredFiles(filteredFiles);
-    }
-  }, [inputValues, initialFiles, actionData]);
 
   // --- File validation constants ---
   const MAX_VIDEO_SIZE = 1 * 1024 * 1024 * 1024; // 1GB
@@ -3885,7 +3934,7 @@ const Customize = () => {
   const pickPopupThumb = () => {
     imgTargetRef.current = "popupThumb";
     setUploadedAndSelectedImg(null);
-    shopify.modal.show("upload-img");
+    openModal(shopify, "upload-img");
   };
   const [gridPopupReq, setGridPopupReq] = useState(null);
   // Its shape comes from the grid / player, not the popup's "Video shape".
@@ -4725,11 +4774,15 @@ const Customize = () => {
           </ButtonGroup>
         </div>
         <div
-          className={`main-container${sidebarCompact ? " sidebar-mini" : ""}`}
+          // The minimized look is set from the first paint and its styles only
+          // apply on small screens. Waiting for the screen width to be known
+          // (sidebarCompact) made the page jump on phones.
+          className={`main-container${sidebarMini ? " sidebar-mini" : ""}`}
         >
           <div className="sidebar">
             <Accordion
               compact={sidebarCompact}
+              compactLook={sidebarMini}
               onCompactPick={() => setSidebarMini(false)}
               defaultOpenId={
                 isMultiplePlayer
@@ -4820,7 +4873,7 @@ const Customize = () => {
                             return toggleFileSelection(file?.node);
                           }
                         });
-                        shopify.modal.show("upload-video");
+                        openModal(shopify, "upload-video");
                       }}
                     />
 
@@ -4884,7 +4937,7 @@ const Customize = () => {
                       pickLabel={t("global.choosePoster")}
                       onPick={() => {
                         imgTargetRef.current = "poster";
-                        shopify.modal.show("upload-img");
+                        openModal(shopify, "upload-img");
                         imageFiles.filter((file) => {
                           const currentUrl =
                             file?.node?.preview?.image?.url ||
@@ -5933,7 +5986,7 @@ const Customize = () => {
                           }
                           disabled={isLoading}
                           pickLabel={t("overlay.chooseLogo")}
-                          onPick={() => shopify.modal.show("upload-img-logo")}
+                          onPick={() => openModal(shopify, "upload-img-logo")}
                         />
                       </>
                     )}

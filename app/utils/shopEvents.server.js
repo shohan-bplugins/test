@@ -9,22 +9,25 @@ export async function countShopEvents(where) {
   const zero = { addToCarts: 0, productClicks: 0, viewerRevenue: 0 };
   if (!prisma.videoEvent) return zero;
   try {
-    const [addToCarts, productClicks] = await Promise.all([
+    // Total Viewer Revenue: the cart value added from videos (store currency).
+    // Handles its own failure so a failed sum never hides the two counts.
+    const sumRevenue = async () => {
+      try {
+        const agg = await prisma.videoEvent.aggregate({
+          where: { ...where, type: "add_to_cart" },
+          _sum: { value: true },
+        });
+        return Math.round((Number(agg?._sum?.value) || 0) * 100) / 100;
+      } catch (e) {
+        console.log("[analytics] viewer revenue sum failed", e?.message);
+        return 0;
+      }
+    };
+    const [addToCarts, productClicks, viewerRevenue] = await Promise.all([
       prisma.videoEvent.count({ where: { ...where, type: "add_to_cart" } }),
       prisma.videoEvent.count({ where: { ...where, type: "product_click" } }),
+      sumRevenue(),
     ]);
-    // Total Viewer Revenue: the cart value added from videos (store currency).
-    // Separate try so a failed sum never hides the two counts above.
-    let viewerRevenue = 0;
-    try {
-      const agg = await prisma.videoEvent.aggregate({
-        where: { ...where, type: "add_to_cart" },
-        _sum: { value: true },
-      });
-      viewerRevenue = Math.round((Number(agg?._sum?.value) || 0) * 100) / 100;
-    } catch (e) {
-      console.log("[analytics] viewer revenue sum failed", e?.message);
-    }
     return { addToCarts, productClicks, viewerRevenue };
   } catch (e) {
     console.log("[analytics] shop events count failed", e?.message);

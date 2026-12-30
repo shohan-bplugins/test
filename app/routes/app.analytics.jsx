@@ -68,7 +68,7 @@ import { rankVideosByScore, formatWatchSeconds } from "../utils/topPlayerScore";
 import AnalyticsDateRange from "../components/AnalyticsDateRange/AnalyticsDateRange";
 import "../styles/styles.css";
 import "../styles/analytics.css";
-import { verifyShopPlan } from "../utils/planSync.server";
+import { withVerifiedPlan } from "../utils/planSync.server";
 import { countShopEvents, shopCurrency } from "../utils/shopEvents.server";
 import { formatMoney } from "../utils/formatMoney";
 import { getServerT } from "../i18n/i18n.server";
@@ -114,6 +114,16 @@ function merchantToday(tzoParam) {
     return fmtDate(startOfToday());
   }
   return new Date(Date.now() - tzo * 60000).toISOString().slice(0, 10);
+}
+
+// The offset the browser stored on an earlier visit, so the first request of
+// the next one already asks for the merchant's today. Null when there is none.
+const TZ_COOKIE = "svp_tzo";
+function timezoneCookie(request) {
+  const match = (request.headers.get("Cookie") || "").match(
+    new RegExp(`(?:^|;\\s*)${TZ_COOKIE}=(-?\\d{1,3})(?:;|$)`),
+  );
+  return match ? match[1] : null;
 }
 
 // Percentage change vs a previous value; null when there's no baseline.
@@ -231,12 +241,66 @@ async function collectAssignedVideoIds(admin, untitledLabel = "Untitled Product"
   return assigned;
 }
 
+// Base fields every running Prisma client knows about. `ipHash` is newer, so
+// each reader falls back to a query without it (a dev server started before the
+// schema change still has the old client until it restarts). Without this guard
+// the query would throw and the whole loader would fall back to the locked view.
+const PLAY_FIELDS = {
+  videoId: true,
+  videoTitle: true,
+  visitorId: true,
+  browser: true,
+  os: true,
+  device: true,
+  country: true,
+  watchedSeconds: true,
+  createdAt: true,
+};
+async function readPlays(where) {
+  const query = (select) =>
+    prisma.videoPlay.findMany({
+      where,
+      select,
+      orderBy: { createdAt: "desc" },
+      take: 50000,
+    });
+  try {
+    return await query({ ...PLAY_FIELDS, ipHash: true });
+  } catch {
+    return query(PLAY_FIELDS);
+  }
+}
+
+// Previous equal-length window (immediately before the current one) so each
+// headline KPI can show a period-over-period trend.
+async function readPrevPlays(where, spanDays) {
+  const since = where.createdAt.gte;
+  const prevSince = new Date(since);
+  prevSince.setDate(prevSince.getDate() - spanDays);
+  const query = (select) =>
+    prisma.videoPlay.findMany({
+      where: { ...where, createdAt: { gte: prevSince, lt: since } },
+      select,
+      take: 50000,
+    });
+  try {
+    return await query({ visitorId: true, ipHash: true, watchedSeconds: true });
+  } catch {
+    return query({ visitorId: true, watchedSeconds: true });
+  }
+}
+
+// Starts a read now that is awaited later. The catch only stops Node from
+// reporting a failure as unhandled in the meantime; awaiting it still throws.
+function startRead(promise) {
+  promise.catch(() => {});
+  return promise;
+}
+
 export const loader = async ({ request }) => {
   // Keep authentication OUTSIDE the try below: Shopify performs auth via thrown
   // redirect Responses, which must propagate (not be swallowed as an error).
   const { admin, session } = await authenticate.admin(request);
-  // Confirm the stored plan against Shopify billing before anything reads it.
-  await verifyShopPlan(admin, session.shop);
   const shop = session.shop;
   // Labels the loader bakes into data (fallback titles); everything else is
   // sent raw and formatted in the merchant's language on the client.
@@ -249,15 +313,88 @@ export const loader = async ({ request }) => {
   let isPro = false;
   let proDebug = {};
 
+  const url = new URL(request.url);
+
+  // Date range: explicit since/until (YYYY-MM-DD), default "Today".
+  // Every plan opens on "Today" (for Free, the one range they get in full).
+  const todayStart = startOfToday();
+  const today = merchantToday(
+    url.searchParams.get("tzo") ?? timezoneCookie(request),
+  );
+  let sinceStart = parseDateParam(url.searchParams.get("since"));
+  let untilStart = parseDateParam(url.searchParams.get("until"));
+  if (!sinceStart || !untilStart || sinceStart > untilStart) {
+    untilStart = parseDateParam(today) || todayStart;
+    sinceStart = new Date(untilStart);
+  }
+  const dayOffset = (n) => {
+    const d = parseDateParam(today) || new Date(todayStart);
+    d.setDate(d.getDate() + n);
+    return fmtDate(d);
+  };
+  const rangeIs = (since, until) =>
+    fmtDate(sinceStart) === since && fmtDate(untilStart) === until;
+  const isTodayRange = rangeIs(today, today);
+  // Yesterday or Last 7 days: open to Free plans with fewer details.
+  const isWeekRange =
+    rangeIs(dayOffset(-1), dayOffset(-1)) || rangeIs(dayOffset(-6), today);
+  const untilEnd = new Date(untilStart);
+  untilEnd.setHours(23, 59, 59, 999);
+  const spanDays = Math.round((untilStart - sinceStart) / 86400000) + 1;
+
+  // Scope: "all" (every video) or "product" (only videos assigned to a product
+  // via the product_video metafield). Drives both the selector list and the
+  // play-event filter below.
+  const scope =
+    url.searchParams.get("scope") === "product" ? "product" : "all";
+
+  // Everything below that doesn't depend on the plan is read while the plan is
+  // being checked, so the page waits for the slowest read and not for the sum.
+  // Nothing read here is sent unless the plan check allows it.
+
+  // Video list for the selector (most recent first).
+  const videosPromise = startRead(
+    prisma.video.findMany({
+      where: { shop },
+      select: { id: true, title: true },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    }),
+  );
+  const currencyPromise = startRead(shopCurrency(admin));
+  const assignedPromise =
+    scope === "product"
+      ? startRead(collectAssignedVideoIds(admin, st("untitledProduct")))
+      : null;
+  // With every video selected the filter is already known. Plays are read early
+  // only for ranges every plan can open: for the rest a Free plan needs just a
+  // count, not up to 50,000 rows.
+  const dateWhere = { shop, createdAt: { gte: sinceStart, lte: untilEnd } };
+  const knownFilter = scope === "all" && !url.searchParams.get("video");
+  const openRange = isTodayRange || isWeekRange;
+  const eventsPromise = knownFilter ? startRead(countShopEvents(dateWhere)) : null;
+  const playsPromise =
+    knownFilter && openRange ? startRead(readPlays(dateWhere)) : null;
+  const prevPlaysPromise =
+    knownFilter && openRange
+      ? startRead(readPrevPlays(dateWhere, spanDays))
+      : null;
+
   // (1) Credits on the Users record — the source of truth the rest of the app
   //     uses. The Free allowance lives in planLimits, not inlined here.
   //     findMany + some() so that
   //     duplicate user rows for the same shop can't return a stale "free" row.
+  //     The stored plan is confirmed against Shopify billing first.
+  let check = null;
   try {
-    const dbUsers = await prisma.Users.findMany({
-      where: { shop },
-      select: { cardits: true, planId: true, chargeId: true },
-    });
+    const verified = await withVerifiedPlan(admin, shop, () =>
+      prisma.Users.findMany({
+        where: { shop },
+        select: { cardits: true, planId: true, chargeId: true },
+      }),
+    );
+    check = verified.check;
+    const dbUsers = verified.user;
     proDebug.users = dbUsers;
     if (dbUsers.some((u) => isPaidCredits(u?.cardits))) isPro = true;
   } catch (e) {
@@ -266,7 +403,10 @@ export const loader = async ({ request }) => {
 
   // (2) Live Billing API — ask Shopify directly for any ACTIVE subscription
   //     whose name starts with "Pro" (covers "Pro", "Pro Plus", casing/spaces).
-  if (!isPro) {
+  //     The plan check has just asked the same question, so this only runs when
+  //     that check could not get an answer.
+  if (!isPro && isPaidPlanName(check?.subscription?.name)) isPro = true;
+  if (!isPro && (!check || check.reason === "error")) {
     try {
       const r = await admin.graphql(
         `#graphql
@@ -312,69 +452,30 @@ export const loader = async ({ request }) => {
   console.log("[analytics] Pro detection", shop, "=>", isPro, proDebug);
 
   try {
-    const url = new URL(request.url);
-
-    // Date range: explicit since/until (YYYY-MM-DD), default "Today".
-    // Every plan opens on "Today" (for Free, the one range they get in full).
-    const todayStart = startOfToday();
-    const today = merchantToday(url.searchParams.get("tzo"));
-    let sinceStart = parseDateParam(url.searchParams.get("since"));
-    let untilStart = parseDateParam(url.searchParams.get("until"));
-    if (!sinceStart || !untilStart || sinceStart > untilStart) {
-      untilStart = parseDateParam(today) || todayStart;
-      sinceStart = new Date(untilStart);
-    }
     // What the range unlocks:
     //   "full"    — Pro (any range), or Free on Today
     //   "limited" — Free on Yesterday / Last 7 days: headline metrics, trend
     //               and top videos; audience breakdowns stay Pro
     //   "locked"  — Free on any other range: Total plays only
-    const dayOffset = (n) => {
-      const d = parseDateParam(today) || new Date(todayStart);
-      d.setDate(d.getDate() + n);
-      return fmtDate(d);
-    };
-    const rangeIs = (since, until) =>
-      fmtDate(sinceStart) === since && fmtDate(untilStart) === until;
-    const isTodayRange = rangeIs(today, today);
     let access = isPro || isTodayRange
       ? "full"
-      : rangeIs(dayOffset(-1), dayOffset(-1)) || rangeIs(dayOffset(-6), today)
+      : isWeekRange
         ? "limited"
         : "locked";
-    const untilEnd = new Date(untilStart);
-    untilEnd.setHours(23, 59, 59, 999);
-    const spanDays = Math.round((untilStart - sinceStart) / 86400000) + 1;
-
-    // Scope: "all" (every video) or "product" (only videos assigned to a product
-    // via the product_video metafield). Drives both the selector list and the
-    // play-event filter below.
-    const scope =
-      url.searchParams.get("scope") === "product" ? "product" : "all";
-
     // Product Video tab: free for Today only. On any other range it is Pro —
     // nothing for product videos (not even Total plays) is sent to Free plans.
     const productLocked = !isPro && scope === "product" && !isTodayRange;
     if (productLocked) access = "locked";
     const unlocked = access !== "locked";
 
-    // Video list for the selector (most recent first).
-    let videos = await prisma.video.findMany({
-      where: { shop },
-      select: { id: true, title: true },
-      orderBy: { createdAt: "desc" },
-      take: 500,
-    });
+    let videos = await videosPromise;
 
     // Under "Product Video" scope, narrow the universe to assigned videos only.
     // An empty map means no product has a video yet → every metric reads zero.
     let assignedMap = null;
     if (scope === "product") {
       try {
-        assignedMap = await collectAssignedVideoIds(
-          admin,
-          st("untitledProduct"),
-        );
+        assignedMap = await assignedPromise;
       } catch (e) {
         console.log(
           "[analytics] collectAssignedVideoIds FAILED",
@@ -382,29 +483,6 @@ export const loader = async ({ request }) => {
           e?.message,
         );
         assignedMap = new Map();
-      }
-      // Diagnostic: compare the assigned-video ids (from product metafields)
-      // against the video ids that actually have plays, to explain a 0 under
-      // product scope (empty assignments vs. id mismatch).
-      try {
-        const assignedIds = [...assignedMap.keys()];
-        const recentPlays = await prisma.videoPlay.findMany({
-          where: { shop },
-          select: { videoId: true },
-          take: 200,
-          orderBy: { createdAt: "desc" },
-        });
-        const playIds = [...new Set(recentPlays.map((p) => p.videoId))];
-        const matched = playIds.filter((id) => assignedMap.has(id));
-        console.log("[analytics] product-scope debug", shop, {
-          assignedCount: assignedIds.length,
-          assignedSample: assignedIds.slice(0, 5),
-          distinctPlayVideoIds: playIds.length,
-          playSample: playIds.slice(0, 5),
-          matchedCount: matched.length,
-        });
-      } catch (e) {
-        console.log("[analytics] product-scope debug FAILED", e?.message);
       }
       videos = videos
         .filter((v) => assignedMap.has(v.id))
@@ -425,10 +503,9 @@ export const loader = async ({ request }) => {
         ? { videoId: { in: [...(assignedMap?.keys() || [])] } }
         : {};
 
-    const where = { shop };
+    const where = { ...dateWhere };
     if (selectedVideo !== "all") where.videoId = selectedVideo;
     else Object.assign(where, scopeVideoFilter);
-    where.createdAt = { gte: sinceStart, lte: untilEnd };
 
     const selectedTitleFor = (id) =>
       id === "all"
@@ -438,12 +515,10 @@ export const loader = async ({ request }) => {
     // Free plan outside "Today": return ONLY the Total plays headline. No other
     // metric is computed or sent — the locked cards render placeholders.
     if (!unlocked) {
-      const totalPlays = productLocked
-        ? 0
-        : await prisma.videoPlay.count({ where });
-      const [shopEvents, currencyCode] = await Promise.all([
-        countShopEvents(where),
-        shopCurrency(admin),
+      const [totalPlays, shopEvents, currencyCode] = await Promise.all([
+        productLocked ? 0 : prisma.videoPlay.count({ where }),
+        eventsPromise ?? countShopEvents(where),
+        currencyPromise,
       ]);
       return json({
         isPro: false,
@@ -481,38 +556,13 @@ export const loader = async ({ request }) => {
       });
     }
 
-    // Base fields every running Prisma client knows about. `ipHash` is newer, so
-    // we add it only if the in-memory client supports it (a dev server started
-    // before the schema change still has the old client until it restarts).
-    // Without this guard the query would throw and the whole loader would fall
-    // back to the locked "free" view.
-    const playSelect = {
-      videoId: true,
-      videoTitle: true,
-      visitorId: true,
-      browser: true,
-      os: true,
-      device: true,
-      country: true,
-      watchedSeconds: true,
-      createdAt: true,
-    };
-    let plays;
-    try {
-      plays = await prisma.videoPlay.findMany({
-        where,
-        select: { ...playSelect, ipHash: true },
-        orderBy: { createdAt: "desc" },
-        take: 50000,
-      });
-    } catch {
-      plays = await prisma.videoPlay.findMany({
-        where,
-        select: playSelect,
-        orderBy: { createdAt: "desc" },
-        take: 50000,
-      });
-    }
+    // Independent reads, so the page waits for the slowest one, not the sum.
+    const [plays, prevPlaysRows, shopEvents, currencyCode] = await Promise.all([
+      playsPromise ?? readPlays(where),
+      prevPlaysPromise ?? readPrevPlays(where, spanDays),
+      eventsPromise ?? countShopEvents(where),
+      currencyPromise,
+    ]);
 
     const totalPlays = plays.length;
     // A unique view is one distinct (device, network) pair: the persistent
@@ -533,28 +583,6 @@ export const loader = async ({ request }) => {
     const avgWatchSeconds = timedPlays ? totalWatchSeconds / timedPlays : 0;
     const totalWatchHours = totalWatchSeconds / 3600;
 
-    // Previous equal-length window (immediately before the current one) so each
-    // headline KPI can show a period-over-period trend.
-    const prevSince = new Date(sinceStart);
-    prevSince.setDate(prevSince.getDate() - spanDays);
-    const prevWhere = { shop };
-    if (selectedVideo !== "all") prevWhere.videoId = selectedVideo;
-    else Object.assign(prevWhere, scopeVideoFilter);
-    prevWhere.createdAt = { gte: prevSince, lt: sinceStart };
-    let prevPlaysRows;
-    try {
-      prevPlaysRows = await prisma.videoPlay.findMany({
-        where: prevWhere,
-        select: { visitorId: true, ipHash: true, watchedSeconds: true },
-        take: 50000,
-      });
-    } catch {
-      prevPlaysRows = await prisma.videoPlay.findMany({
-        where: prevWhere,
-        select: { visitorId: true, watchedSeconds: true },
-        take: 50000,
-      });
-    }
     const prevPlays = prevPlaysRows.length;
     const prevUnique = new Set(prevPlaysRows.map(uniqueKey).filter(Boolean))
       .size;
@@ -703,10 +731,6 @@ export const loader = async ({ request }) => {
     }
 
     const selectedTitle = selectedTitleFor(selectedVideo);
-    const [shopEvents, currencyCode] = await Promise.all([
-      countShopEvents(where),
-      shopCurrency(admin),
-    ]);
 
     // Limited (Free, Yesterday / Last 7 days): the audience breakdowns are
     // not sent at all, so they can't be read from the response either.
@@ -1269,21 +1293,33 @@ export default function Analytics() {
     setSearchParams(next);
   };
 
-  // The first load has no timezone yet, so the server guessed "today" by its
-  // own clock. Re-ask once with the browser's offset so the default Today view
-  // (and Free's unlocked Today) is the merchant's real today.
+  // A load without a timezone in its URL uses the cookie from an earlier visit
+  // or, failing that, the server's own clock to decide what "today" is. Only
+  // when that turns out to be a different day than the browser's is the page
+  // re-asked with the real offset, so the default Today view (and Free's
+  // unlocked Today) is the merchant's. The usual load fetches everything once.
   useEffect(() => {
+    const tzo = String(new Date().getTimezoneOffset());
+    // Partitioned + SameSite=None: the app runs in the admin's cross-site
+    // iframe (same attributes as the language cookie, see i18n.server.js).
+    document.cookie = `${TZ_COOKIE}=${tzo}; Path=/; Max-Age=31536000; SameSite=None; Secure; Partitioned`;
     if (searchParams.has("tzo")) return;
+    const today = fmtDate(new Date());
+    if (
+      !searchParams.has("since") &&
+      data.since === today &&
+      data.until === today
+    ) {
+      return;
+    }
     const next = new URLSearchParams(searchParams);
-    next.set("tzo", String(new Date().getTimezoneOffset()));
+    next.set("tzo", tzo);
     if (!searchParams.has("since")) {
-      const d = new Date();
-      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       next.set("since", today);
       next.set("until", today);
     }
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, data.since, data.until]);
 
   // Pro: everything. Free: everything for Today; headline metrics, trend and
   // top videos for Yesterday / Last 7 days; Total plays only otherwise.

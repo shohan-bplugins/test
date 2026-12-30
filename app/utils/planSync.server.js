@@ -237,14 +237,31 @@ const SUBSCRIPTION_STATUS_QUERY = `#graphql
   }`;
 
 async function checkShopPlan(admin, shop) {
-  const user = await prisma.users.findUnique({
-    where: { shop },
-    select: { id: true, chargeId: true, planId: true, cardits: true },
-  });
+  // Every admin page waits for this check, so its three lookups run together
+  // rather than one after another. The two that are only needed for a known
+  // shop hold their failure until it is read, so an unknown shop still answers
+  // "no-user" whatever happened to them.
+  const settle = (promise) =>
+    promise.then(
+      (value) => () => value,
+      (error) => () => {
+        throw error;
+      },
+    );
+  const [user, readBody, readPlans] = await Promise.all([
+    prisma.users.findUnique({
+      where: { shop },
+      select: { id: true, chargeId: true, planId: true, cardits: true },
+    }),
+    settle((async () => (await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY)).json())()),
+    settle(
+      (async () =>
+        prisma.plans.findMany({ select: { id: true, name: true, cradit: true } }))(),
+    ),
+  ]);
   if (!user) return { applied: false, reason: "no-user" };
 
-  const response = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
-  const body = await response.json();
+  const body = readBody();
   const subscriptions = body?.data?.currentAppInstallation?.activeSubscriptions;
   // No answer from Shopify is not the same as "no subscription": never
   // downgrade a shop on a failed or malformed response.
@@ -259,36 +276,41 @@ async function checkShopPlan(admin, shop) {
   if (active) {
     // Payment approved and the charge is live. Make sure the row points at it.
     const chargeId = toChargeId(active.id);
-    const plan = await prisma.plans.findFirst({
-      where: { name: active.name },
-      select: { id: true, cradit: true },
-    });
+    const subscription = { id: chargeId, name: active.name, status: "active" };
+    const plan = readPlans().find((p) => p.name === active.name);
     const inSync =
       plan &&
       user.chargeId === chargeId &&
       user.planId === plan.id &&
       user.cardits === plan.cradit;
-    if (inSync) return { applied: false, reason: "in-sync" };
-    return syncSubscriptionState({
+    if (inSync) {
+      return {
+        applied: false,
+        reason: "in-sync",
+        planId: user.planId,
+        subscription,
+      };
+    }
+    const synced = await syncSubscriptionState({
       shop,
       status: "ACTIVE",
       planName: active.name,
       chargeId,
     });
+    return { ...synced, subscription };
   }
 
   // No approved, active charge: the shop must be on Free.
-  const freePlan = await prisma.plans.findFirst({
-    where: { name: FREE_PLAN_NAME },
-    select: { id: true, cradit: true },
-  });
+  const freePlan = readPlans().find((p) => p.name === FREE_PLAN_NAME);
   const freeCredits = freePlan?.cradit ?? FREE_PLAN_CREDITS;
   const choseFree = isFreeChoice(user.planId, freePlan);
   const alreadyFree =
     !user.chargeId &&
     (!user.planId || choseFree) &&
     (user.cardits == null || user.cardits <= freeCredits);
-  if (alreadyFree) return { applied: false, reason: "in-sync" };
+  if (alreadyFree) {
+    return { applied: false, reason: "in-sync", planId: user.planId };
+  }
 
   // No charge was ever approved: either a paid plan was picked and checkout
   // was abandoned/declined, or credits were never backed by a charge. Either
@@ -350,6 +372,12 @@ async function checkShopPlan(admin, shop) {
  * @param {object} admin  the `admin` client from authenticate.admin
  * @param {string} shop   myshopify domain
  * @param {{force?: boolean}} [opts]  force: skip the shared recent result
+ * @returns {Promise<{applied: boolean, reason?: string, planId?: string|null,
+ *   subscription?: {id: string, name: string, status: "active"}}>}
+ *   `planId` is set only when the stored row was already right; `subscription`
+ *   only when Shopify reports an active one. The result can be up to
+ *   PLAN_CHECK_TTL_MS old, so a missing planId is not proof that no plan was
+ *   chosen: read the row before acting on that.
  */
 export function verifyShopPlan(admin, shop, { force = false } = {}) {
   if (!admin || !shop) {
@@ -375,4 +403,23 @@ export function verifyShopPlan(admin, shop, { force = false } = {}) {
   }
 
   return promise;
+}
+
+/**
+ * Run `readUser` alongside the plan check instead of after it, and repeat it
+ * only when the check changed the row. The result always reflects the verified
+ * plan, without a second round trip on the usual load.
+ *
+ * @template T
+ * @param {object} admin
+ * @param {string} shop
+ * @param {() => Promise<T>} readUser
+ * @returns {Promise<{user: T, check: Awaited<ReturnType<typeof verifyShopPlan>>}>}
+ */
+export async function withVerifiedPlan(admin, shop, readUser) {
+  const [check, user] = await Promise.all([
+    verifyShopPlan(admin, shop),
+    readUser(),
+  ]);
+  return { check, user: check.applied ? await readUser() : user };
 }

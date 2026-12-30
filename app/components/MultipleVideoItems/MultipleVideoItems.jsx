@@ -6,6 +6,7 @@ import { CustomButton, CustomBox } from "../../utils/polarisWebComponents";
 import UploadField from "../UploadField/UploadField";
 import { AccordionContext } from "../Collapse/Collapse";
 import { pickProducts } from "../ShoppableSettings/pickProducts";
+import { openModal } from "../../utils/openModal";
 import { newTagId, tagsForItem } from "../../utils/shoppable";
 import { useT } from "../../i18n";
 
@@ -331,7 +332,7 @@ const MultipleVideoItems = ({
                       // Reset so useEffect fires fresh on the new selection
                       if (setUploadedAndSelectedFile)
                         setUploadedAndSelectedFile(null);
-                      if (shopify) shopify.modal.show("upload-video");
+                      if (shopify) openModal(shopify, "upload-video");
                     }}
                   />
 
@@ -345,7 +346,7 @@ const MultipleVideoItems = ({
                       setActiveItemIndex(index);
                       if (setUploadedAndSelectedImg)
                         setUploadedAndSelectedImg(null);
-                      if (shopify) shopify.modal.show("upload-img");
+                      if (shopify) openModal(shopify, "upload-img");
                     }}
                   />
 

@@ -36,7 +36,7 @@ import {
 import {
   chooseFreePlan,
   syncSubscriptionState,
-  verifyShopPlan,
+  withVerifiedPlan,
 } from "../utils/planSync.server";
 import {
   BILLING_INTERVALS,
@@ -59,17 +59,21 @@ export const links = () => [{ rel: "stylesheet", href: stylesUrl }];
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
-  // Confirm the stored plan against Shopify billing before anything reads it.
-  await verifyShopPlan(admin, session.shop);
   try {
-    const [user, charge, allPlans, webhookCall, videoCount] = await Promise.all([
-      prisma.Users.findMany({ where: { shop: session.shop } }),
-      prisma.Charges.findMany({ where: { shop: session.shop } }),
+    // The shop's plan and charges, confirmed against Shopify billing.
+    const [account, allPlans, webhookCall, videoCount] = await Promise.all([
+      withVerifiedPlan(admin, session.shop, () =>
+        Promise.all([
+          prisma.Users.findMany({ where: { shop: session.shop } }),
+          prisma.Charges.findMany({ where: { shop: session.shop } }),
+        ]),
+      ),
       prisma.plans.findMany({ orderBy: { price: "asc" } }),
       prisma.webhookCall.findUnique({ where: { shop: session.shop } }),
       // Players in use, for the current-plan summary.
       prisma.video.count({ where: { shop: session.shop } }),
     ]);
+    const [user, charge] = account.user;
 
     if (!webhookCall?.called) {
       // GraphQL, not REST /shop.json (App Store requirement 2.2.4). Non-critical:

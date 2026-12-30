@@ -10,8 +10,9 @@
  * and honours every setting saved in the app.
  */
 
-import prisma from "../db.server";
-import { escapeHtml } from "../utils/sanitize";
+import { escapeHtml, safeUrl } from "../utils/sanitize";
+import { loadPlayerSettings } from "../utils/playerSettings.server";
+import { svpAssetUrl } from "../utils/svpAssets.server";
 import {
   LOCALE_PATTERN,
   storefrontDir,
@@ -26,6 +27,13 @@ function messagePage(locale, title, detail) {
   return `<!doctype html><html lang="${locale}" dir="${storefrontDir(locale)}"><meta charset="utf-8"><body style="margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#6d7175;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:16px">
        <div>${escapeHtml(title)}<br><small>${escapeHtml(detail)}</small></div></body></html>`;
 }
+
+/** JSON that is safe inside a <script>: it cannot close the tag or break JS. */
+const inlineJson = (value) =>
+  JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 
 // Only 24-character Mongo ObjectIds are valid player ids; reject anything else
 // rather than serving a page that can never work.
@@ -77,7 +85,9 @@ export const loader = async ({ params, request }) => {
     //     gap, leaving framing effectively unrestricted while still emitting a
     //     directive — which is what suppresses X-Frame-Options.
     "Content-Security-Policy": "frame-ancestors * https: http:;",
-    "Cache-Control": "public, max-age=300, must-revalidate",
+    // Short: the page carries the player's settings, so this is also how long
+    // a merchant's change can take to show for someone who just had it open.
+    "Cache-Control": "public, max-age=60, must-revalidate",
     "X-Robots-Tag": "noindex",
     // Without ?lang= the language comes from Accept-Language, so a shared
     // cache must not hand one shopper's language to another.
@@ -91,17 +101,18 @@ export const loader = async ({ params, request }) => {
     );
   }
 
-  // The shop is needed for the "domain" watermark, which reads
-  // window.__svpShopDomain — a value the Liquid app embed normally supplies and
-  // that doesn't exist here. Looking it up also lets a deleted/unknown player
-  // fail clearly instead of rendering an empty frame.
+  // The player's settings, exactly as the settings API would send them (so a
+  // password-protected video's address is not in here). Sent with the page, they
+  // save the player a second request, which goes to another host and used to
+  // keep the frame blank for seconds. Looking the player up also lets a
+  // deleted/unknown one fail clearly instead of rendering an empty frame, and
+  // supplies the shop for the "domain" watermark, which reads
+  // window.__svpShopDomain — a value the Liquid app embed normally supplies.
   let shopDomain = "";
   let isGrid = false;
+  let video = null;
   try {
-    const video = await prisma.video.findUnique({
-      where: { id },
-      select: { shop: true, data: true },
-    });
+    [video = null] = await loadPlayerSettings([id]);
     if (!video) {
       return new Response(
         messagePage(
@@ -117,9 +128,19 @@ export const loader = async ({ params, request }) => {
     // forced to fill the frame the way a single video is.
     isGrid = video?.data?.playerType === "multiple";
   } catch (e) {
-    // A lookup failure shouldn't block playback — only the domain watermark
-    // depends on it, and the player fetches its own settings anyway.
+    // A lookup failure shouldn't block playback: without `video` the player
+    // fetches its own settings.
   }
+
+  // The poster, on screen from the first paint until the player has drawn its
+  // own. Not for a grid (many videos) or a locked video (it shows a form).
+  const poster =
+    video && !isGrid && !video.data?.passwordProtected?.enabled
+      ? safeUrl(video.poster)
+      : "";
+  const [plyrCss, stylesCss, plyrJs, playerJs] = await Promise.all(
+    ["plyr.css", "styles.css", "plyr.js", "svp-player.js"].map(svpAssetUrl),
+  );
 
   const html = `<!doctype html>
 <html lang="${locale}" dir="${dir}">
@@ -128,8 +149,8 @@ export const loader = async ({ params, request }) => {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${escapeHtml(strings.video)}</title>
-<link rel="stylesheet" href="/svp/plyr.css">
-<link rel="stylesheet" href="/svp/styles.css">
+<link rel="stylesheet" href="${plyrCss}">
+<link rel="stylesheet" href="${stylesCss}">
 <style>
   html, body { margin: 0; padding: 0; background: ${bg}; }
 ${
@@ -144,7 +165,8 @@ ${
   html, body { height: 100%; overflow: hidden; }
   #svp-embed, #svp-embed > div, .plyr { width: 100%; height: 100%; }
   .plyr video { object-fit: ${fit}; }
-  .plyr__poster { background-size: ${fit === "cover" ? "cover" : "contain"}; }`
+  .plyr__poster { background-size: ${fit === "cover" ? "cover" : "contain"}; }
+  #svp-first { position: fixed; inset: 0; z-index: 10; width: 100%; height: 100%; object-fit: ${fit}; background: #000; pointer-events: none; }`
 }
 </style>
 </head>
@@ -155,7 +177,7 @@ ${
     data-svp-i18n="${escapeHtml(JSON.stringify(strings))}"
   >
     <div class="video-plyr-by-bplugins" data-id="${id}"></div>
-  </div>
+  </div>${poster ? `\n  <img id="svp-first" src="${escapeHtml(poster)}" alt="" fetchpriority="high">` : ""}
   <script>
     // Inside an iframe, document.referrer is the page that embedded us, so
     // analytics still attribute the play to the real page rather than to this
@@ -172,6 +194,8 @@ ${
     // Popup / lightbox players play inline here: an overlay inside an iframe
     // would be clipped to the iframe's box.
     window.__svpEmbed = true;
+    // The settings cache svp-player.js looks in before asking the server.
+    window.__svpVideoCache = ${inlineJson(video ? { [id]: video } : {})};
   </script>${
     isGrid
       ? `
@@ -203,8 +227,26 @@ ${
   </script>`
       : ""
   }
-  <script src="/svp/plyr.js"></script>
-  <script src="/svp/svp-player.js"></script>
+  <script src="${plyrJs}"></script>
+  <script src="${playerJs}"></script>${
+    poster
+      ? `
+  <script>
+    // Lift the poster once the player is drawn (its loader, .wrapper, is gone),
+    // or after 5 s whatever happened, so it can never hide a message.
+    (function () {
+      var first = document.getElementById("svp-first");
+      var started = Date.now();
+      first.onerror = function () { first.remove(); };
+      var timer = setInterval(function () {
+        if (document.querySelector("#svp-embed .wrapper") && Date.now() - started < 5000) return;
+        clearInterval(timer);
+        first.remove();
+      }, 100);
+    })();
+  </script>`
+      : ""
+  }
   <script>
     // A blank frame is impossible to diagnose from the outside — it looks the
     // same whether the assets failed, the id is wrong, or the video URL is
