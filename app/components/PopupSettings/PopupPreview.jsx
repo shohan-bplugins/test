@@ -31,7 +31,12 @@ import { POPUP_CSS } from "./popupCss";
 import { loadPlyr } from "../../utils/loadPlyr";
 import { tiktokVideoId } from "../../utils/tiktok";
 import { svpTikTokPlyr } from "../../utils/tiktokPlyr";
-import { fsEnterWhenOut, fsNavGallery } from "../../utils/fsNav";
+import {
+  fsGalleryCarry,
+  fsGalleryDrop,
+  fsGalleryResume,
+  fsNavGallery,
+} from "../../utils/fsNav";
 
 const SIZES = ["sm", "md", "lg", "full"];
 
@@ -218,8 +223,9 @@ function PlyrEmbed({
   share = null,
   shareLabel = null,
   // A gallery's previous / next arrows in full screen (fsNavGallery):
-  // { go(dir), carry: ref, labels }. `carry.current` is set when the video
-  // before was in full screen, so this one goes straight into it too.
+  // { go(dir), has(dir), player: ref, carry: ref, labels }. `carry.current`
+  // is set when the player before was itself in full screen, so this one
+  // goes straight into it too.
   fsNav = null,
   // The player's controls for the previewed device (Controls by device), as
   // Plyr names them. The storefront builds the popup / lightbox player with
@@ -338,15 +344,17 @@ function PlyrEmbed({
         cb.current.onPlayer?.(player);
         const fs = cb.current.fsNav;
         if (fs && !bare) {
+          const frame = host.closest(".svp-pp-media");
           dropFsNav = fsNavGallery(
             player,
+            frame,
             (d) => cb.current.fsNav?.go(d),
+            (d) => !!cb.current.fsNav?.has(d),
             fs.labels,
           );
-          if (fs.carry.current) {
-            fs.carry.current = false;
-            fsEnterWhenOut(player);
-          }
+          fs.player.current = player;
+          fsGalleryResume(player, frame, fs.carry.current);
+          fs.carry.current = false;
         }
         const ready = () => cb.current.onReady?.();
         player.on("ready", ready);
@@ -647,7 +655,10 @@ export default function PopupPreview({
   // svpStoryScroller in svp-player.js).
   const storyWrapRef = useRef(null);
   const [storyEdges, setStoryEdges] = useState({ l: false, r: false });
-  // Full screen carries on to the gallery's next player (galleryFsNav).
+  // Full screen carries on to the gallery's next player (galleryFsNav): the
+  // popup's frame, the player in it, and whether that player was full screen.
+  const mediaRef = useRef(null);
+  const galleryPlayerRef = useRef(null);
   const fsCarryRef = useRef(false);
   const playerRef = useRef(null); // <video> or Plyr: currentTime, duration, play(), pause(), muted
   const fillRef = useRef(null);
@@ -676,6 +687,7 @@ export default function PopupPreview({
   );
   const close = useCallback(() => {
     fsCarryRef.current = false;
+    fsGalleryDrop(mediaRef.current);
     setInFullscreen(false);
     setLbMax(false);
     if (lbRootRef.current && document.fullscreenElement === lbRootRef.current) {
@@ -720,7 +732,12 @@ export default function PopupPreview({
   }, [dialogOpen]);
   const go = useCallback(
     (d) => {
+      if (!d) return;
       goDirRef.current = d > 0 ? 1 : -1;
+      if (fsGalleryCarry(galleryPlayerRef.current, mediaRef.current)) {
+        fsCarryRef.current = true;
+      }
+      galleryPlayerRef.current = null;
       wake();
       setLoading(true);
       setOpen((o) =>
@@ -731,6 +748,16 @@ export default function PopupPreview({
     },
     [items.length, wake],
   );
+  // A video with no player of ours has no button to leave full screen with.
+  const openItem = open ? items[open.index] : null;
+  const openIsInstagram =
+    !!openItem &&
+    videoSource(openItem.url, openItem.videoType) === "instagram";
+  useEffect(() => {
+    if (!openIsInstagram) return;
+    fsCarryRef.current = false;
+    fsGalleryDrop(mediaRef.current);
+  }, [openIsInstagram]);
   // Show the arrows briefly whenever the dialog opens.
   const isOpen = !!open;
   useEffect(() => {
@@ -1449,15 +1476,22 @@ export default function PopupPreview({
         </svg>
       </button>
     );
-    // Previous / next in Plyr's own full screen (svpPopupFsNav): the next
-    // player picks full screen up again (fsCarryRef).
+    // Previous / next in Plyr's own full screen (svpPopupFsNav): steps to
+    // the next video with a player (Instagram's embed has none).
+    const fsStep = (d) => {
+      const n = items.length;
+      for (let k = 1; k < n; k++) {
+        const it = items[(open.index + d * k + n * k) % n];
+        if (videoSource(it.url, it.videoType) !== "instagram") return d * k;
+      }
+      return 0;
+    };
     const galleryFsNav =
       multi && !story
         ? {
-            go: (d) => {
-              fsCarryRef.current = true;
-              go(d);
-            },
+            go: (d) => go(fsStep(d)),
+            has: (d) => !!fsStep(d),
+            player: galleryPlayerRef,
             carry: fsCarryRef,
             labels: {
               prev: t("popup.preview.prev"),
@@ -1467,7 +1501,10 @@ export default function PopupPreview({
         : null;
     const media = (
       <div
-        key={`m${open.index}`}
+        // A gallery's frame stays while its videos change, so it can stay in
+        // full screen; a story's is new each time, for its slide-in.
+        key={story ? `m${open.index}` : "m"}
+        ref={mediaRef}
         className={`svp-pp-media${story ? slide : ""}`}
         style={
           item.poster ? { backgroundImage: `url("${item.poster}")` } : undefined
@@ -1476,7 +1513,7 @@ export default function PopupPreview({
         {src === "file" && !story ? (
           // Popup / classic lightbox: the storefront plays uploads in Plyr.
           <PlyrEmbed
-            key={`html5:${item.url}`}
+            key={`${open.index}:html5:${item.url}`}
             provider="html5"
             src={item.url}
             poster={item.poster || ""}
@@ -1521,7 +1558,7 @@ export default function PopupPreview({
           />
         ) : plyrId ? (
           <PlyrEmbed
-            key={`${plyrProvider}:${plyrId}`}
+            key={`${open.index}:${plyrProvider}:${plyrId}`}
             provider={plyrProvider}
             embedId={plyrId}
             muted={!!open.auto}
@@ -1537,7 +1574,7 @@ export default function PopupPreview({
           />
         ) : src === "instagram" && iframe ? (
           <InstagramVideo
-            key={iframe}
+            key={`${open.index}:${iframe}`}
             code={instagramShortcode(iframe)}
             poster={item.poster}
             title={item.title || t("popup.preview.title")}
@@ -1545,7 +1582,7 @@ export default function PopupPreview({
           />
         ) : iframe ? (
           <iframe
-            key={iframe}
+            key={`${open.index}:${iframe}`}
             src={iframe}
             title={item.title || t("popup.preview.title")}
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"

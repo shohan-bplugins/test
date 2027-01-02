@@ -1,7 +1,7 @@
 /**
  * Previous / next arrows on a multiple-player tile, or on the popup /
  * lightbox gallery's player, in full screen, for the customizer preview.
- * A copy of svpFsNav / svpPopupFsNav / svpFsEnterWhenOut in
+ * A copy of svpFsNav / svpPopupFsNav / svpPopupFsCarry in
  * extensions/star-video-player/assets/svp-player.js: keep the two in step.
  *
  * The arrows sit in the player's container (the element shown full screen),
@@ -35,8 +35,12 @@ function chevron(dir) {
   );
 }
 
+function fsElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
 function isNativeFs() {
-  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  return !!fsElement();
 }
 
 // Enters full screen on `next` once the page has left it. A page can't hand
@@ -44,7 +48,7 @@ function isNativeFs() {
 // the second exits), so it waits for the exit, then enters, still inside
 // the click's user activation. Plyr's own (fallback) full screen has no
 // exit to wait for: it enters at once.
-export function fsEnterWhenOut(next) {
+function fsEnterWhenOut(next) {
   var enter = function () {
     try {
       next.fullscreen.enter();
@@ -271,22 +275,83 @@ export function fsNav(player, getList, labels) {
 }
 
 /**
- * The same arrows on the popup / lightbox preview's player (svpPopupFsNav
- * in svp-player.js). The gallery builds a new player for each video, so an
- * arrow leaves full screen and calls `go(dir)`; the caller marks that full
- * screen should carry on and calls fsEnterWhenOut on the next player. The
- * gallery wraps round, so both arrows always show.
+ * The same arrows on the popup / lightbox preview's player (svpPopupFsNav in
+ * svp-player.js). The gallery builds a new player for each video, so full
+ * screen goes to the popup's `frame`, which stays while the videos inside it
+ * change. `go(dir)` moves the gallery, `has(dir)` says whether it can.
  */
-export function fsNavGallery(player, go, labels) {
-  return addButtons(
-    player,
-    function (dir) {
-      leave(player);
-      go(dir);
-    },
-    function () {
-      return true;
-    },
-    labels,
+export function fsNavGallery(player, frame, go, has, labels) {
+  var c = player && player.elements && player.elements.container;
+  var native = !!(
+    document.fullscreenEnabled || document.webkitFullscreenEnabled
   );
+  if (frame && c && native && fsElement() !== c) {
+    player.elements.fullscreen = frame;
+    // Already in full screen from the video before: tell this player, now
+    // and once an embed has built its controls.
+    var sync = function () {
+      try {
+        if (fsElement() === frame) player.fullscreen.onChange();
+      } catch (e) {
+        /* destroyed */
+      }
+    };
+    player.on("ready", sync);
+    sync();
+  }
+  return addButtons(player, go, has, labels);
+}
+
+/**
+ * Before the gallery swaps videos (svpPopupFsCarry): a player that is itself
+ * full screen, as in Plyr's fallback where the admin frame blocks the
+ * browser's, takes full screen with it, and the frame covers the page until
+ * the next one takes over. Returns true when fsGalleryResume should put the
+ * next player in full screen.
+ */
+export function fsGalleryCarry(player, frame) {
+  var c = player && player.elements && player.elements.container;
+  if (!c || !frame) return false;
+  var fallback = c.classList.contains("plyr--fullscreen-fallback");
+  if (!fallback && fsElement() !== c) return false;
+  try {
+    player.fullscreen.exit();
+  } catch (e) {
+    /* destroyed */
+  }
+  // After the exit: this player uncovers the frame on it (fsGalleryResume).
+  if (fallback) frame.classList.add("svp-pp-fshold");
+  return true;
+}
+
+export function fsGalleryResume(player, frame, carried) {
+  if (carried) fsEnterWhenOut(player);
+  if (!frame || !frame.classList.contains("svp-pp-fshold")) return;
+  // Uncover the page once the new player is drawn, without its loader
+  // (.wrapper); at once when full screen is left.
+  var until = Date.now() + 4000;
+  var release = function () {
+    clearInterval(timer);
+    frame.classList.remove("svp-pp-fshold");
+  };
+  var timer = setInterval(function () {
+    // Another video since: that one's player uncovers it.
+    if (!player.elements || !frame.contains(player.elements.container)) {
+      clearInterval(timer);
+      return;
+    }
+    if (!frame.querySelector(".wrapper") || Date.now() > until) release();
+  }, 50);
+  player.on("exitfullscreen", release);
+}
+
+/** Out of full screen, for a video with no player of ours (svpPopupFsDrop). */
+export function fsGalleryDrop(frame) {
+  if (!frame) return;
+  frame.classList.remove("svp-pp-fshold");
+  if (fsElement() !== frame) return;
+  var r = (document.exitFullscreen || document.webkitExitFullscreen).call(
+    document,
+  );
+  if (r && r.catch) r.catch(function () {});
 }

@@ -4801,36 +4801,111 @@ function svpFsNav(player, list, idx) {
   );
 }
 
-// The same arrows on the player inside a popup / lightbox gallery, used
-// when the shopper puts that player in full screen with Plyr's own button.
-// The gallery builds a new player for each video, so an arrow leaves full
-// screen, moves the gallery on (svpPopupGo) and marks ctx.fsCarry;
-// svpPopupShow then puts the new video in full screen (svpPopupFsResume).
+// The same arrows on the player inside a popup / lightbox gallery. The
+// gallery builds a new player for each video, and full screen ends when the
+// element showing it leaves the page. So full screen goes to the popup's
+// frame (.svp-pp-media), which stays while the videos inside it change: the
+// next video plays on in full screen, with no exit and re-enter.
+function svpPopupFsFrame(ctx) {
+  return (ctx && ctx.root && ctx.root.querySelector(".svp-pp-media")) || null;
+}
+// A video with a player of ours (Instagram's embed has none).
+function svpPopupFsPlays(item) {
+  return !!item && svpPopupSource(item.url, item.videoType) !== "instagram";
+}
 function svpPopupFsNav(ctx, p) {
-  if (!ctx || ctx.items.length < 2) return;
+  if (!ctx || ctx.story || ctx.items.length < 2) return;
+  var frame = svpPopupFsFrame(ctx);
+  var c = p && p.elements && p.elements.container;
+  // `elements.fullscreen` is what Plyr shows full screen (its own
+  // fullscreen.container option sets it). Not when the shopper was quicker
+  // and the player itself is full screen already, and not without element
+  // full screen (iPhone): see svpPopupFsCarry for both.
+  if (frame && c && svpFsOk() && svpFsEl() !== c) {
+    p.elements.fullscreen = frame;
+    // Already in full screen from the video before: tell this player, now
+    // and once an embed has built its controls.
+    var sync = function () {
+      try {
+        if (svpFsEl() === frame) p.fullscreen.onChange();
+      } catch (e) {}
+    };
+    p.on("ready", sync);
+    sync();
+  }
+  // Steps to the next video with a player; the gallery wraps round.
+  var step = function (dir) {
+    var n = ctx.items.length;
+    for (var k = 1; k < n; k++) {
+      if (svpPopupFsPlays(ctx.items[(ctx.index + dir * k + n * k) % n]))
+        return dir * k;
+    }
+    return 0;
+  };
   svpFsNavButtons(
     p,
     function (dir) {
-      if (window.__svpPopupOpenCtx !== ctx) return;
-      try {
-        p.pause();
-      } catch (e) {}
-      try {
-        p.fullscreen.exit();
-      } catch (e) {}
-      ctx.fsCarry = true;
-      svpPopupGo(dir);
+      if (window.__svpPopupOpenCtx === ctx) svpPopupGo(step(dir));
     },
-    function () {
-      // The gallery wraps round: there is always another video.
-      return ctx.items.length > 1;
+    function (dir) {
+      return !!step(dir);
     },
   );
 }
+// Before the gallery swaps videos: a player that is itself full screen takes
+// full screen with it. Where that is Plyr's own (fallback) full screen, the
+// frame covers the page until the next player takes over, so the popup never
+// shows in between. svpPopupFsResume puts the next video in full screen.
+function svpPopupFsCarry(ctx) {
+  var frame = svpPopupFsFrame(ctx);
+  var p = frame && svpPopupPlayer(ctx.root);
+  var c = p && p.elements && p.elements.container;
+  if (!c) return;
+  var fallback = c.classList.contains("plyr--fullscreen-fallback");
+  if (!fallback && svpFsEl() !== c) return;
+  ctx.fsCarry = true;
+  try {
+    p.fullscreen.exit();
+  } catch (e) {}
+  // After the exit: this player uncovers the frame on it (svpPopupFsRelease).
+  if (fallback) frame.classList.add("svp-pp-fshold");
+}
 function svpPopupFsResume(ctx, p) {
-  if (!ctx.fsCarry) return;
+  if (ctx.fsCarry) svpFsEnterWhenOut(p);
   ctx.fsCarry = false;
-  svpFsEnterWhenOut(p);
+  svpPopupFsRelease(svpPopupFsFrame(ctx), p);
+}
+// Uncovers the page once the new player is drawn: it stays hidden behind its
+// loader (.wrapper) for a moment. At once when the shopper leaves full screen.
+function svpPopupFsRelease(frame, p) {
+  if (!frame || !frame.classList.contains("svp-pp-fshold")) return;
+  var until = Date.now() + 4000;
+  var release = function () {
+    clearInterval(timer);
+    frame.classList.remove("svp-pp-fshold");
+  };
+  var timer = setInterval(function () {
+    // Another video since: that one's player uncovers it.
+    if (!p.elements || !frame.contains(p.elements.container))
+      return clearInterval(timer);
+    if (!frame.querySelector(".wrapper") || Date.now() > until) release();
+  }, 50);
+  p.on("exitfullscreen", release);
+}
+// Out of full screen: the popup closes, or the video has no player of ours
+// and so no button to leave with.
+function svpPopupFsDrop(ctx) {
+  ctx.fsCarry = false;
+  var frame = svpPopupFsFrame(ctx);
+  if (!frame) return;
+  frame.classList.remove("svp-pp-fshold");
+  if (svpFsEl() !== frame) return;
+  try {
+    var r = (document.exitFullscreen || document.webkitExitFullscreen).call(
+      document,
+    );
+    if (r && r.catch) r.catch(function () {});
+  } catch (e) {}
 }
 
 // The app's public host, where the video share page (/share/<id>) lives.
@@ -8327,6 +8402,15 @@ function svpPopupInjectCss() {
     ".svp-pp-media>.video-plyr-by-bplugins{position:absolute;inset:0;width:100%!important;height:100%}" +
     ".svp-pp-media>.video-plyr-by-bplugins>div,.svp-pp-media [id^=audioPlayerContainer-],.svp-pp-media [id^=starVideoPlayer-]{width:100%!important;height:100%!important;margin:0!important;padding:0!important}" +
     ".svp-pp-media .plyr{height:100%}" +
+    // A gallery's frame in full screen (svpPopupFsNav). Two rules: a browser
+    // drops a whole rule over a selector it doesn't know.
+    ".svp-pp-media:fullscreen{border-radius:0!important;box-shadow:none!important;aspect-ratio:auto!important;background-color:#000;background-size:contain}" +
+    ".svp-pp-media:-webkit-full-screen{width:100%;height:100%;border-radius:0!important;box-shadow:none!important;aspect-ratio:auto!important;background-color:#000;background-size:contain}" +
+    ".svp-pp-media .plyr--fullscreen-active{border-radius:0!important}" +
+    ".svp-pp-media .plyr--fullscreen-active.plyr--hide-controls{cursor:none}" +
+    ".svp-pp-media .video-plyr-by-bplugins .plyr--vimeo.plyr--fullscreen-active:not(.plyr--fullscreen-fallback) .plyr__video-wrapper{width:auto!important;height:100%!important;max-width:100%}" +
+    // Holds the screen between two videos in Plyr's fallback full screen.
+    ".svp-pp-media.svp-pp-fshold{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:auto!important;border-radius:0!important;background-color:#000;background-size:contain;z-index:2147483647!important}" +
     ".svp-pp-close{position:absolute;top:2px;right:0;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;z-index:3}" +
     ".svp-pp-close:hover{background:rgba(255,255,255,.28)}" +
     ".svp-pp-close svg,.svp-pp-nav svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}" +
@@ -11126,8 +11210,14 @@ function svpPopupShow(ctx) {
   var unmute = root.querySelector(".svp-pp-unmute");
   unmute.hidden = !ctx.muted;
 
-  svpPopupStopPlayer(ctx);
   var media = root.querySelector(".svp-pp-media");
+  // A product panel opened in full screen sits in the frame, which is about
+  // to be emptied: close it properly.
+  var fsSheet = window.__svpShopSheet;
+  if (fsSheet && fsSheet.root && media.contains(fsSheet.root))
+    svpShopClose(true);
+  svpPopupStopPlayer(ctx);
+  if (!svpPopupFsPlays(item)) svpPopupFsDrop(ctx);
   // The poster shows through the loading state, so there's no black flash.
   media.style.backgroundImage = item.poster
     ? 'url("' + svpSafeUrl(item.poster) + '")'
@@ -11194,10 +11284,17 @@ function svpPopupShow(ctx) {
     svpStoryProgress(ctx);
   }
 
+  // No player after a while (the video couldn't load): don't leave the
+  // shopper in full screen with no way out.
+  var fsToken = ctx.renderToken;
+  setTimeout(function () {
+    if (ctx.root === root && ctx.renderToken === fsToken && !svpPopupPlayer(root))
+      svpPopupFsDrop(ctx);
+  }, 10000);
   svpPopupWhenPlayer(ctx, function (p) {
     svpPopupFitNatural(ctx, p, item);
     // Previous / next arrows while this player is in full screen, and
-    // full screen carried over from the video before (svpPopupFsNav).
+    // full screen carried over from the video before (svpPopupFsCarry).
     svpPopupFsNav(ctx, p);
     svpPopupFsResume(ctx, p);
     if (!story && ctx.cfg.mode === "lightbox") {
@@ -11440,6 +11537,7 @@ function svpPopupGo(delta, fromEnd) {
   if (!delta) return;
   // A share menu left open would share the previous story.
   if (ctx.share && ctx.share.close) ctx.share.close(false);
+  svpPopupFsCarry(ctx);
   ctx.index = (ctx.index + delta + ctx.items.length) % ctx.items.length;
   svpStoryHideHint(ctx);
   ctx.muted = false;
@@ -11469,7 +11567,7 @@ function svpPopupClose(instant) {
   cancelAnimationFrame(ctx.progRaf);
   ctx.navHover = false;
   ctx.expanded = false;
-  ctx.fsCarry = false;
+  svpPopupFsDrop(ctx);
   svpLbToolsUnbind(ctx, root);
   svpPopupStopPlayer(ctx);
   svpStoryReleasePool(ctx);
